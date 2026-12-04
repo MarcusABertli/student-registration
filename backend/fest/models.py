@@ -3,11 +3,21 @@ from django.db import models
 
 class Event(models.Model):
     CATEGORY_TECHNICAL = "Technical"
+    CATEGORY_CULTURAL = "Cultural"
+    CATEGORY_ARTS = "Arts & Creativity"
+    CATEGORY_SPORTS = "Sports"
+    CATEGORY_WORKSHOPS = "Workshops"
+    CATEGORY_PRO_SHOWS = "Pro Shows"
     CATEGORY_GAMING = "Gaming"
     CATEGORY_NON_TECHNICAL = "Non-Technical"
 
     CATEGORY_CHOICES = [
         (CATEGORY_TECHNICAL, "Technical"),
+        (CATEGORY_CULTURAL, "Cultural"),
+        (CATEGORY_ARTS, "Arts & Creativity"),
+        (CATEGORY_SPORTS, "Sports"),
+        (CATEGORY_WORKSHOPS, "Workshops"),
+        (CATEGORY_PRO_SHOWS, "Pro Shows"),
         (CATEGORY_GAMING, "Gaming"),
         (CATEGORY_NON_TECHNICAL, "Non-Technical"),
     ]

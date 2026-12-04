@@ -1,7 +1,25 @@
 import axios from "axios";
 
+const RAW_API_BASE =
+  import.meta.env.VITE_API_BASE_URL || "/api";
+
+const isLocalHost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+// Route through Vite's /api proxy on public/tunnel hosts instead of calling visitor's own loopback
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
+  !isLocalHost && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(RAW_API_BASE)
+    ? "/api"
+    : RAW_API_BASE;
+
+export function resolveBackendAssetUrl(url) {
+  if (!url || typeof window === "undefined") return url;
+  if (!isLocalHost && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(url)) {
+    return url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, "");
+  }
+  return url;
+}
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,

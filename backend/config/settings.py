@@ -1,4 +1,4 @@
-"""Django settings for the NEXUS // 26 college fest backend."""
+"""Django settings for the VIBRANZE // 27 college fest backend."""
 import os
 from pathlib import Path
 
@@ -126,9 +126,9 @@ REST_FRAMEWORK = {
 }
 
 # Fest Branding & Frontend URL
-FEST_NAME = os.getenv("FEST_NAME", "NEXUS // 26")
+FEST_NAME = os.getenv("FEST_NAME", "VIBRANZE // 27")
 FEST_TAGLINE = os.getenv("FEST_TAGLINE", "ENTER THE NEXT LEVEL")
-COLLEGE_NAME = os.getenv("COLLEGE_NAME", "Christ College")
+COLLEGE_NAME = os.getenv("COLLEGE_NAME", "Christ College, Vizhinjam")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
 # Email / SMTP
@@ -142,7 +142,13 @@ EMAIL_USE_TLS = _get_bool("EMAIL_USE_TLS", True)
 EMAIL_USE_SSL = _get_bool("EMAIL_USE_SSL", False)
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-DEFAULT_FROM_EMAIL = os.getenv(
-    "DEFAULT_FROM_EMAIL",
-    "NEXUS 26 Fest <noreply@nexusfest.local>",
+_raw_from_email = os.getenv("DEFAULT_FROM_EMAIL", "")
+DEFAULT_FROM_EMAIL = (
+    _raw_from_email
+    if (_raw_from_email and "noreply@vibranze27.local" not in _raw_from_email)
+    else (
+        f"VIBRANZE 27 Fest <{EMAIL_HOST_USER}>"
+        if EMAIL_HOST_USER
+        else "VIBRANZE 27 Fest <noreply@vibranze27.local>"
+    )
 )

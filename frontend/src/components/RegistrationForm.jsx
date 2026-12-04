@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Mail, Send, User, Building2 } from "lucide-react";
+import { AlertCircle, Building2, CheckCircle2, Loader2, Mail, Send, User } from "lucide-react";
 import { registerForEvent } from "../api/client";
 import MagneticButton from "./MagneticButton";
 
@@ -72,7 +72,7 @@ export default function RegistrationForm({ event, onSuccess }) {
 
   if (!event.is_registration_open) {
     return (
-      <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-sm text-amber-200">
+      <div className="rounded-xl border border-[#fbb144]/40 bg-[#fbb144]/10 p-5 text-sm text-[#fbb144]">
         Registration for this event is currently closed.
       </div>
     );
@@ -80,11 +80,11 @@ export default function RegistrationForm({ event, onSuccess }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-display text-base font-bold tracking-wider text-white uppercase">
-          Player Registration
+          Slot Registration
         </h4>
-        <span className="font-mono text-[11px] text-cyan-400 uppercase">
+        <span className="font-tech text-[11px] font-semibold text-[#b75ff6] uppercase">
           Instant QR + PDF Pass
         </span>
       </div>
@@ -92,78 +92,71 @@ export default function RegistrationForm({ event, onSuccess }) {
       {apiError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-rose-500/50 bg-rose-500/10 p-3.5 text-xs text-rose-200"
+          className="flex items-start gap-2.5 rounded-lg border border-rose-500/50 bg-rose-500/10 p-3.5 text-xs text-rose-200"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
           <span>{apiError}</span>
         </div>
       )}
 
-      {/* Full Name */}
       <div>
         <label
           htmlFor="reg-full-name"
-          className="mb-1.5 block font-mono text-xs font-semibold text-slate-300 uppercase"
+          className="mb-1.5 block font-tech text-xs font-semibold text-white/80 uppercase"
         >
           Full Name *
         </label>
         <div className="relative">
-          <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
           <input
             id="reg-full-name"
             type="text"
             value={form.full_name}
             onChange={handleChange("full_name")}
             placeholder="e.g. Aarav Menon"
-            className="w-full rounded-xl border border-white/15 bg-slate-950/80 py-3 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400/50"
+            className="w-full rounded-lg border border-white/15 bg-black/70 py-3 pl-10 pr-4 text-sm text-white placeholder:text-white/35 focus:border-[#b75ff6] focus:outline-none focus:ring-1 focus:ring-[#b75ff6]/50"
           />
         </div>
-        {errors.full_name && (
-          <p className="mt-1 text-xs text-rose-400">{errors.full_name}</p>
-        )}
+        {errors.full_name && <p className="mt-1 text-xs text-rose-400">{errors.full_name}</p>}
       </div>
 
-      {/* Department */}
       <div>
         <label
           htmlFor="reg-department"
-          className="mb-1.5 block font-mono text-xs font-semibold text-slate-300 uppercase"
+          className="mb-1.5 block font-tech text-xs font-semibold text-white/80 uppercase"
         >
-          Department *
+          Department / College *
         </label>
         <div className="relative">
-          <Building2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Building2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
           <input
             id="reg-department"
             type="text"
             value={form.department}
             onChange={handleChange("department")}
-            placeholder="e.g. BCA / BSc Computer Science / BTech IT"
-            className="w-full rounded-xl border border-white/15 bg-slate-950/80 py-3 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400/50"
+            placeholder="e.g. BSc Computer Science • Christ College"
+            className="w-full rounded-lg border border-white/15 bg-black/70 py-3 pl-10 pr-4 text-sm text-white placeholder:text-white/35 focus:border-[#b75ff6] focus:outline-none focus:ring-1 focus:ring-[#b75ff6]/50"
           />
         </div>
-        {errors.department && (
-          <p className="mt-1 text-xs text-rose-400">{errors.department}</p>
-        )}
+        {errors.department && <p className="mt-1 text-xs text-rose-400">{errors.department}</p>}
       </div>
 
-      {/* Email Address */}
       <div>
         <label
           htmlFor="reg-email"
-          className="mb-1.5 block font-mono text-xs font-semibold text-slate-300 uppercase"
+          className="mb-1.5 block font-tech text-xs font-semibold text-white/80 uppercase"
         >
           Email Address *
         </label>
         <div className="relative">
-          <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
           <input
             id="reg-email"
             type="email"
             value={form.email}
             onChange={handleChange("email")}
-            placeholder="student@college.edu"
-            className="w-full rounded-xl border border-white/15 bg-slate-950/80 py-3 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400/50"
+            placeholder="student@christcollege.edu.in"
+            className="w-full rounded-lg border border-white/15 bg-black/70 py-3 pl-10 pr-4 text-sm text-white placeholder:text-white/35 focus:border-[#b75ff6] focus:outline-none focus:ring-1 focus:ring-[#b75ff6]/50"
           />
         </div>
         {errors.email && <p className="mt-1 text-xs text-rose-400">{errors.email}</p>}
@@ -178,19 +171,19 @@ export default function RegistrationForm({ event, onSuccess }) {
         {submitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            Minting Digital Ticket...
+            Generating Pass...
           </>
         ) : (
           <>
             <Send className="h-4 w-4" />
-            Register &amp; Generate Pass
+            Register &amp; Get QR Pass
           </>
         )}
       </MagneticButton>
 
-      <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
-        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-        Your event-specific QR pass &amp; PDF ticket will also be emailed automatically.
+      <p className="flex items-center gap-1.5 text-[11px] text-white/60">
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+        Event-specific QR code &amp; PDF pass are generated immediately upon confirmation.
       </p>
     </form>
   );

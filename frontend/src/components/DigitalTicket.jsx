@@ -8,16 +8,18 @@ import {
   Download,
   ExternalLink,
   MapPin,
-  Sparkles,
 } from "lucide-react";
-import { getTicketPdfUrl } from "../api/client";
+import { getTicketPdfUrl, resolveBackendAssetUrl } from "../api/client";
 import { FEST_CONFIG } from "../utils/festConfig";
 import MagneticButton from "./MagneticButton";
 
 export default function DigitalTicket({ ticket, emailNote }) {
   const [copied, setCopied] = useState(false);
   const event = ticket.event;
-  const pdfUrl = ticket.pdf_download_url || getTicketPdfUrl(ticket.ticket_id);
+  const pdfUrl = resolveBackendAssetUrl(
+    ticket.pdf_download_url || getTicketPdfUrl(ticket.ticket_id)
+  );
+  const qrUrl = resolveBackendAssetUrl(ticket.qr_code_url);
 
   const handleCopyId = async () => {
     try {
@@ -25,13 +27,12 @@ export default function DigitalTicket({ ticket, emailNote }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard fallback ignored cleanly
+      // Ignore clipboard failure
     }
   };
 
   return (
     <div className="space-y-5">
-      {/* Status Banner */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-emerald-400" />
@@ -39,23 +40,19 @@ export default function DigitalTicket({ ticket, emailNote }) {
             Registration Confirmed for {event.event_name}!
           </span>
         </div>
-        {emailNote && <span className="font-mono text-[11px] text-emerald-300">{emailNote}</span>}
+        {emailNote && <span className="font-tech text-[11px] text-emerald-300">{emailNote}</span>}
       </div>
 
-      {/* Esports Pass Card */}
-      <div className="relative overflow-hidden rounded-3xl border border-cyan-400/50 bg-gradient-to-br from-[#0E162B] via-[#0A0F1F] to-[#170C2E] p-6 shadow-neon-cyan sm:p-7">
-        {/* Corner neon accents */}
-        <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-purple-600/25 blur-2xl" />
-        <div className="pointer-events-none absolute -bottom-12 -left-12 h-40 w-40 rounded-full bg-cyan-500/20 blur-2xl" />
-
-        {/* Header */}
+      <div className="relative overflow-hidden rounded-2xl border border-[#b75ff6]/55 bg-gradient-to-br from-[#0e0716] via-[#06040a] to-[#170b28] p-6 shadow-[0_0_40px_rgba(183,95,246,0.22)] sm:p-7">
         <div className="relative flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-400/50 bg-cyan-500/15">
-              <Sparkles className="h-5 w-5 text-cyan-300" />
-            </div>
+            <img
+              src={FEST_CONFIG.logoBadge}
+              alt={FEST_CONFIG.collegeShort}
+              className="h-11 w-11 rounded-lg object-contain"
+            />
             <div>
-              <p className="font-mono text-[10px] tracking-[0.22em] text-cyan-400 uppercase">
+              <p className="font-tech text-[10px] tracking-[0.22em] text-[#fbb144] uppercase">
                 {ticket.college_name || FEST_CONFIG.collegeName}
               </p>
               <h3 className="font-display text-lg font-extrabold text-white">
@@ -64,34 +61,33 @@ export default function DigitalTicket({ ticket, emailNote }) {
             </div>
           </div>
 
-          <span className="rounded-full border border-emerald-400/60 bg-emerald-500/15 px-3.5 py-1 font-mono text-xs font-bold tracking-wider text-emerald-300 uppercase">
+          <span className="rounded-full border border-emerald-400/60 bg-emerald-500/15 px-3.5 py-1 font-tech text-xs font-bold tracking-wider text-emerald-300 uppercase">
             {ticket.registration_status}
           </span>
         </div>
 
-        {/* Body Grid */}
         <div className="relative mt-6 grid gap-6 md:grid-cols-[1fr_auto] md:items-center">
           <div className="space-y-4">
             <div>
-              <p className="font-mono text-[11px] tracking-widest text-purple-400 uppercase">
+              <p className="font-tech text-[11px] tracking-widest text-[#b75ff6] uppercase">
                 DAY 0{event.day} • {event.category} PASS
               </p>
-              <h4 className="mt-1 font-display text-2xl font-black text-white">
+              <h4 className="mt-1 font-display text-2xl font-black text-white uppercase">
                 {event.event_name}
               </h4>
             </div>
 
             <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                <span className="block font-mono text-[10px] text-slate-400 uppercase">
+              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+                <span className="block font-tech text-[10px] text-white/50 uppercase">
                   Participant
                 </span>
                 <span className="mt-0.5 block text-sm font-bold text-white">
                   {ticket.full_name}
                 </span>
               </div>
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                <span className="block font-mono text-[10px] text-slate-400 uppercase">
+              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+                <span className="block font-tech text-[10px] text-white/50 uppercase">
                   Department
                 </span>
                 <span className="mt-0.5 block text-sm font-bold text-white">
@@ -100,35 +96,34 @@ export default function DigitalTicket({ ticket, emailNote }) {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-4 text-xs text-slate-300">
+            <div className="flex flex-wrap gap-4 text-xs text-white/75">
               <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-cyan-400" />
+                <Calendar className="h-3.5 w-3.5 text-[#b75ff6]" />
                 {event.date}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-purple-400" />
+                <Clock className="h-3.5 w-3.5 text-[#fbb144]" />
                 {event.time}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-pink-400" />
+                <MapPin className="h-3.5 w-3.5 text-[#b75ff6]" />
                 {event.venue}
               </span>
             </div>
 
-            {/* Ticket ID */}
-            <div className="flex items-center justify-between rounded-xl border border-cyan-400/30 bg-slate-950/70 px-4 py-2.5">
+            <div className="flex items-center justify-between rounded-lg border border-[#b75ff6]/40 bg-black/70 px-4 py-2.5">
               <div>
-                <span className="block font-mono text-[10px] text-slate-400 uppercase">
+                <span className="block font-tech text-[10px] text-white/50 uppercase">
                   Unique Ticket ID
                 </span>
-                <span className="font-mono text-sm font-bold tracking-wider text-cyan-300">
+                <span className="font-tech text-sm font-bold tracking-wider text-[#fbb144]">
                   {ticket.ticket_id}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleCopyId}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-slate-200 hover:border-cyan-400 hover:text-cyan-300"
+                className="inline-flex items-center gap-1 rounded border border-white/15 bg-white/5 px-2.5 py-1.5 font-tech text-[11px] text-white hover:border-[#b75ff6] hover:text-[#b75ff6]"
               >
                 <Copy className="h-3.5 w-3.5" />
                 {copied ? "Copied" : "Copy"}
@@ -136,11 +131,10 @@ export default function DigitalTicket({ ticket, emailNote }) {
             </div>
           </div>
 
-          {/* QR Code Box */}
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-white/15 bg-white p-3.5 shadow-lg">
-            {ticket.qr_code_url ? (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-white/20 bg-white p-3.5 shadow-lg">
+            {qrUrl ? (
               <img
-                src={ticket.qr_code_url}
+                src={qrUrl}
                 alt={`QR Code for ${ticket.ticket_id}`}
                 className="h-36 w-36 object-contain"
               />
@@ -149,14 +143,13 @@ export default function DigitalTicket({ ticket, emailNote }) {
                 QR Ready
               </div>
             )}
-            <span className="mt-2 font-mono text-[10px] font-bold tracking-widest text-slate-900 uppercase">
-              SCAN AT ARENA
+            <span className="mt-2 font-tech text-[10px] font-bold tracking-widest text-black uppercase">
+              SCAN AT GATE
             </span>
           </div>
         </div>
       </div>
 
-      {/* Action Buttons */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <a href={pdfUrl} target="_blank" rel="noreferrer" className="flex-1 sm:flex-none">
           <MagneticButton variant="primary" className="w-full sm:w-auto">
@@ -167,7 +160,7 @@ export default function DigitalTicket({ ticket, emailNote }) {
 
         <Link
           to={`/ticket/${encodeURIComponent(ticket.ticket_id)}`}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-xs font-bold tracking-wider text-slate-200 uppercase transition hover:border-purple-400/60 hover:text-purple-300"
+          className="inline-flex items-center justify-center gap-2 rounded border border-white/20 bg-white/5 px-5 py-3 font-display text-xs font-bold tracking-wider text-white uppercase transition hover:border-[#b75ff6] hover:text-[#b75ff6]"
         >
           Open Verification Page
           <ExternalLink className="h-4 w-4" />

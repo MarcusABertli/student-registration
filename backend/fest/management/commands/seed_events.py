@@ -1,4 +1,4 @@
-"""Seed initial Day 1 and Day 2 events for NEXUS // 26."""
+"""Seed initial Day 1 and Day 2 events for VIBRANZE // 27 (Christ College, Vizhinjam)."""
 from datetime import date
 
 from django.core.management.base import BaseCommand
@@ -6,27 +6,118 @@ from django.core.management.base import BaseCommand
 from fest.models import Event
 
 SEED_EVENTS = [
-    # DAY 1 — DECEMBER 18, 2026 (CODE, CYBER & ARENA QUALIFIERS)
+    # DAY 1 — 15 JANUARY 2027 (OPENING PROTOCOL)
     {
-        "event_name": "CYBERHACK 24H",
+        "event_name": "ROBO ARMAGEDDON",
         "category": Event.CATEGORY_TECHNICAL,
         "day": 1,
-        "date": date(2026, 12, 18),
-        "time": "09:30 AM – 05:30 PM",
+        "date": date(2027, 1, 15),
+        "time": "10:00 AM – 04:00 PM",
+        "venue": "Polycarbonate Combat Pit • Courtyard",
+        "poster": "/images/fest/event-robotics.webp",
+        "registration_fee": "300.00",
+        "team_size": "2 – 5 Members",
+        "prize_pool": "₹45,000",
+        "description": (
+            "Combat robotics championship featuring custom 15kg bots engineered for pure "
+            "mechanical torque inside a reinforced polycarbonate battle arena."
+        ),
+        "rules": (
+            "Maximum bot weight 15 kg including onboard battery; wireless radio control required.\n"
+            "Flamethrowers, EMP rigs, and liquid projectiles are strictly prohibited.\n"
+            "3-minute bouts scored on knockout, immobilization, or judge aggression.\n"
+            "Mandatory kill-switch inspection 30 minutes prior to arena check-in."
+        ),
+        "is_registration_open": True,
+    },
+    {
+        "event_name": "AETHERHACK 24H",
+        "category": Event.CATEGORY_TECHNICAL,
+        "day": 1,
+        "date": date(2027, 1, 15),
+        "time": "09:30 AM – 06:30 PM",
         "venue": "Main Innovation Arena • Block A",
-        "poster": "/images/posters/cyberhack.svg",
+        "poster": "/images/fest/event-hackathon.webp",
         "registration_fee": "0.00",
         "team_size": "2 – 4 Members",
         "prize_pool": "₹40,000",
         "description": (
-            "An intense full-day product engineering sprint where builders ship AI, FinTech, "
-            "and cyber-defense prototypes from zero to live demo under mentor checkpoints."
+            "Flagship engineering sprint where student builders ship AI, FinTech, and "
+            "campus sustainability prototypes from zero to live demo."
         ),
         "rules": (
-            "Teams must consist of 2 to 4 college students with valid ID cards.\n"
-            "All core code must be written during the official sprint hours.\n"
-            "Open-source libraries and public APIs are permitted with proper attribution.\n"
-            "Final pitch includes a 4-minute live product demo and 2-minute Q&A."
+            "Teams of 2 to 4 college students with valid institutional ID cards.\n"
+            "All core source code must be authored during official sprint hours.\n"
+            "Open-source libraries and public APIs are permitted with attribution.\n"
+            "Final pitch includes a 4-minute live demo and 2-minute jury Q&A."
+        ),
+        "is_registration_open": True,
+    },
+    {
+        "event_name": "RHYTHM ODYSSEY",
+        "category": Event.CATEGORY_CULTURAL,
+        "day": 1,
+        "date": date(2027, 1, 15),
+        "time": "02:00 PM – 05:30 PM",
+        "venue": "Christ Plaza Amphitheater",
+        "poster": "/images/fest/event-cultural.webp",
+        "registration_fee": "250.00",
+        "team_size": "6 – 14 Members",
+        "prize_pool": "₹35,000",
+        "description": (
+            "High-voltage inter-collegiate group choreography showdown fusing contemporary, "
+            "hip-hop, and classical motifs under synchronized DMX spotlights."
+        ),
+        "rules": (
+            "Performance duration must be between 5 and 7 minutes including stage setup.\n"
+            "Audio tracks must be submitted in MP3 format at registration desk.\n"
+            "Fire, water, or sharp stage props are not allowed on stage.\n"
+            "Judged on synchronization, choreography, expression, and stage craft."
+        ),
+        "is_registration_open": True,
+    },
+    {
+        "event_name": "LUMINA INSTALLATION",
+        "category": Event.CATEGORY_ARTS,
+        "day": 1,
+        "date": date(2027, 1, 15),
+        "time": "11:00 AM – 03:30 PM",
+        "venue": "Visual Arts Studio • Block C",
+        "poster": "/images/fest/event-arts.webp",
+        "registration_fee": "100.00",
+        "team_size": "1 – 2 Members",
+        "prize_pool": "₹18,000",
+        "description": (
+            "Avant-garde mixed-media art, generative projection, and spatial sculpture "
+            "challenge celebrating bold contemporary visual storytelling."
+        ),
+        "rules": (
+            "Themes are revealed on-site at 11:00 AM sharp.\n"
+            "Basic canvas, acrylics, and LED strips are provided; personal tools allowed.\n"
+            "Entries must include a brief 50-word artist concept note.\n"
+            "Evaluated on originality, craftsmanship, lighting interplay, and impact."
+        ),
+        "is_registration_open": True,
+    },
+    {
+        "event_name": "AUTONOMOUS DRONE LAB",
+        "category": Event.CATEGORY_WORKSHOPS,
+        "day": 1,
+        "date": date(2027, 1, 15),
+        "time": "10:30 AM – 01:30 PM",
+        "venue": "Aerospace & Robotics Lab • Block B",
+        "poster": "/images/fest/event-workshop.webp",
+        "registration_fee": "150.00",
+        "team_size": "Solo",
+        "prize_pool": "Certified",
+        "description": (
+            "Hands-on flight-controller tuning, PID calibration, and autonomous waypoint "
+            "navigation workshop led by aerospace hardware engineers."
+        ),
+        "rules": (
+            "Bring a laptop with USB-C / USB-A port; flight kits are provided in pairs.\n"
+            "Attendance for the full 3-hour lab is mandatory for certification.\n"
+            "Indoor safety net flight test takes place during the final 45 minutes."
         ),
         "is_registration_open": True,
     },
@@ -34,204 +125,194 @@ SEED_EVENTS = [
         "event_name": "VALORANT VANGUARD",
         "category": Event.CATEGORY_GAMING,
         "day": 1,
-        "date": date(2026, 12, 18),
-        "time": "10:30 AM – 04:30 PM",
+        "date": date(2027, 1, 15),
+        "time": "11:00 AM – 05:00 PM",
         "venue": "Esports Main Stage • Auditorium",
-        "poster": "/images/posters/valorant.svg",
+        "poster": "/images/fest/event-sports.webp",
         "registration_fee": "250.00",
         "team_size": "5 Players (+1 Sub)",
-        "prize_pool": "₹35,000",
+        "prize_pool": "₹30,000",
         "description": (
-            "5v5 tactical LAN showdown on 128-tick tournament servers. Double-elimination "
-            "bracket culminating in a live stage broadcast."
+            "5v5 tactical LAN tournament on 128-tick competition rigs culminating in a "
+            "live auditorium bracket broadcast."
         ),
         "rules": (
-            "Standard Riot Tournament mode; map veto happens 15 minutes before match.\n"
-            "Players may bring personal mice, keyboards, and IEMs.\n"
-            "Zero tolerance for scripting, bug abuse, or unsportsmanlike conduct.\n"
-            "Teams must check in 30 minutes prior to their bracket slot."
+            "Standard Riot Tournament mode; map veto 15 minutes before match.\n"
+            "Players may bring personal mice, keyboards, and wired IEMs.\n"
+            "Zero tolerance for scripting, bug exploits, or unsportsmanlike conduct."
         ),
         "is_registration_open": True,
     },
     {
+        "event_name": "SUNSET EDM & DJ NIGHT",
+        "category": Event.CATEGORY_PRO_SHOWS,
+        "day": 1,
+        "date": date(2027, 1, 15),
+        "time": "06:30 PM – 09:30 PM",
+        "venue": "Christ College Main Arena Grounds",
+        "poster": "/images/fest/performer-dj.webp",
+        "registration_fee": "0.00",
+        "team_size": "Fest Pass Holders",
+        "prize_pool": "Pro Night",
+        "description": (
+            "Headliner electronic music production set with custom laser rigging, "
+            "modular live drops, and immersive stage visuals."
+        ),
+        "rules": (
+            "Valid VIBRANZE // 27 QR event pass and college ID required at entry gate.\n"
+            "Gates open at 06:00 PM; bags subject to campus security check.\n"
+            "No outside beverages or flash photography near stage rigging."
+        ),
+        "is_registration_open": True,
+    },
+    # DAY 2 — 16 JANUARY 2027 (FINALS & PRO NIGHT)
+    {
         "event_name": "ZERO-DAY CTF",
         "category": Event.CATEGORY_TECHNICAL,
-        "day": 1,
-        "date": date(2026, 12, 18),
-        "time": "11:00 AM – 03:00 PM",
+        "day": 2,
+        "date": date(2027, 1, 16),
+        "time": "10:00 AM – 02:30 PM",
         "venue": "CyberSec Lab 302 • CS Wing",
-        "poster": "/images/posters/zeroday.svg",
+        "poster": "/images/fest/event-hackathon.webp",
         "registration_fee": "0.00",
         "team_size": "1 – 2 Members",
-        "prize_pool": "₹20,000",
+        "prize_pool": "₹25,000",
         "description": (
             "Jeopardy-style Capture The Flag battle covering web exploitation, reverse "
             "engineering, cryptography, OSINT, and binary forensics."
         ),
         "rules": (
-            "No brute-forcing the scoreboard infrastructure or attacking other teams.\n"
+            "No brute-forcing scoreboard infrastructure or attacking rival teams.\n"
             "Dynamic scoring adjusts challenge points based on total solves.\n"
-            "Sharing flags across teams results in immediate disqualification.\n"
-            "Bring your own laptop with Kali/Linux tools or preferred VM."
+            "Bring a laptop with preferred security tooling or Linux VM."
         ),
         "is_registration_open": True,
     },
     {
-        "event_name": "PROMPTFORGE AI",
-        "category": Event.CATEGORY_TECHNICAL,
-        "day": 1,
-        "date": date(2026, 12, 18),
-        "time": "01:30 PM – 04:30 PM",
-        "venue": "Neural Studio • Seminar Hall B",
-        "poster": "/images/posters/promptforge.svg",
+        "event_name": "AI & UI/UX DESIGN LAB",
+        "category": Event.CATEGORY_WORKSHOPS,
+        "day": 2,
+        "date": date(2027, 1, 16),
+        "time": "10:30 AM – 01:30 PM",
+        "venue": "Design Foundry • Lab 204",
+        "poster": "/images/fest/event-workshop.webp",
         "registration_fee": "100.00",
         "team_size": "Solo",
-        "prize_pool": "₹15,000",
+        "prize_pool": "Certified",
         "description": (
-            "Master generative AI workflows, agentic automation, and multimodal design "
-            "across three timed mystery rounds."
+            "Intensive studio workshop on interactive motion systems, Figma tokens, and "
+            "WebGL storytelling workflows."
         ),
         "rules": (
-            "Individual participation only; internet access is provided on-site.\n"
-            "Submissions are judged on accuracy, creativity, and latency efficiency.\n"
-            "Prompt logs must be exported and verified by round proctors.\n"
-            "Pre-built templates are not allowed."
+            "Participants must bring laptops with a modern browser and Figma access.\n"
+            "Certificate of completion issued after live prototype review."
         ),
         "is_registration_open": True,
     },
     {
-        "event_name": "NEON COSPLAY & TECH RUNWAY",
-        "category": Event.CATEGORY_NON_TECHNICAL,
-        "day": 1,
-        "date": date(2026, 12, 18),
-        "time": "05:00 PM – 07:30 PM",
-        "venue": "Christ Plaza Open Amphitheater",
-        "poster": "/images/posters/cosplay.svg",
-        "registration_fee": "150.00",
-        "team_size": "Solo / Duo",
-        "prize_pool": "₹18,000",
-        "description": (
-            "Cyberpunk, anime, and sci-fi character showcase under synchronized DMX light "
-            "arrays and live synthwave beats."
-        ),
-        "rules": (
-            "Props must pass safety inspection at the backstage desk (no sharp metal).\n"
-            "Each participant receives a 90-second stage spotlight window.\n"
-            "Background audio tracks must be submitted in MP3 format at check-in.\n"
-            "Judged on craftsmanship, stage presence, and LED/tech integration."
-        ),
-        "is_registration_open": True,
-    },
-    # DAY 2 — DECEMBER 19, 2026 (FINALS, ROBOTICS & CHAMPIONSHIP)
-    {
-        "event_name": "BGMI OVERDRIVE",
-        "category": Event.CATEGORY_GAMING,
+        "event_name": "CAMPUS 7s FLOODLIGHT CUP",
+        "category": Event.CATEGORY_SPORTS,
         "day": 2,
-        "date": date(2026, 12, 19),
-        "time": "09:30 AM – 03:30 PM",
-        "venue": "Esports Main Stage • Auditorium",
-        "poster": "/images/posters/bgmi.svg",
-        "registration_fee": "200.00",
-        "team_size": "4 Players",
-        "prize_pool": "₹30,000",
+        "date": date(2027, 1, 16),
+        "time": "09:00 AM – 04:30 PM",
+        "venue": "Christ College Turf & Sports Ground",
+        "poster": "/images/fest/event-sports.webp",
+        "registration_fee": "400.00",
+        "team_size": "7 Players (+3 Subs)",
+        "prize_pool": "₹28,000",
         "description": (
-            "High-stakes Battle Royale squad championship across Erangel, Miramar, and "
-            "Sanhok with live spectator casting and MVP bounties."
+            "Fast-paced inter-collegiate 7-a-side football knockout championship "
+            "building to an electrifying floodlit final."
         ),
         "rules": (
-            "Mobile devices only; tablets, emulators, and triggers are prohibited.\n"
-            "Standard PMGC point matrix (placement + elimination points).\n"
-            "All squad members must carry valid college IDs and wired earphones.\n"
-            "Lobby codes are shared 10 minutes before drop."
+            "15-minute halves; rolling substitutions allowed at referee signal.\n"
+            "Turf boots or trainers mandatory; metal studs are strictly banned.\n"
+            "All squad players must present valid college IDs at ground check-in."
         ),
         "is_registration_open": True,
     },
     {
-        "event_name": "ROBOWARS: TITAN CLASH",
-        "category": Event.CATEGORY_TECHNICAL,
+        "event_name": "VOICE & BATTLE OF BANDS",
+        "category": Event.CATEGORY_CULTURAL,
         "day": 2,
-        "date": date(2026, 12, 19),
-        "time": "10:00 AM – 02:30 PM",
-        "venue": "Polycarbonate Combat Pit • Courtyard",
-        "poster": "/images/posters/robowars.svg",
+        "date": date(2027, 1, 16),
+        "time": "01:30 PM – 05:00 PM",
+        "venue": "Christ Plaza Amphitheater",
+        "poster": "/images/fest/event-cultural.webp",
         "registration_fee": "300.00",
-        "team_size": "2 – 5 Members",
-        "prize_pool": "₹45,000",
+        "team_size": "4 – 8 Members",
+        "prize_pool": "₹32,000",
         "description": (
-            "Custom-engineered 15kg combat bots clash in a reinforced steel arena. "
-            "Spinners, flippers, and pure mechanical torque."
+            "Live acoustic, indie, and rock band showcase competing on full stage "
+            "backline for the VIBRANZE // 27 Trophy."
         ),
         "rules": (
-            "Maximum bot weight 15 kg including battery; wireless control required.\n"
-            "Flamethrowers, EMPs, and liquid projectiles are strictly banned.\n"
-            "3-minute rounds with KO, immobilize, or judge aggression scoring.\n"
-            "Mandatory safety kill-switch check before entering the pit."
+            "12-minute slot including soundcheck and stage clearance.\n"
+            "Drum kit, bass amp, and PA mics are provided; bring personal guitars/pedals.\n"
+            "No backing tracks allowed except click tracks for drummers."
         ),
         "is_registration_open": True,
     },
     {
-        "event_name": "UI/UX SPEED BLITZ",
-        "category": Event.CATEGORY_TECHNICAL,
+        "event_name": "NEON CANVAS & SCULPT",
+        "category": Event.CATEGORY_ARTS,
         "day": 2,
-        "date": date(2026, 12, 19),
-        "time": "11:00 AM – 02:00 PM",
-        "venue": "Design Foundry • Lab 204",
-        "poster": "/images/posters/uiblitz.svg",
-        "registration_fee": "0.00",
+        "date": date(2027, 1, 16),
+        "time": "11:30 AM – 03:00 PM",
+        "venue": "Creative Courtyard • Pavilion",
+        "poster": "/images/fest/event-arts.webp",
+        "registration_fee": "100.00",
         "team_size": "Solo / Duo",
         "prize_pool": "₹15,000",
         "description": (
-            "180-minute product design sprint to craft interactive futuristic interfaces "
-            "and micro-interactions for a secret real-world brief."
+            "UV-reactive mural painting, digital poster speed-art, and kinetic origami "
+            "showcase judged under blacklight illumination."
         ),
         "rules": (
-            "Figma or Framer only; design systems must be created live.\n"
-            "Interactive prototype link must be submitted before the countdown ends.\n"
-            "Evaluated on visual hierarchy, accessibility, motion polish, and UX clarity."
+            "3-hour creation window using UV pigments and sustainable materials.\n"
+            "Pre-drawn stencils or printed transfers are not permitted."
         ),
         "is_registration_open": True,
     },
     {
-        "event_name": "EA FC 26 KNOCKOUT",
+        "event_name": "BGMI & EA FC ARENA",
         "category": Event.CATEGORY_GAMING,
         "day": 2,
-        "date": date(2026, 12, 19),
-        "time": "12:30 PM – 04:30 PM",
-        "venue": "Console Zone • Lounge C",
-        "poster": "/images/posters/eafc.svg",
-        "registration_fee": "100.00",
-        "team_size": "Solo (1v1)",
-        "prize_pool": "₹12,000",
+        "date": date(2027, 1, 16),
+        "time": "10:00 AM – 04:00 PM",
+        "venue": "Console & Mobile Zone • Lounge C",
+        "poster": "/images/fest/event-sports.webp",
+        "registration_fee": "200.00",
+        "team_size": "4 Players / 1v1",
+        "prize_pool": "₹25,000",
         "description": (
-            "1v1 PlayStation 5 single-elimination football tournament on 120Hz OLED "
-            "booths leading up to the Grand Final on stage."
+            "Squad battle royale drops and 120Hz PS5 knockout fixtures with live "
+            "commentary and MVP trophy awards."
         ),
         "rules": (
-            "6-minute halves, Tactical Defending, Legendary AI goalkeeper.\n"
-            "Club or international teams only; no custom player ratings.\n"
-            "Extra time and penalties apply in all knockout fixtures."
+            "Mobile devices only for BGMI; tablets and emulators prohibited.\n"
+            "Standard PMGC scoring matrix for Battle Royale lobbies."
         ),
         "is_registration_open": True,
     },
     {
-        "event_name": "SYNTHWAVE TREASURE HUNT",
-        "category": Event.CATEGORY_NON_TECHNICAL,
+        "event_name": "HEADLINER LIVE BAND NIGHT",
+        "category": Event.CATEGORY_PRO_SHOWS,
         "day": 2,
-        "date": date(2026, 12, 19),
-        "time": "02:30 PM – 05:30 PM",
-        "venue": "Christ College Campus Grounds",
-        "poster": "/images/posters/treasure.svg",
-        "registration_fee": "100.00",
-        "team_size": "3 – 4 Members",
-        "prize_pool": "₹14,000",
+        "date": date(2027, 1, 16),
+        "time": "06:30 PM – 09:45 PM",
+        "venue": "Christ College Main Arena Grounds",
+        "poster": "/images/fest/performer-band.webp",
+        "registration_fee": "0.00",
+        "team_size": "Fest Pass Holders",
+        "prize_pool": "Finale Show",
         "description": (
-            "Campus-wide AR & QR cipher chase blending physical clues, logic puzzles, "
-            "and rapid checkpoint relays across Christ College."
+            "Closing pro-nite concert starring indie-rock headliners, fusion vocals, "
+            "and synchronized campus fireworks under the Vizhinjam night sky."
         ),
         "rules": (
-            "At least one smartphone per team with QR scanner & mobile data.\n"
-            "Tampering with hidden campus markers leads to instant elimination.\n"
-            "First squad to decrypt the final vault code claims the trophy."
+            "Entry via verified VIBRANZE // 27 QR pass and student ID.\n"
+            "Follow security marshals' instructions in front-of-stage fan pits."
         ),
         "is_registration_open": True,
     },
@@ -239,13 +320,15 @@ SEED_EVENTS = [
 
 
 class Command(BaseCommand):
-    help = "Seed Day 1 and Day 2 events for the NEXUS // 26 college fest."
+    help = "Seed Day 1 (15 Jan 2027) and Day 2 (16 Jan 2027) events for VIBRANZE // 27."
 
     def handle(self, *args, **options):
         created_count = 0
         updated_count = 0
+        valid_names = [item["event_name"] for item in SEED_EVENTS]
+        Event.objects.exclude(event_name__in=valid_names).delete()
         for item in SEED_EVENTS:
-            obj, created = Event.objects.update_or_create(
+            _, created = Event.objects.update_or_create(
                 event_name=item["event_name"],
                 defaults=item,
             )

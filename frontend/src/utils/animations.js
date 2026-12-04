@@ -64,3 +64,73 @@ export function registerGsapReveal(elements, options = {}) {
   });
   return () => ctx.revert();
 }
+
+/**
+ * Lightweight Lenis-equivalent smooth wheel momentum controller synced with GSAP ticker.
+ * Smooths discrete desktop mouse-wheel ticks while never blocking trackpads, modals,
+ * horizontal carousels, native scrollbar drags, or prefers-reduced-motion.
+ */
+export function initSmoothWheelScroll() {
+  if (typeof window === "undefined" || prefersReducedMotion()) return () => {};
+  if (window.matchMedia("(pointer: coarse)").matches) return () => {};
+
+  let targetY = window.scrollY;
+  let currentY = window.scrollY;
+  let active = false;
+  let lastTick = performance.now();
+
+  const onWheel = (e) => {
+    if (e.defaultPrevented || e.ctrlKey) return;
+    if (Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    const hit = e.target;
+    if (hit && typeof hit.closest === "function") {
+      if (hit.closest('[role="dialog"], .sliider, .mobile-drawer-panel, textarea, select')) {
+        return;
+      }
+    }
+    e.preventDefault();
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    if (!active) {
+      currentY = window.scrollY;
+      targetY = currentY;
+      lastTick = performance.now();
+    }
+    targetY = Math.max(0, Math.min(maxScroll, targetY + e.deltaY));
+    active = true;
+  };
+
+  const onNativeScroll = () => {
+    // Ignore native scroll events emitted by our own ticker-driven window.scrollTo
+    if (active && Math.abs(window.scrollY - currentY) <= 2.5) return;
+    targetY = window.scrollY;
+    currentY = window.scrollY;
+    active = false;
+  };
+
+  const tick = () => {
+    const now = performance.now();
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTick) * 0.001));
+    lastTick = now;
+    if (!active) return;
+
+    const alpha = 1 - Math.exp(-dt * 8.5);
+    currentY += (targetY - currentY) * alpha;
+    if (Math.abs(targetY - currentY) < 0.4) {
+      currentY = targetY;
+      active = false;
+    }
+
+    window.scrollTo(0, currentY);
+    ScrollTrigger.update();
+  };
+
+  window.addEventListener("wheel", onWheel, { passive: false });
+  window.addEventListener("scroll", onNativeScroll, { passive: true });
+  gsap.ticker.add(tick);
+
+  return () => {
+    window.removeEventListener("wheel", onWheel);
+    window.removeEventListener("scroll", onNativeScroll);
+    gsap.ticker.remove(tick);
+  };
+}

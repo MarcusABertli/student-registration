@@ -37,34 +37,35 @@ export default function TicketPage() {
   }, [ticketId]);
 
   return (
-    <div className="relative min-h-screen bg-[#080B14] text-slate-100">
-      <div aria-hidden="true" className="cyber-grid-bg pointer-events-none fixed inset-0 z-0 opacity-65" />
+    <div className="relative min-h-screen bg-transparent text-white">
       <Navbar />
 
-      <main className="relative z-10 mx-auto max-w-4xl px-4 pt-28 pb-20 sm:px-6">
+      <main className="relative z-[2] mx-auto max-w-4xl px-4 pt-28 pb-20 sm:px-6">
         <Link
           to="/"
-          className="mb-6 inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold tracking-wider text-slate-200 uppercase hover:border-cyan-400 hover:text-cyan-300"
+          className="mb-6 inline-flex items-center gap-2 rounded border border-white/20 bg-white/5 px-4 py-2 font-display text-xs font-bold tracking-wider text-white uppercase transition hover:border-[#b75ff6] hover:text-[#b75ff6]"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Festival Home
+          Back to VIBRANZE // 27
         </Link>
 
         {loading ? (
-          <div className="glass-panel flex h-72 flex-col items-center justify-center gap-3 rounded-3xl">
-            <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
-            <p className="font-mono text-xs tracking-widest text-slate-400 uppercase">
+          <div className="flex h-72 flex-col items-center justify-center gap-3 rounded-2xl border border-white/15 bg-black/75">
+            <Loader2 className="h-8 w-8 animate-spin text-[#b75ff6]" />
+            <p className="font-tech text-xs tracking-widest text-white/60 uppercase">
               Verifying Event Pass...
             </p>
           </div>
         ) : error ? (
-          <div className="glass-panel flex flex-col items-center justify-center gap-4 rounded-3xl border-rose-500/40 p-10 text-center">
+          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-rose-500/40 bg-black/80 p-10 text-center">
             <AlertTriangle className="h-10 w-10 text-rose-400" />
-            <h1 className="font-display text-xl font-bold text-white">Ticket Not Found</h1>
-            <p className="text-sm text-slate-400">{error}</p>
+            <h1 className="font-display text-xl font-bold text-white uppercase">
+              Ticket Not Found
+            </h1>
+            <p className="text-sm text-white/65">{error}</p>
             <Link
-              to="/"
-              className="rounded-xl bg-cyan-400 px-5 py-2.5 text-xs font-bold text-slate-950 uppercase"
+              to="/events"
+              className="rounded bg-[#8b2fd6] px-5 py-2.5 font-display text-xs font-bold text-white uppercase hover:bg-[#9d45e6]"
             >
               Browse Events
             </Link>

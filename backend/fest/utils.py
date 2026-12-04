@@ -20,7 +20,7 @@ def generate_unique_ticket_id(event_id: int) -> str:
 
     for _ in range(10):
         token = secrets.token_hex(4).upper()
-        candidate = f"NX26-E{event_id:02d}-{token}"
+        candidate = f"VB27-E{event_id:02d}-{token}"
         if not Registration.objects.filter(ticket_id=candidate).exists():
             return candidate
     raise RuntimeError("Unable to generate a unique ticket ID.")
@@ -86,14 +86,14 @@ def generate_ticket_pdf(registration) -> bytes:
     pdf = canvas.Canvas(buffer, pagesize=A4)
     pdf.setTitle(f"{settings.FEST_NAME} Pass - {registration.ticket_id}")
 
-    bg_dark = colors.HexColor("#080B14")
-    card_bg = colors.HexColor("#0E1528")
-    panel_bg = colors.HexColor("#121C36")
-    neon_cyan = colors.HexColor("#22D3EE")
-    neon_purple = colors.HexColor("#A855F7")
-    neon_pink = colors.HexColor("#EC4899")
-    text_white = colors.HexColor("#F8FAFC")
-    text_muted = colors.HexColor("#94A3B8")
+    bg_dark = colors.HexColor("#000000")
+    card_bg = colors.HexColor("#0C0814")
+    panel_bg = colors.HexColor("#160E24")
+    neon_cyan = colors.HexColor("#FBB144")
+    neon_purple = colors.HexColor("#B75FF6")
+    neon_pink = colors.HexColor("#EACDFF")
+    text_white = colors.HexColor("#FFFFFF")
+    text_muted = colors.HexColor("#B8B2C8")
     emerald = colors.HexColor("#34D399")
 
     # Full page dark backdrop

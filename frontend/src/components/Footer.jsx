@@ -1,102 +1,150 @@
-import { Disc, Github, Instagram, Mail, Phone, Sparkles, Youtube } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Instagram, Linkedin, Mail, MapPin, Phone, Twitter, Youtube } from "lucide-react";
 import { FEST_CONFIG } from "../utils/festConfig";
 
 export default function Footer() {
   return (
-    <footer className="relative z-10 border-t border-white/10 bg-[#060810] pt-16 pb-10">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
-          {/* Brand */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/50 bg-cyan-500/10">
-                <Sparkles className="h-5 w-5 text-cyan-300" />
+    <footer className="footer-wrapper">
+      {/* Top CTA Hero with Stylized Peeking Robot (exact Cognizance composition) */}
+      <div className="footer-top">
+        <div className="footer-cta-container">
+          <img
+            src="/images/fest/footer-robot.png"
+            alt="VIBRANZE 27 Mascot"
+            className="footer-robot"
+            loading="lazy"
+          />
+
+          <h2 className="footer-cta-text">
+            BOOK YOUR
+            <br />
+            SLOTS <span className="text-[#b75ff6]">NOW</span>
+          </h2>
+
+          <div className="footer-cta-row">
+            <Link to="/register" className="footer-book-btn">
+              REGISTER NOW
+            </Link>
+
+            <div className="footer-socials">
+              <span className="font-display text-xs font-semibold tracking-wider text-white uppercase sm:text-sm">
+                CONTACT US ON:
+              </span>
+              <div className="flex items-center gap-4 text-white">
+                <a
+                  href={FEST_CONFIG.contact.instagram}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Instagram"
+                  className="transition hover:text-[#b75ff6]"
+                >
+                  <Instagram className="h-4 w-4" />
+                </a>
+                <a
+                  href={FEST_CONFIG.contact.youtube}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="YouTube"
+                  className="transition hover:text-[#b75ff6]"
+                >
+                  <Youtube className="h-4 w-4" />
+                </a>
+                <a
+                  href={FEST_CONFIG.contact.twitter}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="X"
+                  className="transition hover:text-[#b75ff6]"
+                >
+                  <Twitter className="h-4 w-4" />
+                </a>
+                <a
+                  href={FEST_CONFIG.contact.linkedin}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="LinkedIn"
+                  className="transition hover:text-[#b75ff6]"
+                >
+                  <Linkedin className="h-4 w-4" />
+                </a>
               </div>
-              <div>
-                <h3 className="font-display text-lg font-extrabold text-white">
-                  {FEST_CONFIG.festName}
-                </h3>
-                <p className="font-mono text-[11px] tracking-widest text-cyan-400 uppercase">
-                  {FEST_CONFIG.collegeName}
-                </p>
-              </div>
-            </div>
-            <p className="text-sm leading-relaxed text-slate-400">
-              Flagship inter-collegiate technology, cybersecurity, robotics, and esports
-              festival. Built to push every competitor to the next level.
-            </p>
-            <div className="flex items-center gap-3 pt-1">
-              {[
-                { icon: Instagram, label: "Instagram", href: "https://instagram.com" },
-                { icon: Youtube, label: "YouTube", href: "https://youtube.com" },
-                { icon: Disc, label: "Discord", href: "https://discord.com" },
-                { icon: Github, label: "GitHub", href: "https://github.com" },
-              ].map((social) => {
-                const Icon = social.icon;
-                return (
-                  <a
-                    key={social.label}
-                    href={social.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={social.label}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition hover:border-cyan-400/60 hover:text-cyan-300"
-                  >
-                    <Icon className="h-4 w-4" />
-                  </a>
-                );
-              })}
             </div>
           </div>
+        </div>
+      </div>
 
-          {/* Contact */}
-          <div className="space-y-4">
-            <h4 className="font-display text-sm font-bold tracking-wider text-white uppercase">
-              Command Desk
-            </h4>
-            <ul className="space-y-3 text-sm text-slate-400">
-              <li className="flex items-center gap-2.5">
-                <Mail className="h-4 w-4 text-cyan-400" />
-                <a href={`mailto:${FEST_CONFIG.contact.email}`} className="hover:text-cyan-300">
+      {/* Bottom Footer Content + Sketch-Specified Web Design Club Credit */}
+      <div className="footer-bottom">
+        <div className="footer-content">
+          <div className="footer-info">
+            <div className="mb-3 flex items-center gap-3">
+              <img
+                src={FEST_CONFIG.logoBadge}
+                alt="Christ College Vizhinjam"
+                className="h-10 w-10 rounded-lg object-contain"
+              />
+              <h3 className="footer-logo m-0">
+                VIBRANZE <span className="text-[#b75ff6]">27</span>
+              </h3>
+            </div>
+            <p className="footer-desc">
+              Annual Cultural, Technical, Arts &amp; Sports Fest of {FEST_CONFIG.collegeName}.
+              Held on {FEST_CONFIG.datesNumeric} — bringing together creators, coders,
+              athletes, and performers across Kerala.
+            </p>
+            <div className="mt-4 space-y-1.5 font-sans text-xs text-white/70">
+              <p className="flex items-center gap-2">
+                <MapPin className="h-3.5 w-3.5 text-[#b75ff6]" />
+                <span>{FEST_CONFIG.address}</span>
+              </p>
+              <p className="flex items-center gap-2">
+                <Mail className="h-3.5 w-3.5 text-[#b75ff6]" />
+                <a href={`mailto:${FEST_CONFIG.contact.email}`} className="hover:text-[#b75ff6]">
                   {FEST_CONFIG.contact.email}
                 </a>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Phone className="h-4 w-4 text-purple-400" />
+                <span className="text-white/30">•</span>
+                <Phone className="h-3.5 w-3.5 text-[#fbb144]" />
                 <span>{FEST_CONFIG.contact.phone}</span>
-              </li>
-              <li className="text-xs font-mono text-slate-500">
-                Discord Arena: {FEST_CONFIG.contact.discord}
-              </li>
-            </ul>
+              </p>
+            </div>
           </div>
 
-          {/* Organizing Committee */}
-          <div className="lg:col-span-2">
-            <h4 className="mb-4 font-display text-sm font-bold tracking-wider text-white uppercase">
-              Organizing Committee
-            </h4>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {FEST_CONFIG.committee.map((member) => (
-                <div
-                  key={member.name}
-                  className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3"
-                >
-                  <p className="font-mono text-[11px] text-cyan-400 uppercase">{member.role}</p>
-                  <p className="font-semibold text-white">{member.name}</p>
-                  <p className="text-xs text-slate-400">{member.dept}</p>
-                </div>
-              ))}
+          <div className="footer-links-grid">
+            <div className="footer-col">
+              <Link to="/#about">About Us</Link>
+              <Link to="/events?category=Cultural">Cultural Events</Link>
+              <Link to="/events?category=Technical">Technical Events</Link>
+              <Link to="/events?category=Arts%20%26%20Creativity">Arts &amp; Creativity</Link>
+            </div>
+            <div className="footer-col">
+              <Link to="/events?category=Sports">Sports</Link>
+              <Link to="/workshops">Workshops</Link>
+              <Link to="/pro-shows">Pro Shows</Link>
+              <Link to="/schedule">Schedule</Link>
+            </div>
+            <div className="footer-col">
+              <Link to="/gallery">Gallery</Link>
+              <Link to="/sponsors">Sponsors</Link>
+              <Link to="/team">Organisers &amp; Team</Link>
+              <Link to="/contact">Contact &amp; Register</Link>
             </div>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row">
-          <p>
-            © 2026 {FEST_CONFIG.festName} — {FEST_CONFIG.collegeName}. All rights reserved.
+        <div className="footer-divider" />
+
+        <div className="flex flex-col items-center justify-center gap-1.5 py-2 text-center">
+          <p className="font-tech text-xs tracking-[0.2em] text-white/60 uppercase">
+            Designed by
           </p>
-          <p className="font-mono tracking-wider text-slate-400">
-            STATUS: <span className="text-emerald-400">ARENA SERVERS ONLINE</span>
+          <p className="font-display text-sm font-bold tracking-wider text-[#ebddf7]">
+            {FEST_CONFIG.designedBy}
+          </p>
+          <p className="font-sans text-xs text-[#b75ff6]/90">
+            {FEST_CONFIG.associationLine}
+          </p>
+          <p className="mt-2 text-[11px] text-white/45">
+            © 2027 VIBRANZE // 27 — {FEST_CONFIG.collegeShort}. All rights reserved.
           </p>
         </div>
       </div>

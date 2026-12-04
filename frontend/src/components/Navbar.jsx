@@ -1,36 +1,38 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, Search, Sparkles, Ticket, X } from "lucide-react";
+import { Menu, Search, Ticket, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { FEST_CONFIG } from "../utils/festConfig";
 
 const NAV_LINKS = [
-  { label: "Schedule", href: "#schedule" },
-  { label: "About", href: "#about" },
-  { label: "Highlights", href: "#highlights" },
-  { label: "Sponsors", href: "#sponsors" },
-  { label: "Venue", href: "#venue" },
+  { label: "Home", to: "/" },
+  { label: "Events", to: "/events" },
+  { label: "Workshops", to: "/workshops" },
+  { label: "Schedule", to: "/schedule" },
+  { label: "Gallery", to: "/gallery" },
+  { label: "Sponsors", to: "/sponsors" },
+  { label: "Team", to: "/team" },
+  { label: "Contact", to: "/contact" },
 ];
 
-export default function Navbar({ onExploreEvents }) {
+export default function Navbar() {
+  const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [lookupOpen, setLookupOpen] = useState(false);
   const [ticketQuery, setTicketQuery] = useState("");
-  const navigate = useNavigate();
   const location = useLocation();
+  const navigate = useNavigate();
 
-  const handleSectionClick = (e, href) => {
-    e.preventDefault();
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
     setMobileOpen(false);
-    if (location.pathname !== "/") {
-      navigate("/");
-      setTimeout(() => {
-        document.querySelector(href)?.scrollIntoView({ behavior: "smooth" });
-      }, 120);
-      return;
-    }
-    document.querySelector(href)?.scrollIntoView({ behavior: "smooth" });
-  };
+  }, [location.pathname]);
 
   const handleTicketLookup = (e) => {
     e.preventDefault();
@@ -43,98 +45,97 @@ export default function Navbar({ onExploreEvents }) {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-40 border-b border-white/10 bg-[#080B14]/80 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-        <Link to="/" className="flex items-center gap-3 group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/50 bg-gradient-to-br from-cyan-500/20 to-purple-600/30 shadow-neon-cyan transition-transform group-hover:scale-105">
-            <Sparkles className="h-5 w-5 text-cyan-300" />
-          </div>
-          <div>
-            <span className="block font-display text-base font-extrabold tracking-wider text-white sm:text-lg">
-              {FEST_CONFIG.festName}
+    <header className={`main-web-nav-wrapper ${scrolled ? "scrolled" : ""}`}>
+      {/* Left: College Logo + Christ College Vizhinjam & VIBRANZE // 27 */}
+      <div className="nav-left-section">
+        <Link to="/" className="nav-logo-link">
+          <img
+            src={FEST_CONFIG.logoBadge}
+            alt="Christ College Vizhinjam Logo"
+            className="nav-center-logo"
+          />
+          <div className="min-w-0">
+            <span className="nav-center-text block truncate">
+              {FEST_CONFIG.collegeShort}
             </span>
-            <span className="block font-mono text-[10px] tracking-[0.22em] text-cyan-400 uppercase">
-              {FEST_CONFIG.collegeName}
+            <span className="nav-center-subtext truncate">
+              {FEST_CONFIG.festName} · {FEST_CONFIG.heroMainPrefix}
+              {FEST_CONFIG.heroMainRest}
             </span>
           </div>
         </Link>
+      </div>
 
-        {/* Desktop Nav */}
-        <nav className="hidden items-center gap-7 md:flex">
-          {NAV_LINKS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              onClick={(e) => handleSectionClick(e, item.href)}
-              className="text-sm font-medium text-slate-300 transition-colors hover:text-cyan-300"
+      {/* Center: Cognizance-style Horizontal Navigation Links */}
+      <nav aria-label="Primary navigation" className="nav-center-section hidden lg:flex">
+        {NAV_LINKS.map((item) => {
+          const isActive =
+            item.to === "/"
+              ? location.pathname === "/"
+              : location.pathname.toLowerCase().startsWith(item.to.toLowerCase());
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={`main-web-links ${isActive ? "active-link" : ""}`}
             >
               {item.label}
-            </a>
-          ))}
-        </nav>
+            </Link>
+          );
+        })}
+      </nav>
 
-        {/* Actions */}
-        <div className="hidden items-center gap-3 md:flex">
-          <button
-            type="button"
-            onClick={() => setLookupOpen((prev) => !prev)}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold tracking-wider text-slate-200 uppercase transition hover:border-cyan-400/50 hover:text-cyan-300"
-          >
-            <Ticket className="h-4 w-4 text-purple-400" />
-            Find Ticket
-          </button>
+      {/* Right: Ticket Verify + Register Button + Mobile Menu Trigger */}
+      <div className="nav-right-section">
+        <button
+          type="button"
+          onClick={() => setLookupOpen((prev) => !prev)}
+          aria-label="Verify pass by Ticket ID"
+          title="Verify Pass"
+          className="flex h-9 w-9 items-center justify-center rounded border border-white/20 bg-white/5 text-white transition hover:border-[#b75ff6] hover:text-[#b75ff6]"
+        >
+          <Ticket className="h-4 w-4" />
+        </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (location.pathname !== "/") {
-                navigate("/");
-                setTimeout(() => onExploreEvents?.(), 120);
-              } else {
-                onExploreEvents?.();
-              }
-            }}
-            className="rounded-lg bg-gradient-to-r from-cyan-400 to-purple-600 px-4 py-2 text-xs font-bold tracking-wider text-slate-950 uppercase shadow-neon-cyan transition hover:brightness-110"
-          >
-            Register Now
-          </button>
-        </div>
+        <Link to="/register" className="menu-login-link-inline hidden sm:inline-block">
+          REGISTER
+        </Link>
 
-        {/* Mobile menu button */}
         <button
           type="button"
           aria-label="Toggle navigation menu"
+          aria-expanded={mobileOpen}
           onClick={() => setMobileOpen((prev) => !prev)}
-          className="rounded-lg border border-white/15 bg-white/5 p-2 text-slate-200 md:hidden"
+          className="flex h-9 w-9 items-center justify-center rounded border border-white/20 bg-white/5 text-white transition hover:border-[#b75ff6] lg:hidden"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
-      {/* Ticket Lookup Drawer */}
+      {/* Ticket Verification Quick Lookup Bar */}
       <AnimatePresence>
         {lookupOpen && (
           <motion.div
-            initial={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="border-t border-cyan-500/20 bg-[#0B1020]/95 px-4 py-3"
+            exit={{ opacity: 0, y: -8 }}
+            className="absolute top-full left-0 right-0 border-b border-[#b75ff6]/30 bg-black/95 px-4 py-3 backdrop-blur-xl"
           >
             <form
               onSubmit={handleTicketLookup}
               className="mx-auto flex max-w-xl items-center gap-2"
             >
-              <Search className="h-4 w-4 text-cyan-400" />
+              <Search className="h-4 w-4 shrink-0 text-[#b75ff6]" />
               <input
                 type="text"
                 value={ticketQuery}
                 onChange={(e) => setTicketQuery(e.target.value)}
-                placeholder="Enter Ticket ID (e.g. NX26-E01-A1B2C3D4)"
-                className="w-full rounded-lg border border-white/15 bg-slate-950/80 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                placeholder="Enter Ticket ID (e.g. VB27-E01-A1B2C3D4)"
+                className="w-full rounded border border-white/20 bg-[#120d1a] px-3 py-2 font-tech text-xs text-white placeholder:text-white/40 focus:border-[#b75ff6] focus:outline-none"
               />
               <button
                 type="submit"
-                className="shrink-0 rounded-lg bg-cyan-400 px-4 py-2 text-xs font-bold text-slate-950 uppercase hover:bg-cyan-300"
+                className="shrink-0 bg-[#8b2fd6] px-4 py-2 font-display text-xs font-bold tracking-wider text-white uppercase transition hover:bg-[#9d45e6]"
               >
                 Verify
               </button>
@@ -143,52 +144,66 @@ export default function Navbar({ onExploreEvents }) {
         )}
       </AnimatePresence>
 
-      {/* Mobile Nav */}
+      {/* Mobile Floating Obsidian Drawer (matches Cognizance .navbar__menu_container-links) */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="border-t border-white/10 bg-[#0B1020]/95 px-4 py-4 md:hidden"
+            initial={{ opacity: 0, x: 24, scale: 0.96 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 24, scale: 0.96 }}
+            transition={{ duration: 0.22 }}
+            className="mobile-drawer-panel fixed top-[84px] right-4 z-[200] flex max-h-[82vh] w-[290px] flex-col gap-4 overflow-y-auto p-6 lg:hidden"
           >
             <div className="flex flex-col gap-3">
-              {NAV_LINKS.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={(e) => handleSectionClick(e, item.href)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/5 hover:text-cyan-300"
-                >
-                  {item.label}
-                </a>
-              ))}
-              <form onSubmit={handleTicketLookup} className="mt-2 flex gap-2">
-                <input
-                  type="text"
-                  value={ticketQuery}
-                  onChange={(e) => setTicketQuery(e.target.value)}
-                  placeholder="Ticket ID (NX26-...)"
-                  className="w-full rounded-lg border border-white/15 bg-slate-950/80 px-3 py-2 font-mono text-xs text-white"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg border border-cyan-400/50 px-3 py-2 text-xs font-bold text-cyan-300"
-                >
-                  Find
-                </button>
-              </form>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileOpen(false);
-                  onExploreEvents?.();
-                }}
-                className="mt-1 w-full rounded-lg bg-gradient-to-r from-cyan-400 to-purple-600 py-2.5 text-xs font-bold tracking-wider text-slate-950 uppercase"
+              {NAV_LINKS.map((item) => {
+                const isActive =
+                  item.to === "/"
+                    ? location.pathname === "/"
+                    : location.pathname.toLowerCase().startsWith(item.to.toLowerCase());
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className={`font-display text-sm tracking-wider uppercase transition ${
+                      isActive ? "text-[#b75ff6]" : "text-white/90 hover:text-[#b75ff6]"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+              <Link
+                to="/pro-shows"
+                className="font-display text-sm tracking-wider text-white/90 uppercase hover:text-[#b75ff6]"
               >
-                Explore Events
-              </button>
+                Pro Shows
+              </Link>
             </div>
+
+            <div className="h-px w-full bg-white/10" />
+
+            <form onSubmit={handleTicketLookup} className="flex gap-2">
+              <input
+                type="text"
+                value={ticketQuery}
+                onChange={(e) => setTicketQuery(e.target.value)}
+                placeholder="Ticket ID (VB27-...)"
+                className="w-full rounded border border-white/20 bg-white/5 px-3 py-2 font-tech text-xs text-white placeholder:text-white/40 focus:border-[#b75ff6] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="shrink-0 rounded border border-[#b75ff6]/60 px-3 py-2 font-display text-[11px] font-bold text-[#ebddf7] uppercase"
+              >
+                Find
+              </button>
+            </form>
+
+            <Link
+              to="/register"
+              className="w-full rounded border border-[#eacdff]/60 bg-[#8b2fd6] py-2.5 text-center font-display text-xs font-bold tracking-widest text-white uppercase transition hover:bg-[#9d45e6]"
+            >
+              Register Now
+            </Link>
           </motion.div>
         )}
       </AnimatePresence>

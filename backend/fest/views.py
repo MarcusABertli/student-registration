@@ -117,5 +117,5 @@ def ticket_pdf_download(request, ticket_id: str):
     )
     pdf_bytes = generate_ticket_pdf(registration)
     response = HttpResponse(pdf_bytes, content_type="application/pdf")
-    response["Content-Disposition"] = f'attachment; filename="NEXUS26-{registration.ticket_id}.pdf"'
+    response["Content-Disposition"] = f'attachment; filename="VIBRANZE27-{registration.ticket_id}.pdf"'
     return response

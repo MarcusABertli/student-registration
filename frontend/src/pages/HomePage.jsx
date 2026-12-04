@@ -1,125 +1,119 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence } from "framer-motion";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import EventModal from "../components/EventModal";
 import HeroSection from "../sections/HeroSection";
-import ScheduleSection from "../sections/ScheduleSection";
-import EventsShowcaseSection from "../sections/EventsShowcaseSection";
 import AboutSection from "../sections/AboutSection";
-import HighlightsSection from "../sections/HighlightsSection";
-import SponsorsSection from "../sections/SponsorsSection";
-import VenueSection from "../sections/VenueSection";
-import { getAllEvents, getEventsByDay } from "../api/client";
+import ScheduleSection from "../sections/ScheduleSection";
+import OrganisersSection from "../sections/OrganisersSection";
+import PartnersSection from "../sections/PartnersSection";
+import GalleryPreviewSection from "../sections/GalleryPreviewSection";
+import FaqSection from "../sections/FaqSection";
+import { useEventsData } from "../hooks/useEventsData";
+import { initSmoothWheelScroll, prefersReducedMotion } from "../utils/animations";
+
+gsap.registerPlugin(ScrollTrigger);
 
 export default function HomePage() {
-  const [selectedDay, setSelectedDay] = useState(null);
-  const [dayCounts, setDayCounts] = useState({ 1: 0, 2: 0 });
-  const [dayEvents, setDayEvents] = useState([]);
-  const [loadingEvents, setLoadingEvents] = useState(false);
-  const [eventsError, setEventsError] = useState("");
+  const { events, loading, error } = useEventsData();
+  const [selectedDay, setSelectedDay] = useState("all");
   const [activeEvent, setActiveEvent] = useState(null);
-  const scheduleContainerRef = useRef(null);
+  const rootRef = useRef(null);
 
-  // Fetch initial event counts for Day 01 & Day 02 from Django API
   useEffect(() => {
-    let active = true;
-    getAllEvents()
-      .then((list) => {
-        if (!active) return;
-        const counts = { 1: 0, 2: 0 };
-        list.forEach((ev) => {
-          if (ev.day === 1 || ev.day === 2) counts[ev.day] += 1;
-        });
-        setDayCounts(counts);
-      })
-      .catch(() => {
-        // Counts remain 0 if backend is offline until user opens a day
+    if (prefersReducedMotion()) return undefined;
+    gsap.ticker.lagSmoothing(0);
+    const stopWheelSmooth = initSmoothWheelScroll();
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        ".hero-content > *",
+        { opacity: 0.9, y: 14 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.4,
+          stagger: 0.05,
+          ease: "power2.out",
+          clearProps: "opacity,transform",
+        }
+      );
+
+      [
+        ".about-section",
+        ".organisers-section",
+        ".workshop-landing-section",
+        ".faqgrid",
+      ].forEach((selector) => {
+        const target = document.querySelector(selector);
+        if (!target) return;
+        gsap.fromTo(
+          target,
+          { opacity: 0, y: 24 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.45,
+            ease: "power2.out",
+            clearProps: "opacity,transform",
+            scrollTrigger: {
+              trigger: target,
+              start: "top 96%",
+              once: true,
+              fastScrollEnd: true,
+            },
+          }
+        );
       });
+    }, rootRef);
+
     return () => {
-      active = false;
+      stopWheelSmooth();
+      ctx.revert();
     };
   }, []);
 
-  const loadDayEvents = async (day) => {
-    setSelectedDay(day);
-    setLoadingEvents(true);
-    setEventsError("");
-    try {
-      const data = await getEventsByDay(day);
-      setDayEvents(data);
-    } catch {
-      setEventsError(
-        "Could not load events from the server. Ensure the Django backend is running on port 8000."
-      );
-      setDayEvents([]);
-    } finally {
-      setLoadingEvents(false);
+  // Re-calculate ScrollTrigger positions whenever async events settle or filter changes
+  useEffect(() => {
+    if (!loading) {
+      const id = setTimeout(() => {
+        ScrollTrigger.refresh();
+        window.dispatchEvent(new Event("vibranze:refresh-scroll"));
+      }, 60);
+      return () => clearTimeout(id);
     }
-  };
-
-  const handleSelectDay = (day) => {
-    loadDayEvents(day);
-    setTimeout(() => {
-      scheduleContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 80);
-  };
+    return undefined;
+  }, [loading, selectedDay]);
 
   const handleExploreEvents = () => {
-    scheduleContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const handleQuickRegister = () => {
-    if (!selectedDay) {
-      loadDayEvents(1);
-    }
-    setTimeout(() => {
-      scheduleContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 80);
+    const target = document.getElementById("schedule") || document.getElementById("about");
+    target?.scrollIntoView({ behavior: "smooth" });
   };
 
   return (
-    <div className="relative min-h-screen bg-[#080B14] text-slate-100">
-      <div aria-hidden="true" className="cyber-grid-bg pointer-events-none fixed inset-0 z-0 opacity-65" />
-      <div aria-hidden="true" className="bg-cyber-radial pointer-events-none fixed inset-0 z-0" />
+    <div ref={rootRef} className="relative min-h-screen bg-transparent text-white">
+      <div className="particle-mobile-overlay" aria-hidden="true" />
+      <Navbar />
 
-      <Navbar onExploreEvents={handleExploreEvents} />
-
-      <main className="relative z-10">
-        <HeroSection
-          onExploreEvents={handleExploreEvents}
-          onRegisterNow={handleQuickRegister}
-        />
-
-        {/* Day Selection <-> Horizontal Events Showcase Transition */}
-        <div ref={scheduleContainerRef} className="scroll-mt-20">
-          <AnimatePresence mode="wait">
-            {selectedDay === null ? (
-              <ScheduleSection
-                key="schedule-days"
-                dayCounts={dayCounts}
-                selectedDay={selectedDay}
-                onSelectDay={handleSelectDay}
-              />
-            ) : (
-              <EventsShowcaseSection
-                key={`day-showcase-${selectedDay}`}
-                selectedDay={selectedDay}
-                events={dayEvents}
-                loading={loadingEvents}
-                error={eventsError}
-                onBackToDays={() => setSelectedDay(null)}
-                onSwitchDay={loadDayEvents}
-                onSelectEvent={(ev) => setActiveEvent(ev)}
-              />
-            )}
-          </AnimatePresence>
-        </div>
-
+      <main className="relative z-[2] flex flex-col justify-between overflow-x-clip">
+        <HeroSection onExploreEvents={handleExploreEvents} />
         <AboutSection />
-        <HighlightsSection onExploreEvents={handleQuickRegister} />
-        <SponsorsSection />
-        <VenueSection />
+
+        <div className="relative z-[2] flex flex-col">
+          <ScheduleSection
+            events={events}
+            loading={loading}
+            error={error}
+            selectedDay={selectedDay}
+            onSelectDay={setSelectedDay}
+            onSelectEvent={setActiveEvent}
+          />
+          <OrganisersSection />
+          <PartnersSection />
+          <GalleryPreviewSection />
+          <FaqSection />
+        </div>
       </main>
 
       <Footer />
