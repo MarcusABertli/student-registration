@@ -6,6 +6,7 @@ from .models import Event, Registration
 
 class EventSerializer(serializers.ModelSerializer):
     rules_list = serializers.SerializerMethodField()
+    day_label = serializers.SerializerMethodField()
     registrations_count = serializers.IntegerField(source="registrations.count", read_only=True)
 
     class Meta:
@@ -15,7 +16,11 @@ class EventSerializer(serializers.ModelSerializer):
             "event_name",
             "description",
             "category",
+            "program_group",
             "day",
+            "day_label",
+            "audience",
+            "games",
             "date",
             "time",
             "venue",
@@ -30,7 +35,12 @@ class EventSerializer(serializers.ModelSerializer):
         ]
 
     def get_rules_list(self, obj: Event) -> list[str]:
-        return [line.strip() for line in obj.rules.splitlines() if line.strip()]
+        return [line.strip() for line in (obj.rules or "").splitlines() if line.strip()]
+
+    def get_day_label(self, obj: Event) -> str:
+        if obj.day == Event.DAY_BOTH:
+            return "Both Days"
+        return f"Day 0{obj.day}"
 
 
 class RegistrationCreateSerializer(serializers.Serializer):

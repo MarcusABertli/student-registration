@@ -7,6 +7,8 @@ import EventModal from "../components/EventModal";
 import HeroSection from "../sections/HeroSection";
 import AboutSection from "../sections/AboutSection";
 import ScheduleSection from "../sections/ScheduleSection";
+import BothDaysProgramsSection from "../sections/BothDaysProgramsSection";
+import LiveMusicalSection from "../sections/LiveMusicalSection";
 import OrganisersSection from "../sections/OrganisersSection";
 import PartnersSection from "../sections/PartnersSection";
 import GalleryPreviewSection from "../sections/GalleryPreviewSection";
@@ -18,7 +20,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 export default function HomePage() {
   const { events, loading, error } = useEventsData();
-  const [selectedDay, setSelectedDay] = useState("all");
+  const [selectedDay, setSelectedDay] = useState(1);
   const [activeEvent, setActiveEvent] = useState(null);
   const rootRef = useRef(null);
 
@@ -74,14 +76,21 @@ export default function HomePage() {
     };
   }, []);
 
-  // Re-calculate ScrollTrigger positions whenever async events settle or filter changes
+  // Re-calculate ScrollTrigger positions whenever async events settle or day changes
   useEffect(() => {
     if (!loading) {
-      const id = setTimeout(() => {
+      const id1 = setTimeout(() => {
         ScrollTrigger.refresh();
         window.dispatchEvent(new Event("vibranze:refresh-scroll"));
       }, 60);
-      return () => clearTimeout(id);
+      const id2 = setTimeout(() => {
+        ScrollTrigger.refresh();
+        window.dispatchEvent(new Event("vibranze:refresh-scroll"));
+      }, 340);
+      return () => {
+        clearTimeout(id1);
+        clearTimeout(id2);
+      };
     }
     return undefined;
   }, [loading, selectedDay]);
@@ -109,6 +118,11 @@ export default function HomePage() {
             onSelectDay={setSelectedDay}
             onSelectEvent={setActiveEvent}
           />
+          <BothDaysProgramsSection
+            events={events}
+            onSelectEvent={setActiveEvent}
+          />
+          <LiveMusicalSection />
           <OrganisersSection />
           <PartnersSection />
           <GalleryPreviewSection />

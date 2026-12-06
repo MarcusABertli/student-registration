@@ -448,8 +448,9 @@ const MORPH_VS = `
       : mix(aLogoColor, earthColor, colorT - 1.0);
 
     vColor = min(finalColor, vec3(1.0));
-    float globeFade = smoothstep(1.2, 2.0, uProgress) * 0.18;
-    vAlpha = mix(0.82 - globeFade, 0.52, uIsMobile);
+    float midDissolveFade = sin(clamp(uProgress - 1.0, 0.0, 1.0) * 3.14159) * 0.24;
+    float globeFade = smoothstep(1.2, 2.0, uProgress) * 0.16;
+    vAlpha = mix(max(0.36, 0.82 - globeFade - midDissolveFade), 0.52, uIsMobile);
   }
 `;
 
@@ -615,8 +616,8 @@ export default function ParticleScene({ showMorphModels = true }) {
       if (!aboutEl) aboutEl = document.querySelector(".about-section");
       if (!stage2StartEl) {
         stage2StartEl =
-          document.querySelector(".performers-container") ||
           document.querySelector("#schedule") ||
+          document.querySelector(".performers-container") ||
           aboutEl;
       }
       if (!partnersEl) {
@@ -640,17 +641,28 @@ export default function ParticleScene({ showMorphModels = true }) {
       const s1End = vh * 0.28;
       const s1 = Math.max(0, Math.min(1, (s1Start - aboutTop) / Math.max(1, s1Start - s1End)));
 
-      // Stage 2 (0 -> 1): VIBRANZA Event Logo -> Earth Globe (Schedule/Organizers to Sponsors)
+      // Stage 2 (0 -> 1): VIBRANZA Event Logo starts dissolving right at
+      // "UNLEASH THE VIBE. IGNITE THE VIBRANZA / EVENTS & PROGRAMS" (#schedule),
+      // then settles into the Earth Globe by Sponsors (.workshop-landing-section).
       let s2 = 0;
       if (stage2StartEl && partnersEl) {
         const startRect = stage2StartEl.getBoundingClientRect();
         const endRect = partnersEl.getBoundingClientRect();
         const startEdge = stage2StartEl === aboutEl ? startRect.bottom : startRect.top;
-        const triggerY = vh * 0.65;
+        const triggerY = vh * 0.85;
         const endY = vh * 0.72;
-        const passed = triggerY - startEdge;
-        const span = Math.max(120, (endRect.top - startEdge) + (triggerY - endY));
-        s2 = Math.max(0, Math.min(1, passed / span));
+        const docDist = Math.max(240, endRect.top - startEdge);
+        const totalSpan = Math.max(240, docDist + (triggerY - endY));
+        const passed = Math.max(0, triggerY - startEdge);
+        const dissolveSpan = Math.min(780, Math.max(280, docDist * 0.42));
+
+        if (passed <= dissolveSpan) {
+          s2 = 0.54 * (passed / dissolveSpan);
+        } else {
+          const restSpan = Math.max(120, totalSpan - dissolveSpan);
+          s2 = 0.54 + 0.46 * Math.min(1, (passed - dissolveSpan) / restSpan);
+        }
+        s2 = Math.max(0, Math.min(1, s2));
       }
 
       return s1 + s2;

@@ -5,9 +5,17 @@ from .models import Event, Registration
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
-    list_display = ("event_name", "category", "day", "date", "time", "venue", "registration_fee", "is_registration_open")
-    list_filter = ("day", "category", "is_registration_open")
-    search_fields = ("event_name", "venue", "description")
+    list_display = (
+        "event_name",
+        "program_group",
+        "category",
+        "day",
+        "prize_pool",
+        "audience",
+        "is_registration_open",
+    )
+    list_filter = ("day", "program_group", "category", "is_registration_open")
+    search_fields = ("event_name", "description", "audience", "games", "venue")
 
 
 @admin.register(Registration)

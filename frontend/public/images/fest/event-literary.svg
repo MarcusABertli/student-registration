@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" width="800" height="440">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07040d"/>
+      <stop offset="60%" stop-color="#130922"/>
+      <stop offset="100%" stop-color="#1d1107"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="65%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#fbb144" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#b75ff6" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#07040d" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="440" fill="url(#bg)"/>
+  <rect width="800" height="440" fill="url(#grid)"/>
+  <rect width="800" height="440" fill="url(#glow)"/>
+  <g fill="none" stroke-linecap="round">
+    <circle cx="520" cy="210" r="135" stroke="#fbb144" stroke-opacity="0.32" stroke-width="2" stroke-dasharray="10 8"/>
+    <circle cx="520" cy="210" r="95" stroke="#b75ff6" stroke-opacity="0.55" stroke-width="2"/>
+    <polygon points="520,105 612,158 612,262 520,315 428,262 428,158" stroke="#ffe39b" stroke-opacity="0.35" stroke-width="1.5"/>
+  </g>
+  <text x="520" y="236" text-anchor="middle" fill="#fbb144" fill-opacity="0.24" font-family="Georgia, serif" font-size="140" font-weight="700">Aa</text>
+  <g stroke="#b75ff6" stroke-opacity="0.3" stroke-width="1.5">
+    <line x1="70" y1="150" x2="290" y2="150"/>
+    <line x1="70" y1="185" x2="240" y2="185" stroke="#fbb144" stroke-opacity="0.45"/>
+    <line x1="70" y1="220" x2="270" y2="220"/>
+    <line x1="70" y1="255" x2="195" y2="255" stroke="#ffffff" stroke-opacity="0.22"/>
+  </g>
+</svg>

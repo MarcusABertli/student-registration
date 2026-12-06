@@ -6,7 +6,8 @@ export default function HeroSection({ onExploreEvents }) {
     <section id="hero" className="herosection">
       <div className="hero-content">
         <p className="hero-date">
-          {FEST_CONFIG.datesNumeric} • {FEST_CONFIG.collegeShort}
+          <span className="whitespace-nowrap">{FEST_CONFIG.collegeShort}</span>
+          <span>, Thiruvananthapuram, Kerala</span>
         </p>
 
         <h1 className="hero-title-main">
@@ -15,10 +16,9 @@ export default function HeroSection({ onExploreEvents }) {
             <span>{FEST_CONFIG.heroMainRest}</span>
           </span>
           <span className="hero-technogenesis">
-            {FEST_CONFIG.heroSubtitle}
-            <span className="block text-[#b75ff6]/90 sm:ml-2 sm:inline">
-              <span className="hidden sm:inline">• </span>
-              {FEST_CONFIG.festName}
+            <span className="block">{FEST_CONFIG.heroSubtitle}</span>
+            <span className="hero-college-line block whitespace-nowrap text-[#b75ff6]/90">
+              {FEST_CONFIG.collegeShort}
             </span>
           </span>
         </h1>
@@ -27,8 +27,8 @@ export default function HeroSection({ onExploreEvents }) {
           <span className="font-tech font-semibold tracking-wider text-[#fbb144] uppercase">
             {FEST_CONFIG.tagline}
           </span>{" "}
-          — {FEST_CONFIG.collegeName} presents two days of Cultural Showdowns, Technical Arenas,
-          Arts &amp; Creativity, Sports, Workshops, and Pro Nights.
+          <br />Two days of Inter-School &amp; Inter-Collegiate Competitions, Creative Contests, Fun
+          Zone, and Live Musical Performances.
         </p>
 
         <div className="hero-buttons-new">

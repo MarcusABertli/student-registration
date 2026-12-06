@@ -10,6 +10,12 @@ class Event(models.Model):
     CATEGORY_PRO_SHOWS = "Pro Shows"
     CATEGORY_GAMING = "Gaming"
     CATEGORY_NON_TECHNICAL = "Non-Technical"
+    CATEGORY_LITERARY = "Literary & Quiz"
+    CATEGORY_MANAGEMENT = "Management"
+    CATEGORY_DANCE = "Dance"
+    CATEGORY_MUSIC = "Music"
+    CATEGORY_FASHION = "Fashion"
+    CATEGORY_CINEMA = "Cinematic Arts"
 
     CATEGORY_CHOICES = [
         (CATEGORY_TECHNICAL, "Technical"),
@@ -20,28 +26,78 @@ class Event(models.Model):
         (CATEGORY_PRO_SHOWS, "Pro Shows"),
         (CATEGORY_GAMING, "Gaming"),
         (CATEGORY_NON_TECHNICAL, "Non-Technical"),
+        (CATEGORY_LITERARY, "Literary & Quiz"),
+        (CATEGORY_MANAGEMENT, "Management"),
+        (CATEGORY_DANCE, "Dance"),
+        (CATEGORY_MUSIC, "Music"),
+        (CATEGORY_FASHION, "Fashion"),
+        (CATEGORY_CINEMA, "Cinematic Arts"),
     ]
 
+    DAY_BOTH = 0
+    DAY_ONE = 1
+    DAY_TWO = 2
+
     DAY_CHOICES = [
-        (1, "Day 1"),
-        (2, "Day 2"),
+        (DAY_BOTH, "Both Days"),
+        (DAY_ONE, "Day 1"),
+        (DAY_TWO, "Day 2"),
+    ]
+
+    GROUP_INTER_SCHOOL = "inter_school"
+    GROUP_INTER_COLLEGIATE = "inter_collegiate"
+    GROUP_OTHER = "other_competitions"
+    GROUP_CREATIVE = "creative_competitions"
+
+    PROGRAM_GROUP_CHOICES = [
+        (GROUP_INTER_SCHOOL, "Day 01 – Inter-School Competitions (School Level)"),
+        (GROUP_INTER_COLLEGIATE, "Day 02 – Inter-Collegiate Competitions (College Level)"),
+        (GROUP_OTHER, "Both Days – Other Competitions"),
+        (GROUP_CREATIVE, "Both Days – Creative Competitions"),
     ]
 
     event_name = models.CharField(max_length=150)
     description = models.TextField()
     category = models.CharField(max_length=32, choices=CATEGORY_CHOICES)
+    program_group = models.CharField(
+        max_length=40,
+        choices=PROGRAM_GROUP_CHOICES,
+        default=GROUP_INTER_COLLEGIATE,
+        db_index=True,
+    )
     day = models.PositiveSmallIntegerField(choices=DAY_CHOICES, db_index=True)
-    date = models.DateField()
-    time = models.CharField(max_length=80)
-    venue = models.CharField(max_length=150)
+    audience = models.CharField(
+        max_length=120,
+        blank=True,
+        default="",
+        help_text="Official target level or eligibility summary (e.g. High School & Higher Secondary).",
+    )
+    games = models.CharField(
+        max_length=200,
+        blank=True,
+        default="",
+        help_text="Comma-separated sub-games if applicable (e.g. PES, PUBG, Mini Militia).",
+    )
+    date = models.DateField(null=True, blank=True)
+    time = models.CharField(max_length=80, blank=True, default="")
+    venue = models.CharField(max_length=150, blank=True, default="")
     poster = models.CharField(
         max_length=500,
         blank=True,
         help_text="Relative path or URL to event poster artwork.",
     )
-    registration_fee = models.DecimalField(max_digits=8, decimal_places=2, default=0)
-    team_size = models.CharField(max_length=80, default="Solo")
-    rules = models.TextField(help_text="Newline-separated rules and guidelines.")
+    registration_fee = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    team_size = models.CharField(max_length=80, blank=True, default="")
+    rules = models.TextField(
+        blank=True,
+        default="",
+        help_text="Optional newline-separated rules and guidelines.",
+    )
     prize_pool = models.CharField(max_length=80, blank=True, default="")
     is_registration_open = models.BooleanField(default=True)
 
@@ -49,7 +105,8 @@ class Event(models.Model):
         ordering = ["day", "id"]
 
     def __str__(self) -> str:
-        return f"Day {self.day} — {self.event_name}"
+        day_label = "Both Days" if self.day == self.DAY_BOTH else f"Day {self.day}"
+        return f"{day_label} — {self.event_name}"
 
 
 class Registration(models.Model):

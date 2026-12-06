@@ -25,7 +25,7 @@ export default function ContactPage() {
       <main className="relative z-[2] pt-28 pb-16">
         <div className="mb-12 px-4 text-center">
           <p className="font-tech text-xs tracking-[0.28em] text-[#b75ff6] uppercase">
-            VENUE &amp; HELP DESK • {FEST_CONFIG.datesNumeric}
+            VENUE &amp; HELP DESK • {FEST_CONFIG.collegeShort}
           </p>
           <h1 className="page-metallic-title mt-2">CONTACT</h1>
         </div>
@@ -93,8 +93,8 @@ export default function ContactPage() {
               REACH THE ORGANISING DESK
             </h2>
             <p className="mt-2 text-sm text-white/65">
-              Questions on college team bulk registrations, workshop prerequisites, or
-              sponsorships? Send a message below.
+              Questions on school or college team registrations, event details, or sponsorships?
+              Send a message below.
             </p>
 
             {submitted ? (

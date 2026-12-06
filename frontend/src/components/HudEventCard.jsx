@@ -1,16 +1,76 @@
-import { Calendar, Clock, MapPin, Plus } from "lucide-react";
+import { motion } from "framer-motion";
+import { ArrowUpRight, Trophy } from "lucide-react";
+import EventIcon from "./EventIcon";
+import { formatEventDayLabel, getEventVisualMeta } from "../data/eventsData";
+import { prefersReducedMotion } from "../utils/animations";
 
-export default function HudEventCard({ event, onSelect }) {
-  const feeNum = Number(event.registration_fee || 0);
-  const feeText = feeNum === 0 ? "FREE" : `₹${feeNum.toFixed(0)}`;
-  const verticalName = (event.event_name || "")
-    .replace(/\s+/g, "")
-    .slice(0, 12)
-    .toUpperCase()
-    .split("");
+const ACCENT_STYLES = {
+  purple: {
+    borderHover: "hover:border-[#b75ff6]/85",
+    glow: "from-[#b75ff6]/25 via-[#8b2fd6]/10 to-transparent",
+    badge: "border-[#b75ff6]/45 bg-[#b75ff6]/15 text-[#ebddf7]",
+    iconBox: "border-[#b75ff6]/50 bg-[#b75ff6]/15 text-[#ebddf7]",
+    prizeBox: "border-[#b75ff6]/35 bg-[#160b25]/90 group-hover:border-[#fbb144]/75",
+    cta: "border-[#b75ff6]/60 bg-[#b75ff6]/15 text-white group-hover:bg-[#b75ff6] group-hover:text-black",
+  },
+  gold: {
+    borderHover: "hover:border-[#fbb144]/85",
+    glow: "from-[#fbb144]/25 via-[#b75ff6]/10 to-transparent",
+    badge: "border-[#fbb144]/45 bg-[#fbb144]/15 text-[#ffe39b]",
+    iconBox: "border-[#fbb144]/50 bg-[#fbb144]/15 text-[#fbb144]",
+    prizeBox: "border-[#fbb144]/40 bg-[#1a1207]/90 group-hover:border-[#fbb144]",
+    cta: "border-[#fbb144]/60 bg-[#fbb144]/15 text-[#ffe39b] group-hover:bg-[#fbb144] group-hover:text-black",
+  },
+  cyan: {
+    borderHover: "hover:border-cyan-400/80",
+    glow: "from-cyan-400/20 via-[#b75ff6]/10 to-transparent",
+    badge: "border-cyan-400/45 bg-cyan-500/15 text-cyan-200",
+    iconBox: "border-cyan-400/50 bg-cyan-500/15 text-cyan-300",
+    prizeBox: "border-cyan-400/35 bg-[#091822]/90 group-hover:border-[#fbb144]/75",
+    cta: "border-cyan-400/55 bg-cyan-500/15 text-cyan-100 group-hover:bg-cyan-400 group-hover:text-black",
+  },
+  pink: {
+    borderHover: "hover:border-fuchsia-400/80",
+    glow: "from-fuchsia-500/25 via-[#8b2fd6]/10 to-transparent",
+    badge: "border-fuchsia-400/45 bg-fuchsia-500/15 text-fuchsia-200",
+    iconBox: "border-fuchsia-400/50 bg-fuchsia-500/15 text-fuchsia-300",
+    prizeBox: "border-fuchsia-400/35 bg-[#1b0b22]/90 group-hover:border-[#fbb144]/75",
+    cta: "border-fuchsia-400/55 bg-fuchsia-500/15 text-fuchsia-100 group-hover:bg-fuchsia-400 group-hover:text-black",
+  },
+  emerald: {
+    borderHover: "hover:border-emerald-400/80",
+    glow: "from-emerald-500/20 via-[#b75ff6]/10 to-transparent",
+    badge: "border-emerald-400/45 bg-emerald-500/15 text-emerald-200",
+    iconBox: "border-emerald-400/50 bg-emerald-500/15 text-emerald-300",
+    prizeBox: "border-emerald-400/35 bg-[#071a14]/90 group-hover:border-[#fbb144]/75",
+    cta: "border-emerald-400/55 bg-emerald-500/15 text-emerald-100 group-hover:bg-emerald-400 group-hover:text-black",
+  },
+};
+
+export default function HudEventCard({
+  event,
+  onSelect,
+  index = 0,
+  className = "",
+}) {
+  const reduced = prefersReducedMotion();
+  const meta = getEventVisualMeta(event);
+  const style = ACCENT_STYLES[meta.accent] || ACCENT_STYLES.purple;
+  const dayLabel = formatEventDayLabel(event);
+  const gamesList = (event.games || "")
+    .split(",")
+    .map((g) => g.trim())
+    .filter(Boolean);
 
   return (
-    <article
+    <motion.article
+      initial={reduced ? false : { opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.35,
+        delay: reduced ? 0 : Math.min(index * 0.045, 0.32),
+        ease: [0.22, 1, 0.36, 1],
+      }}
       onClick={() => onSelect?.(event)}
       role="button"
       tabIndex={0}
@@ -20,98 +80,121 @@ export default function HudEventCard({ event, onSelect }) {
           onSelect?.(event);
         }
       }}
-      className="hud-event-card group flex w-[285px] shrink-0 cursor-pointer flex-col overflow-hidden sm:w-[305px]"
+      className={`hud-event-card group relative flex h-full w-full cursor-pointer flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1.5 hover:scale-[1.015] hover:shadow-[0_18px_42px_rgba(183,95,246,0.24)] ${style.borderHover} ${className}`}
     >
-      {/* Top Category Pill */}
-      <div className="relative z-10 flex justify-center pt-2.5 pb-1">
-        <span className="rounded-sm bg-black/80 px-4 py-0.5 font-display text-[10px] font-bold tracking-[0.22em] text-white uppercase border border-white/15">
-          {event.category}
-        </span>
-      </div>
+      {/* Subtle Hover Radial Aura */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute -inset-1 bg-gradient-to-br ${style.glow} opacity-0 blur-xl transition-opacity duration-500 group-hover:opacity-100`}
+      />
 
-      {/* Framed Artwork with Left 4-Notch Indicator, Hatched Strip & Right Vertical Text */}
-      <div className="relative mx-3 mt-1 h-56 overflow-hidden border border-white/10 bg-black">
+      {/* Top Visual Banner with Image Zoom + Category & Day Indicator */}
+      <div className="relative h-40 w-full overflow-hidden border-b border-white/10 bg-black">
         <img
-          src={event.poster || "/images/fest/event-hackathon.webp"}
+          src={event.poster || meta.poster}
           alt={event.event_name}
           loading="lazy"
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+          className="h-full w-full object-cover opacity-80 transition duration-700 ease-out group-hover:scale-110 group-hover:opacity-95"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08050d] via-[#08050d]/55 to-black/35" />
 
-        {/* Left 4 white notches + diagonal purple hatch strip (exact Cognizance card chrome) */}
+        {/* Left HUD 4-Notch Accent */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-4 left-0 flex flex-col gap-2 bg-black/70 px-1 py-2"
+          className="pointer-events-none absolute top-3 left-0 flex flex-col gap-1.5 bg-black/75 px-1 py-1.5"
         >
-          {[0, 1, 2, 3].map((idx) => (
-            <span key={idx} className="block h-1.5 w-1.5 bg-white" />
-          ))}
-        </div>
-        <div
-          aria-hidden="true"
-          className="hud-striped-corner pointer-events-none absolute bottom-10 left-0 h-14 w-2"
-        />
-
-        {/* Right Vertical Stacked Event Name */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-3 right-0 flex flex-col items-center bg-black/80 px-1.5 py-2 font-tech text-[9px] font-bold leading-[1.35] text-white/85"
-        >
-          {verticalName.map((ch, i) => (
-            <span key={i}>{ch}</span>
+          {[0, 1, 2, 3].map((dot) => (
+            <span key={dot} className="block h-1 w-1 bg-white/85" />
           ))}
         </div>
 
-        {/* Bottom Overlay Title */}
-        <div className="absolute right-7 bottom-3 left-4">
-          <p className="font-tech text-[10px] tracking-widest text-[#b75ff6] uppercase">
-            DAY 0{event.day} • {event.date}
-          </p>
-          <h3 className="mt-0.5 font-display text-base font-bold leading-snug text-white uppercase transition-colors group-hover:text-[#ebddf7]">
-            {event.event_name}
-          </h3>
-        </div>
-      </div>
+        {/* Category Indicator + Day Tag */}
+        <div className="absolute top-3 right-3 left-4 flex items-center justify-between gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-tech text-[10px] font-bold tracking-wider uppercase backdrop-blur-md ${style.badge}`}
+          >
+            <EventIcon name={meta.icon} className="h-3 w-3" />
+            <span>{meta.categoryLabel}</span>
+          </span>
 
-      {/* Card Body & Price/Action Bar */}
-      <div className="flex flex-1 flex-col justify-between px-4 pt-3 pb-4">
-        <div className="space-y-1.5 text-xs text-white/75">
-          <p className="line-clamp-2 text-[12px] leading-relaxed text-white/70">
-            {event.description}
-          </p>
-          <div className="flex items-center gap-2 pt-1 text-[11px] text-white/65">
-            <Clock className="h-3.5 w-3.5 shrink-0 text-[#b75ff6]" />
-            <span className="truncate">{event.time}</span>
-          </div>
-          <div className="flex items-center gap-2 text-[11px] text-white/65">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#fbb144]" />
-            <span className="truncate">{event.venue}</span>
-          </div>
-        </div>
-
-        <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
-          <div>
-            <span className="block font-tech text-[10px] tracking-widest text-white/50 uppercase">
-              ENTRY / PRIZE
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="font-display text-sm font-bold text-[#b75ff6]">
-                {feeText}
-              </span>
-              {event.prize_pool && (
-                <span className="rounded bg-[#b75ff6]/20 px-1.5 py-0.5 font-tech text-[10px] font-bold text-[#ebddf7]">
-                  {event.prize_pool}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <span className="flex h-9 w-9 items-center justify-center border border-white/25 bg-white/5 text-white transition group-hover:border-[#b75ff6] group-hover:bg-[#b75ff6] group-hover:text-black">
-            <Plus className="h-4 w-4" />
+          <span className="shrink-0 whitespace-nowrap rounded border border-white/15 bg-black/80 px-2 py-0.5 font-tech text-[10px] font-semibold tracking-wider text-white/85 uppercase backdrop-blur-md">
+            {dayLabel}
           </span>
         </div>
+
+        {/* Event Icon Crest + Event Name */}
+        <div className="absolute right-3 bottom-3 left-3 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-display text-lg font-extrabold leading-tight tracking-wide text-white uppercase transition-colors duration-300 group-hover:text-[#ebddf7]">
+              {event.event_name}
+            </h3>
+          </div>
+          <div
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border backdrop-blur-md transition-transform duration-300 group-hover:scale-110 ${style.iconBox}`}
+          >
+            <EventIcon name={meta.icon} className="h-4 w-4" />
+          </div>
+        </div>
       </div>
-    </article>
+
+      {/* Card Body */}
+      <div className="relative z-10 flex flex-1 flex-col justify-between p-4 sm:p-5">
+        <div className="space-y-3">
+          <p className="text-[13px] leading-relaxed text-white/80">
+            {event.description}
+          </p>
+
+          {gamesList.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="font-tech text-[10px] font-bold tracking-wider text-cyan-300/90 uppercase">
+                Games:
+              </span>
+              {gamesList.map((game) => (
+                <span
+                  key={game}
+                  className="rounded border border-cyan-400/35 bg-cyan-500/10 px-2 py-0.5 font-tech text-[10px] font-semibold text-cyan-200"
+                >
+                  {game}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Prominent Prize Showcase + Register CTA */}
+        <div className="mt-5 space-y-3 border-t border-white/10 pt-3.5">
+          <div
+            className={`relative flex items-center justify-between overflow-hidden rounded-lg border px-3.5 py-2.5 transition-all duration-300 ${style.prizeBox}`}
+          >
+            {/* Animated hover shimmer bar */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#fbb144] to-[#b75ff6] transition-all duration-300 group-hover:w-1.5"
+            />
+            <div className="flex items-center gap-2 pl-1">
+              <Trophy className="h-4 w-4 shrink-0 text-[#fbb144] transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6" />
+              <span className="font-tech text-[10px] font-bold tracking-[0.2em] text-white/65 uppercase">
+                Prize
+              </span>
+            </div>
+            <span className="font-display text-lg font-black tracking-wide text-[#fbb144] transition-transform duration-300 group-hover:scale-105">
+              {event.prize_pool}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect?.(event);
+            }}
+            className={`flex w-full items-center justify-center gap-2 rounded border py-2.5 font-display text-xs font-bold tracking-[0.18em] uppercase transition-all duration-300 ${style.cta}`}
+          >
+            <span>{event.is_registration_open === false ? "View Details" : "Register"}</span>
+            <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </button>
+        </div>
+      </div>
+    </motion.article>
   );
 }

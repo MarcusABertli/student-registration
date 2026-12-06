@@ -156,10 +156,11 @@ def generate_ticket_pdf(registration) -> bytes:
 
     # Event Title Section
     event = registration.event
+    day_text = "BOTH DAYS" if event.day == 0 else f"DAY 0{event.day}"
     y_cursor = card_y + card_h - 145
     pdf.setFillColor(neon_purple)
     pdf.setFont("Helvetica-Bold", 10)
-    pdf.drawString(card_x + 28, y_cursor, f"OFFICIAL EVENT PASS  •  DAY 0{event.day}  •  {event.category.upper()}")
+    pdf.drawString(card_x + 28, y_cursor, f"OFFICIAL EVENT PASS  •  {day_text}  •  {event.category.upper()}")
 
     y_cursor -= 28
     pdf.setFillColor(text_white)
@@ -177,11 +178,24 @@ def generate_ticket_pdf(registration) -> bytes:
     col2_x = card_x + 225
     row_y = y_cursor - 32
 
+    prize_text = (event.prize_pool or "").replace("₹", "INR ").strip()
+    date_val = event.date.strftime("%d %b %Y") if event.date else day_text
+    level_val = event.audience or day_text
+    if event.registration_fee is not None:
+        right_label_4 = "ENTRY FEE"
+        right_val_4 = "FREE" if float(event.registration_fee) == 0 else f"INR {event.registration_fee}"
+    elif event.time:
+        right_label_4 = "TIME SLOT"
+        right_val_4 = event.time
+    else:
+        right_label_4 = "PRIZE"
+        right_val_4 = prize_text or "Official Competition"
+
     fields = [
         ("PARTICIPANT NAME", registration.full_name, "DEPARTMENT", registration.department),
-        ("EMAIL", registration.email, "TEAM FORMAT", event.team_size),
-        ("EVENT DATE", event.date.strftime("%d %b %Y"), "TIME SLOT", event.time),
-        ("VENUE", event.venue, "ENTRY FEE", "FREE" if float(event.registration_fee) == 0 else f"INR {event.registration_fee}"),
+        ("EMAIL", registration.email, "LEVEL / SCHEDULE", level_val),
+        ("HOST CAMPUS", event.venue or settings.COLLEGE_NAME, "FEST SCHEDULE", date_val),
+        ("PRIZE", prize_text or "Official Pass", right_label_4, right_val_4),
     ]
 
     for left_label, left_val, right_label, right_val in fields:

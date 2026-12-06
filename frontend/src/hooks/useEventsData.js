@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { getAllEvents } from "../api/client";
+import { OFFICIAL_COMPETITIONS_FALLBACK } from "../data/eventsData";
 
 export function useEventsData() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [isOfflineFallback, setIsOfflineFallback] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -12,12 +14,18 @@ export function useEventsData() {
     getAllEvents()
       .then((data) => {
         if (!active) return;
-        setEvents(Array.isArray(data) ? data : []);
+        const list = Array.isArray(data) ? data : [];
+        setEvents(list);
+        setIsOfflineFallback(false);
         setError("");
       })
       .catch(() => {
         if (!active) return;
-        setError("Could not reach the fest API server on port 8000.");
+        // Fallback keeps the official event catalog viewable even without a live API server,
+        // while marking items so RegistrationForm will not create fake passes.
+        setEvents(OFFICIAL_COMPETITIONS_FALLBACK);
+        setIsOfflineFallback(true);
+        setError("Live registration API is currently offline. Showing official event catalog.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -28,5 +36,5 @@ export function useEventsData() {
     };
   }, []);
 
-  return { events, loading, error };
+  return { events, loading, error, isOfflineFallback };
 }

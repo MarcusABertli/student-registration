@@ -47,15 +47,14 @@ export default function PerformersSection() {
     <section id="pro-shows" className="performers-container">
       <div className="performers-header-wrapper">
         <div className="performers-title-block">
-          <h2 className="performers-title-cyan">PRO SHOWS &amp;</h2>
-          <h2 className="performers-title-white">PERFORMERS</h2>
+          <h2 className="performers-title-cyan">LIVE MUSICAL</h2>
+          <h2 className="performers-title-white">PERFORMANCES</h2>
         </div>
         <div className="performers-header-line" />
-        <div className="performers-header-year">VIBRANZE // 27</div>
+        <div className="performers-header-year">{FEST_CONFIG.festName}</div>
       </div>
 
       <div className="relative flex w-full items-center justify-center py-8">
-        {/* Cognizance-style looping dotted curved path behind cards */}
         <svg
           aria-hidden="true"
           viewBox="0 0 1440 320"

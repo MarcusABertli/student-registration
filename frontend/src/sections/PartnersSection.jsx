@@ -9,7 +9,7 @@ export default function PartnersSection() {
         <div className="section-heading-wrapper">
           <div className="section-heading-text-group">
             <span className="section-heading-subtext">OFFICIAL</span>
-            <h2 className="section-heading-text">WORKSHOP PARTNERS &amp; SPONSORS</h2>
+            <h2 className="section-heading-text">PARTNERS &amp; SPONSORS</h2>
           </div>
           <div className="section-heading-line" />
           <span className="section-heading-year">{FEST_CONFIG.festName}</span>
@@ -24,8 +24,8 @@ export default function PartnersSection() {
         </div>
 
         <div className="mt-4 flex flex-wrap justify-center gap-4">
-          <Link to="/workshops" className="landing-event-button">
-            Explore More
+          <Link to="/events" className="landing-event-button">
+            Explore Events
           </Link>
           <Link to="/sponsors" className="event-know-more-btn">
             View All Sponsors

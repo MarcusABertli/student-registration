@@ -7,7 +7,6 @@ import ChatAssistant from "./components/ChatAssistant";
 import HomePage from "./pages/HomePage";
 
 const EventsPage = lazy(() => import("./pages/EventsPage"));
-const WorkshopsPage = lazy(() => import("./pages/WorkshopsPage"));
 const ProShowsPage = lazy(() => import("./pages/ProShowsPage"));
 const SchedulePage = lazy(() => import("./pages/SchedulePage"));
 const GalleryPage = lazy(() => import("./pages/GalleryPage"));
@@ -41,7 +40,7 @@ function AppShell() {
           <Route path="/" element={<HomePage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/events/:track" element={<EventsPage />} />
-          <Route path="/workshops" element={<WorkshopsPage />} />
+          <Route path="/workshops" element={<Navigate to="/events" replace />} />
           <Route path="/pro-shows" element={<ProShowsPage />} />
           <Route path="/schedule" element={<SchedulePage />} />
           <Route path="/gallery" element={<GalleryPage />} />

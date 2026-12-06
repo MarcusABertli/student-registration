@@ -23,14 +23,19 @@ def send_ticket_confirmation_email(registration, pdf_bytes: bytes) -> tuple[bool
     subject = f"[{settings.FEST_NAME}] Confirmed: {event.event_name} ({registration.ticket_id})"
     is_console = "console" in settings.EMAIL_BACKEND.lower()
     mode = "console" if is_console else "smtp"
+    day_label = "Both Days" if event.day == 0 else f"Day {event.day}"
+    date_text = event.date.strftime("%d %b %Y") if event.date else day_label
+    schedule_text = f"{date_text} | {event.time}" if event.time else date_text
+    schedule_html = f"{day_label} • {date_text}" + (f" • {event.time}" if event.time else "")
+    venue_text = event.venue or settings.COLLEGE_NAME
 
     text_body = (
         f"Hi {registration.full_name},\n\n"
         f"Your registration for {event.event_name} at {settings.FEST_NAME} ({settings.COLLEGE_NAME}) is CONFIRMED.\n\n"
         f"Ticket ID: {registration.ticket_id}\n"
-        f"Event: {event.event_name} (Day {event.day} - {event.category})\n"
-        f"Date & Time: {event.date.strftime('%d %b %Y')} | {event.time}\n"
-        f"Venue: {event.venue}\n"
+        f"Event: {event.event_name} ({day_label} - {event.category})\n"
+        f"Schedule: {schedule_text}\n"
+        f"Venue: {venue_text}\n"
         f"Department: {registration.department}\n\n"
         f"View your live digital pass anytime: {ticket_url}\n"
         f"Your PDF event pass is attached to this email.\n\n"
@@ -67,8 +72,8 @@ def send_ticket_confirmation_email(registration, pdf_bytes: bytes) -> tuple[bool
             </p>
             <table style="width:100%;border-collapse:collapse;font-size:13px;color:#E2E8F0;">
               <tr><td style="padding:4px 0;color:#94A3B8;">Event</td><td style="padding:4px 0;font-weight:bold;">{event.event_name}</td></tr>
-              <tr><td style="padding:4px 0;color:#94A3B8;">Schedule</td><td style="padding:4px 0;">Day {event.day} • {event.date.strftime('%d %b %Y')} • {event.time}</td></tr>
-              <tr><td style="padding:4px 0;color:#94A3B8;">Venue</td><td style="padding:4px 0;">{event.venue}</td></tr>
+              <tr><td style="padding:4px 0;color:#94A3B8;">Schedule</td><td style="padding:4px 0;">{schedule_html}</td></tr>
+              <tr><td style="padding:4px 0;color:#94A3B8;">Venue</td><td style="padding:4px 0;">{venue_text}</td></tr>
               <tr><td style="padding:4px 0;color:#94A3B8;">Department</td><td style="padding:4px 0;">{registration.department}</td></tr>
               <tr><td style="padding:4px 0;color:#94A3B8;">Status</td><td style="padding:4px 0;color:#34D399;font-weight:bold;">{registration.registration_status}</td></tr>
             </table>

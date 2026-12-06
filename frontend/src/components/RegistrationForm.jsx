@@ -40,6 +40,10 @@ export default function RegistrationForm({ event, onSuccess }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (event?.isOfflineFallback) {
+      setApiError("Live registration requires the Django API server to be running.");
+      return;
+    }
     if (!validate()) return;
 
     setSubmitting(true);
@@ -125,7 +129,7 @@ export default function RegistrationForm({ event, onSuccess }) {
           htmlFor="reg-department"
           className="mb-1.5 block font-tech text-xs font-semibold text-white/80 uppercase"
         >
-          Department / College *
+          Department / School / College *
         </label>
         <div className="relative">
           <Building2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
@@ -134,7 +138,7 @@ export default function RegistrationForm({ event, onSuccess }) {
             type="text"
             value={form.department}
             onChange={handleChange("department")}
-            placeholder="e.g. BSc Computer Science • Christ College"
+            placeholder="e.g. Class XII / BSc CS • School or College Name"
             className="w-full rounded-lg border border-white/15 bg-black/70 py-3 pl-10 pr-4 text-sm text-white placeholder:text-white/35 focus:border-[#b75ff6] focus:outline-none focus:ring-1 focus:ring-[#b75ff6]/50"
           />
         </div>

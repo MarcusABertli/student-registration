@@ -11,7 +11,7 @@ export default function AboutSection() {
       <div className="about-content-wrapper">
         <div className="about-text-content">
           <h4 className="about-subtitle">
-            {FEST_CONFIG.collegeName} • {FEST_CONFIG.datesNumeric}
+            {FEST_CONFIG.locationFull}
           </h4>
           <h2 className="about-title">{FEST_CONFIG.festName}</h2>
           <div className="about-divider" />
@@ -20,10 +20,10 @@ export default function AboutSection() {
           <h3 className="about-theme-title">{FEST_CONFIG.tagline}</h3>
           <div className="about-divider" />
           <p className="about-theme-description">
-            Entering the next level celebrates the leap where curiosity meets craft—from
-            15kg combat robotics and 24-hour AI sprints to choreographed dance finals,
-            floodlit tournaments, hands-on workshops, and live evening concerts under the
-            Vizhinjam sky.
+            From Day 01 Inter-School Competitions for High School &amp; Higher Secondary students to
+            Day 02 Inter-Collegiate Level Competitions for Undergraduate &amp; Postgraduate talent,
+            plus Football 5s, E-Games, Creative Competitions, Fun Zone, and Live Musical Performances
+            with DJ Sibin, Thekkinkadu Band, Attam Kalasamithy, and Jassi Gift.
           </p>
         </div>
 

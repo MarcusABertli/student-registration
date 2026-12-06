@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.core import mail
+from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -11,57 +12,69 @@ class FestAPITestCase(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.day1_event = Event.objects.create(
-            event_name="AETHERHACK 24H",
-            description="24-hour flagship hackathon.",
+            event_name="TECHNOVA",
+            description="Showcase your technological creativity, innovation and problem-solving skills.",
             category=Event.CATEGORY_TECHNICAL,
-            day=1,
-            date=date(2027, 1, 15),
-            time="09:30 AM – 05:30 PM",
-            venue="Main Arena",
-            poster="/images/fest/event-hackathon.webp",
-            registration_fee="0.00",
-            team_size="2 - 4 Members",
-            rules="Rule 1\nRule 2",
+            program_group=Event.GROUP_INTER_SCHOOL,
+            day=Event.DAY_ONE,
+            audience="High School & Higher Secondary",
+            poster="/images/fest/event-robotics.webp",
+            prize_pool="₹12,000",
             is_registration_open=True,
         )
         self.day2_event = Event.objects.create(
-            event_name="RHYTHM ODYSSEY",
-            description="Cultural stage choreography showcase.",
-            category=Event.CATEGORY_CULTURAL,
-            day=2,
-            date=date(2027, 1, 16),
-            time="10:00 AM – 04:00 PM",
-            venue="Christ Plaza",
+            event_name="DANCE DHAMMAKKA",
+            description="Showcase your cinematic dance talent and energy.",
+            category=Event.CATEGORY_DANCE,
+            program_group=Event.GROUP_INTER_COLLEGIATE,
+            day=Event.DAY_TWO,
+            audience="Undergraduate & Postgraduate",
             poster="/images/fest/event-cultural.webp",
-            registration_fee="200.00",
-            team_size="6 - 12 Members",
-            rules="Rule A\nRule B",
+            prize_pool="₹16,000",
+            is_registration_open=True,
+        )
+        self.both_days_event = Event.objects.create(
+            event_name="E-GAMES",
+            description="Showcase your teamwork and E-GAMING skills.",
+            category=Event.CATEGORY_GAMING,
+            program_group=Event.GROUP_OTHER,
+            day=Event.DAY_BOTH,
+            audience="Open to College Students • Both Days",
+            games="PES, PUBG, Mini Militia",
+            poster="/images/fest/event-sports.webp",
+            prize_pool="₹6,000",
             is_registration_open=True,
         )
 
     def test_events_endpoints_and_day_filtering(self):
         all_resp = self.client.get("/api/events/")
         self.assertEqual(all_resp.status_code, 200)
-        self.assertEqual(len(all_resp.data), 2)
+        self.assertEqual(len(all_resp.data), 3)
 
-        cat_resp = self.client.get("/api/events/?category=Cultural")
+        cat_resp = self.client.get("/api/events/?category=Dance")
         self.assertEqual(cat_resp.status_code, 200)
         self.assertEqual(len(cat_resp.data), 1)
-        self.assertEqual(cat_resp.data[0]["event_name"], "RHYTHM ODYSSEY")
+        self.assertEqual(cat_resp.data[0]["event_name"], "DANCE DHAMMAKKA")
+
+        group_resp = self.client.get("/api/events/?program_group=other_competitions")
+        self.assertEqual(group_resp.status_code, 200)
+        self.assertEqual(len(group_resp.data), 1)
+        self.assertEqual(group_resp.data[0]["games"], "PES, PUBG, Mini Militia")
+        self.assertEqual(group_resp.data[0]["day_label"], "Both Days")
 
         d1_resp = self.client.get("/api/events/day/1/")
         self.assertEqual(d1_resp.status_code, 200)
         self.assertEqual(len(d1_resp.data), 1)
-        self.assertEqual(d1_resp.data[0]["event_name"], "AETHERHACK 24H")
+        self.assertEqual(d1_resp.data[0]["event_name"], "TECHNOVA")
 
         d2_resp = self.client.get("/api/events/day/2/")
         self.assertEqual(d2_resp.status_code, 200)
         self.assertEqual(len(d2_resp.data), 1)
-        self.assertEqual(d2_resp.data[0]["event_name"], "RHYTHM ODYSSEY")
+        self.assertEqual(d2_resp.data[0]["event_name"], "DANCE DHAMMAKKA")
 
         detail_resp = self.client.get(f"/api/events/{self.day1_event.id}/")
         self.assertEqual(detail_resp.status_code, 200)
-        self.assertEqual(detail_resp.data["rules_list"], ["Rule 1", "Rule 2"])
+        self.assertEqual(detail_resp.data["prize_pool"], "₹12,000")
 
     def test_registration_creates_qr_pdf_sends_email_and_blocks_duplicate(self):
         payload = {
@@ -98,26 +111,45 @@ class FestAPITestCase(TestCase):
         self.assertEqual(dup_resp.status_code, 400)
         self.assertEqual(Registration.objects.count(), 1)
 
-        # Verify same email CAN register for a different event
+        # Verify same email CAN register for a different event (including Both Days)
         other_resp = self.client.post(
             "/api/registrations/",
             {
                 "full_name": "Aarav Menon",
                 "department": "BCA",
                 "email": "aarav.menon@example.com",
-                "event": self.day2_event.id,
+                "event": self.both_days_event.id,
             },
             format="json",
         )
         self.assertEqual(other_resp.status_code, 201)
         self.assertEqual(Registration.objects.count(), 2)
 
-        # Verify ticket retrieval and PDF download endpoint
+        # Verify ticket retrieval and PDF download endpoint (also for Both Days event with null date)
         t_resp = self.client.get(f"/api/tickets/{ticket_id}/")
         self.assertEqual(t_resp.status_code, 200)
         self.assertEqual(t_resp.data["ticket_id"], ticket_id)
 
-        pdf_resp = self.client.get(f"/api/tickets/{ticket_id}/pdf/")
+        both_ticket_id = other_resp.data["ticket"]["ticket_id"]
+        pdf_resp = self.client.get(f"/api/tickets/{both_ticket_id}/pdf/")
         self.assertEqual(pdf_resp.status_code, 200)
         self.assertEqual(pdf_resp["Content-Type"], "application/pdf")
         self.assertTrue(pdf_resp.content.startswith(b"%PDF"))
+
+    def test_seed_events_populates_official_24_competitions(self):
+        call_command("seed_events")
+        self.assertEqual(Event.objects.filter(program_group=Event.GROUP_INTER_SCHOOL).count(), 7)
+        self.assertEqual(Event.objects.filter(program_group=Event.GROUP_INTER_COLLEGIATE).count(), 9)
+        self.assertEqual(Event.objects.filter(program_group=Event.GROUP_OTHER).count(), 2)
+        self.assertEqual(Event.objects.filter(program_group=Event.GROUP_CREATIVE).count(), 6)
+        self.assertEqual(Event.objects.count(), 24)
+        # Verify shared names exist separately for Day 1 and Day 2 with exact prizes
+        d1_dance = Event.objects.get(day=1, event_name="DANCE DHAMMAKKA")
+        d2_dance = Event.objects.get(day=2, event_name="DANCE DHAMMAKKA")
+        self.assertEqual(d1_dance.prize_pool, "₹14,000")
+        self.assertEqual(d2_dance.prize_pool, "₹16,000")
+        d1_band = Event.objects.get(day=1, event_name="MUSIC BAND")
+        d2_band = Event.objects.get(day=2, event_name="MUSIC BAND")
+        self.assertEqual(d1_band.prize_pool, "₹12,000")
+        self.assertEqual(d2_band.prize_pool, "₹14,000")
+

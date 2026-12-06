@@ -1,10 +1,18 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { OFFICIAL_COMPETITIONS_FALLBACK } from "../data/eventsData";
 import { FEST_CONFIG } from "../utils/festConfig";
 
 export default function EventsShowcaseSection({ onQuickSelectShowcase }) {
   const [activeIdx, setActiveIdx] = useState(0);
-  const items = FEST_CONFIG.showcaseEvents;
+  const items = OFFICIAL_COMPETITIONS_FALLBACK.slice(0, 4).map((ev) => ({
+    id: ev.id,
+    name: ev.event_name,
+    category: ev.category,
+    prize: ev.prize_pool,
+    image: ev.poster,
+    desc: ev.description,
+  }));
   const active = items[activeIdx];
 
   return (

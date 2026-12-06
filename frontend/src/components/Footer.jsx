@@ -5,12 +5,12 @@ import { FEST_CONFIG } from "../utils/festConfig";
 export default function Footer() {
   return (
     <footer className="footer-wrapper">
-      {/* Top CTA Hero with Stylized Peeking Robot (exact Cognizance composition) */}
+      {/* Top CTA Hero with Stylized Peeking Robot */}
       <div className="footer-top">
         <div className="footer-cta-container">
           <img
             src="/images/fest/footer-robot.png"
-            alt="VIBRANZE 27 Mascot"
+            alt="VIBRANZA 2027 Mascot"
             className="footer-robot"
             loading="lazy"
           />
@@ -73,7 +73,7 @@ export default function Footer() {
         </div>
       </div>
 
-      {/* Bottom Footer Content + Sketch-Specified Web Design Club Credit */}
+      {/* Bottom Footer Content + Web Design Club Credit */}
       <div className="footer-bottom">
         <div className="footer-content">
           <div className="footer-info">
@@ -84,13 +84,13 @@ export default function Footer() {
                 className="h-10 w-10 rounded-lg object-contain"
               />
               <h3 className="footer-logo m-0">
-                VIBRANZE <span className="text-[#b75ff6]">27</span>
+                VIBRANZA <span className="text-[#b75ff6]">2027</span>
               </h3>
             </div>
             <p className="footer-desc">
-              Annual Cultural, Technical, Arts &amp; Sports Fest of {FEST_CONFIG.collegeName}.
-              Held on {FEST_CONFIG.datesNumeric} — bringing together creators, coders,
-              athletes, and performers across Kerala.
+              College Fest 2027 of {FEST_CONFIG.locationFull}. {FEST_CONFIG.tagline} — Inter-School
+              Competitions, Inter-Collegiate Level Competitions, Creative Contests, Fun Zone &amp;
+              Live Musical Performances.
             </p>
             <div className="mt-4 space-y-1.5 font-sans text-xs text-white/70">
               <p className="flex items-center gap-2">
@@ -112,14 +112,14 @@ export default function Footer() {
           <div className="footer-links-grid">
             <div className="footer-col">
               <Link to="/#about">About Us</Link>
-              <Link to="/events?category=Cultural">Cultural Events</Link>
-              <Link to="/events?category=Technical">Technical Events</Link>
-              <Link to="/events?category=Arts%20%26%20Creativity">Arts &amp; Creativity</Link>
+              <Link to="/events?group=inter_school">Day 01 • Inter-School</Link>
+              <Link to="/events?group=inter_collegiate">Day 02 • Inter-Collegiate</Link>
+              <Link to="/events?group=other_competitions">Other Competitions</Link>
             </div>
             <div className="footer-col">
-              <Link to="/events?category=Sports">Sports</Link>
-              <Link to="/workshops">Workshops</Link>
-              <Link to="/pro-shows">Pro Shows</Link>
+              <Link to="/events?group=creative_competitions">Creative Competitions</Link>
+              <Link to="/events?group=fun_zone">Fun Zone</Link>
+              <Link to="/pro-shows">Live Musical Shows</Link>
               <Link to="/schedule">Schedule</Link>
             </div>
             <div className="footer-col">
@@ -144,7 +144,7 @@ export default function Footer() {
             {FEST_CONFIG.associationLine}
           </p>
           <p className="mt-2 text-[11px] text-white/45">
-            © 2027 VIBRANZE // 27 — {FEST_CONFIG.collegeShort}. All rights reserved.
+            © 2027 VIBRANZA 2027 — {FEST_CONFIG.collegeShort}. All rights reserved.
           </p>
         </div>
       </div>

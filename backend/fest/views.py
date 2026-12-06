@@ -13,15 +13,18 @@ from .utils import attach_qr_code, generate_ticket_pdf, generate_unique_ticket_i
 
 @api_view(["GET"])
 def event_list(request):
-    """Retrieve all events, optionally filtered by day or category."""
+    """Retrieve all events, optionally filtered by day, category, or program_group."""
     queryset = Event.objects.all()
     day = request.query_params.get("day")
     category = request.query_params.get("category")
+    program_group = request.query_params.get("program_group")
 
-    if day in ("1", "2"):
+    if day in ("0", "1", "2"):
         queryset = queryset.filter(day=int(day))
     if category:
         queryset = queryset.filter(category__iexact=category.strip())
+    if program_group:
+        queryset = queryset.filter(program_group__iexact=program_group.strip())
 
     serializer = EventSerializer(queryset, many=True, context={"request": request})
     return Response(serializer.data)

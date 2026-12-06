@@ -1,47 +1,56 @@
-import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Loader2, Trophy } from "lucide-react";
 import Navbar from "../components/Navbar";
 import RegistrationForm from "../components/RegistrationForm";
 import DigitalTicket from "../components/DigitalTicket";
 import { useEventsData } from "../hooks/useEventsData";
+import { formatEventDayLabel, groupOfficialEvents } from "../data/eventsData";
 import { FEST_CONFIG } from "../utils/festConfig";
 
 export default function RegisterPage() {
+  const [searchParams] = useSearchParams();
   const { events, loading, error } = useEventsData();
   const [selectedEventId, setSelectedEventId] = useState("");
   const [ticketResult, setTicketResult] = useState(null);
 
   useEffect(() => {
+    const paramId = searchParams.get("event");
+    if (paramId && events.some((ev) => String(ev.id) === String(paramId))) {
+      setSelectedEventId(String(paramId));
+      return;
+    }
     if (events.length > 0 && !selectedEventId) {
       setSelectedEventId(String(events[0].id));
     }
-  }, [events, selectedEventId]);
+  }, [events, selectedEventId, searchParams]);
 
+  const grouped = useMemo(() => groupOfficialEvents(events), [events]);
   const selectedEvent = events.find((ev) => String(ev.id) === String(selectedEventId)) || null;
 
   return (
     <div className="relative min-h-screen bg-black text-white">
       <Navbar />
 
-      {/* Cognizance Split-Screen Registration Experience */}
+      {/* Split-Screen Registration Experience */}
       <div className="grid min-h-screen pt-20 lg:grid-cols-2">
         {/* Left Dramatic Portrait Panel */}
         <div className="relative hidden overflow-hidden bg-black lg:block">
           <img
             src="/images/fest/register-hero.webp"
-            alt="VIBRANZE 27 Delegate Portal"
+            alt="VIBRANZA 2027 Delegate Portal"
             className="h-full w-full object-cover object-center"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-black/25 to-black" />
           <div className="absolute right-8 bottom-10 left-10">
             <p className="font-tech text-xs tracking-[0.26em] text-[#b75ff6] uppercase">
-              {FEST_CONFIG.datesNumeric}
+              {FEST_CONFIG.locationFull}
             </p>
             <h2 className="mt-1 font-display text-3xl font-extrabold text-white uppercase">
               {FEST_CONFIG.tagline}
             </h2>
             <p className="mt-2 max-w-md text-sm text-white/70">
-              Official instant slot pass generator for {FEST_CONFIG.collegeName}.
+              Official competition registration and instant QR pass portal for {FEST_CONFIG.collegeName}.
             </p>
           </div>
         </div>
@@ -57,14 +66,14 @@ export default function RegisterPage() {
                   className="h-10 w-10 rounded-lg object-contain"
                 />
                 <span className="font-display text-lg font-extrabold tracking-widest text-white">
-                  VIBRANZE <span className="text-[#b75ff6]">27</span>
+                  VIBRANZA <span className="text-[#b75ff6]">2027</span>
                 </span>
               </div>
               <h1 className="font-display text-2xl font-bold tracking-wide text-white uppercase">
                 FILL THE REGISTRATION FORM
               </h1>
               <p className="mt-1 text-sm text-[#b75ff6]">
-                Pick your event and mint your instant QR pass
+                Pick your competition and mint your instant QR pass
               </p>
             </div>
 
@@ -93,18 +102,20 @@ export default function RegisterPage() {
                 <Loader2 className="h-6 w-6 animate-spin text-[#b75ff6]" />
                 <span className="text-sm text-white/70">Loading events...</span>
               </div>
-            ) : error ? (
-              <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-5 text-sm text-rose-200">
-                {error}
-              </div>
             ) : (
               <div className="space-y-5 rounded-2xl border border-white/15 bg-[#0b0710]/90 p-6 sm:p-7">
+                {error && (
+                  <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 p-3 text-xs text-amber-200">
+                    {error}
+                  </div>
+                )}
+
                 <div>
                   <label
                     htmlFor="reg-select-event"
                     className="mb-1.5 block font-tech text-xs font-semibold text-white/80 uppercase"
                   >
-                    Select Event / Track *
+                    Select Competition *
                   </label>
                   <select
                     id="reg-select-event"
@@ -112,19 +123,74 @@ export default function RegisterPage() {
                     onChange={(e) => setSelectedEventId(e.target.value)}
                     className="w-full rounded-lg border border-white/15 bg-black px-4 py-3 text-sm text-white focus:border-[#b75ff6] focus:outline-none"
                   >
-                    {events.map((ev) => (
-                      <option key={ev.id} value={ev.id}>
-                        Day 0{ev.day} • [{ev.category}] {ev.event_name}
-                      </option>
-                    ))}
+                    {grouped.interSchool.length > 0 && (
+                      <optgroup label="DAY 01 – SCHOOL LEVEL (INTER-SCHOOL COMPETITIONS)">
+                        {grouped.interSchool.map((ev) => (
+                          <option key={ev.id} value={ev.id}>
+                            Day 01 • {ev.event_name} ({ev.prize_pool})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {grouped.interCollegiate.length > 0 && (
+                      <optgroup label="DAY 02 – COLLEGE LEVEL (INTER-COLLEGIATE COMPETITIONS)">
+                        {grouped.interCollegiate.map((ev) => (
+                          <option key={ev.id} value={ev.id}>
+                            Day 02 • {ev.event_name} ({ev.prize_pool})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {grouped.otherCompetitions.length > 0 && (
+                      <optgroup label="BOTH DAYS – OTHER COMPETITIONS">
+                        {grouped.otherCompetitions.map((ev) => (
+                          <option key={ev.id} value={ev.id}>
+                            Both Days • {ev.event_name} ({ev.prize_pool})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {grouped.creativeCompetitions.length > 0 && (
+                      <optgroup label="BOTH DAYS – CREATIVE COMPETITIONS">
+                        {grouped.creativeCompetitions.map((ev) => (
+                          <option key={ev.id} value={ev.id}>
+                            Both Days • {ev.event_name} ({ev.prize_pool})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </div>
 
                 {selectedEvent && (
-                  <RegistrationForm
-                    event={selectedEvent}
-                    onSuccess={(data) => setTicketResult(data)}
-                  />
+                  <>
+                    <div className="rounded-xl border border-white/10 bg-black/60 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-tech text-[11px] font-bold tracking-wider text-[#b75ff6] uppercase">
+                          {formatEventDayLabel(selectedEvent)} • {selectedEvent.audience || selectedEvent.category}
+                        </span>
+                        {selectedEvent.prize_pool && (
+                          <span className="inline-flex items-center gap-1 font-display text-sm font-black text-[#fbb144]">
+                            <Trophy className="h-3.5 w-3.5" />
+                            Prize: {selectedEvent.prize_pool}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2 text-xs leading-relaxed text-white/75">
+                        {selectedEvent.description}
+                      </p>
+                      {selectedEvent.games && (
+                        <p className="mt-1.5 font-tech text-[11px] text-cyan-300">
+                          Games: {selectedEvent.games}
+                        </p>
+                      )}
+                    </div>
+
+                    <RegistrationForm
+                      event={selectedEvent}
+                      onSuccess={(data) => setTicketResult(data)}
+                    />
+                  </>
                 )}
               </div>
             )}

@@ -7,7 +7,7 @@ import { FEST_CONFIG } from "../utils/festConfig";
 const NAV_LINKS = [
   { label: "Home", to: "/" },
   { label: "Events", to: "/events" },
-  { label: "Workshops", to: "/workshops" },
+  { label: "Pro Shows", to: "/pro-shows" },
   { label: "Schedule", to: "/schedule" },
   { label: "Gallery", to: "/gallery" },
   { label: "Sponsors", to: "/sponsors" },
@@ -172,12 +172,6 @@ export default function Navbar() {
                   </Link>
                 );
               })}
-              <Link
-                to="/pro-shows"
-                className="font-display text-sm tracking-wider text-white/90 uppercase hover:text-[#b75ff6]"
-              >
-                Pro Shows
-              </Link>
             </div>
 
             <div className="h-px w-full bg-white/10" />

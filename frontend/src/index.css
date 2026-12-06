@@ -280,17 +280,17 @@
 .hero-content {
   position: relative;
   z-index: 10;
-  max-width: min(700px, 58%);
+  max-width: min(740px, 58%);
 }
 
 .hero-date {
   font-family: "Orbitron", sans-serif;
-  font-size: clamp(0.85rem, 1.15vw, 1.22rem);
+  font-size: clamp(0.72rem, 0.96vw, 0.98rem);
   font-weight: 700;
   color: #b75ff6;
   margin-bottom: 1rem;
   text-transform: uppercase;
-  letter-spacing: 2px;
+  letter-spacing: 1.4px;
   text-shadow: 0 0 10px rgba(183, 95, 246, 0.45);
 }
 
@@ -333,6 +333,12 @@
   line-height: 1.15;
   letter-spacing: 2.2px;
   filter: drop-shadow(0 0 15px rgba(124, 0, 212, 0.38));
+}
+
+.hero-college-line {
+  margin-top: 0.25rem;
+  font-size: clamp(0.86rem, 1.68vw, 1.62rem);
+  letter-spacing: 1.8px;
 }
 
 .hero-tagline {
@@ -1020,7 +1026,7 @@
    ========================================================= */
 .hud-event-card {
   position: relative;
-  background: linear-gradient(165deg, rgba(16, 12, 24, 0.92), rgba(7, 5, 11, 0.96));
+  background: linear-gradient(165deg, rgba(13, 9, 21, 0.97), rgba(6, 4, 10, 0.99));
   border: 1px solid rgba(255, 255, 255, 0.16);
   clip-path: polygon(0 14px, 14px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px));
   transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;

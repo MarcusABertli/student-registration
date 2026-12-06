@@ -6,20 +6,28 @@ import { FEST_CONFIG } from "../utils/festConfig";
 
 const QUICK_ANSWERS = [
   {
-    match: ["date", "when", "day", "jan", "schedule"],
-    reply: `VIBRANZE // 27 runs on ${FEST_CONFIG.datesNumeric} (${FEST_CONFIG.datesLabel}) at Christ College, Vizhinjam. Gates open at 08:30 AM both days.`,
+    match: ["day", "school", "college", "schedule"],
+    reply:
+      "Day 01 hosts Inter-School Competitions (High School & Higher Secondary) plus DJ Night with DJ Sibin. Day 02 hosts Inter-Collegiate Level Competitions (UG & PG) plus the Live Mega Musical Event with Thekkinkadu Band, Attam Kalasamithy & Jassi Gift.",
   },
   {
     match: ["register", "pass", "ticket", "qr", "pdf"],
-    reply: "Head to the Events or Register page, pick any event, and enter your Name, Department, and Email to mint your instant VB27 QR pass & downloadable PDF.",
+    reply:
+      "Click Register on any competition card or open the Register page, pick your event, and enter your Name, Department / School / College, and Email to mint your instant VB27 QR pass & downloadable PDF.",
   },
   {
     match: ["where", "venue", "location", "college", "address"],
     reply: `Hosted at ${FEST_CONFIG.address}. See campus photos and map coordinates on our Contact page.`,
   },
   {
-    match: ["event", "cultural", "tech", "sport", "art", "workshop", "pro"],
-    reply: "We feature Technical (Robo Armageddon, AetherHack, CTF), Cultural (Rhythm Odyssey, Battle of Bands), Arts & Creativity, Sports, Certified Workshops, and Pro Shows.",
+    match: ["dj", "music", "concert", "band", "sibin", "jassi", "attam", "thekkinkadu", "pro"],
+    reply:
+      "Live Musical Performances feature BiggBoss Fame DJ Sibin on Day 01 (DJ Night) and Thekkinkadu Band, Attam Kalasamithy & Jassi Gift on Day 02 (Live Mega Musical Event).",
+  },
+  {
+    match: ["event", "fun", "creative", "game", "football", "sport", "prize"],
+    reply:
+      "We have 7 Inter-School Competitions (Day 01), 9 Inter-Collegiate Competitions (Day 02), Other Competitions (Football 5s & E-Games: PES, PUBG, Mini Militia), 6 Creative Competitions, and 7 Fun Zone activities across both days.",
   },
 ];
 
@@ -29,7 +37,7 @@ export default function ChatAssistant() {
   const [messages, setMessages] = useState([
     {
       role: "ai",
-      text: "Welcome to VIBRANZE // 27 at Christ College, Vizhinjam (15–16 Jan 2027). Ask about dates, events, schedule, or pass registration.",
+      text: "Welcome to VIBRANZA 2027 at Christ College Vizhinjam, Thiruvananthapuram, Kerala. Ask about Day 01/02 competitions, Fun Zone, Live Musical Shows, or QR pass registration.",
     },
   ]);
 
@@ -41,7 +49,7 @@ export default function ChatAssistant() {
     const found = QUICK_ANSWERS.find((item) => item.match.some((k) => lower.includes(k)));
     const reply =
       found?.reply ||
-      "Explore our Events, Workshops, Schedule, or Register pages from the top bar — or verify any VB27 pass ID anytime!";
+      "Explore our Events, Pro Shows, Schedule, or Register pages from the top bar — or verify any VB27 pass ID anytime!";
 
     setMessages((prev) => [...prev, { role: "user", text: trimmed }, { role: "ai", text: reply }]);
     setInput("");
@@ -60,7 +68,7 @@ export default function ChatAssistant() {
           >
             <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-[#b75ff6]/20 to-transparent px-4 py-2.5">
               <span className="font-display text-xs font-bold tracking-wider text-white">
-                VIBRANZE AI GUIDE
+                VIBRANZA GUIDE
               </span>
               <button
                 type="button"
@@ -93,10 +101,10 @@ export default function ChatAssistant() {
                   All Events
                 </Link>
                 <Link
-                  to="/schedule"
+                  to="/pro-shows"
                   className="rounded border border-[#b75ff6]/40 px-2 py-1 text-[10px] font-semibold text-[#b75ff6] hover:bg-[#b75ff6]/15"
                 >
-                  15–16 Jan Schedule
+                  Live Musical Shows
                 </Link>
                 <Link
                   to="/register"
@@ -132,7 +140,7 @@ export default function ChatAssistant() {
 
       <button
         type="button"
-        aria-label="Toggle VIBRANZE fest assistant"
+        aria-label="Toggle VIBRANZA fest assistant"
         onClick={() => setOpen((prev) => !prev)}
         className="relative flex h-14 w-14 items-center justify-center rounded-full border border-[#b75ff6]/70 bg-black/80 text-[#b75ff6] shadow-[0_0_24px_rgba(183,95,246,0.45)] backdrop-blur-md transition hover:scale-105 hover:bg-[#b75ff6] hover:text-black"
       >
