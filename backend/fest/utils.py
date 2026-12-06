@@ -179,11 +179,16 @@ def generate_ticket_pdf(registration) -> bytes:
     row_y = y_cursor - 32
 
     prize_text = (event.prize_pool or "").replace("₹", "INR ").strip()
-    date_val = event.date.strftime("%d %b %Y") if event.date else day_text
+    date_val = (
+        event.date.strftime("%d %b %Y")
+        if event.date
+        else ("15-16 Jan 2027 (Both Days)" if event.day == 0 else (event.date_display or day_text))
+    )
     level_val = event.audience or day_text
     if event.registration_fee is not None:
         right_label_4 = "ENTRY FEE"
-        right_val_4 = "FREE" if float(event.registration_fee) == 0 else f"INR {event.registration_fee}"
+        fee_float = float(event.registration_fee)
+        right_val_4 = "FREE" if fee_float == 0 else f"INR {int(fee_float) if fee_float.is_integer() else event.registration_fee}"
     elif event.time:
         right_label_4 = "TIME SLOT"
         right_val_4 = event.time

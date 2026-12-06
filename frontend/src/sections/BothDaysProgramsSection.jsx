@@ -63,7 +63,7 @@ export default function BothDaysProgramsSection({ events = [], onSelectEvent }) 
             <div className="flex items-center gap-2.5">
               <CalendarRange className="h-4 w-4 text-emerald-300" />
               <span className="font-tech text-xs font-bold tracking-wider text-emerald-200 uppercase">
-                Both Days • Open to our college students
+                Both Days (15–16 Jan 2027) • Football 5s &amp; E-Games
               </span>
             </div>
             <span className="inline-flex items-center gap-1.5 font-tech text-[11px] font-semibold tracking-wider text-[#fbb144] uppercase">
@@ -162,9 +162,14 @@ export default function BothDaysProgramsSection({ events = [], onSelectEvent }) 
             <div className="mb-7 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
               <div className="flex items-center gap-2.5">
                 <PartyPopper className="h-5 w-5 text-[#fbb144]" />
-                <span className="font-display text-sm font-bold tracking-wider text-white uppercase sm:text-base">
-                  Fun Events • Open Across Both Days
-                </span>
+                <div>
+                  <span className="block font-display text-sm font-bold tracking-wider text-white uppercase sm:text-base">
+                    Fun Events • Open Across Both Days (15–16 Jan 2027)
+                  </span>
+                  <span className="block font-tech text-[11px] tracking-wider text-[#ebddf7]/75 uppercase">
+                    Committee In-charge: Dr Arunima Raj
+                  </span>
+                </div>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#b75ff6]/45 bg-[#b75ff6]/15 px-3 py-1 font-tech text-[11px] font-bold tracking-widest text-[#ebddf7] uppercase">
                 <Sparkles className="h-3 w-3 text-[#fbb144]" />

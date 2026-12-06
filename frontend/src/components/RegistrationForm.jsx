@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertCircle, Building2, CheckCircle2, Loader2, Mail, Send, User } from "lucide-react";
 import { registerForEvent } from "../api/client";
+import { formatEventFee } from "../data/eventsData";
 import MagneticButton from "./MagneticButton";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -92,6 +93,20 @@ export default function RegistrationForm({ event, onSuccess }) {
           Instant QR + PDF Pass
         </span>
       </div>
+
+      {(event?.registration_fee !== null && event?.registration_fee !== undefined) || event?.team_size ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-[11px]">
+          {event?.registration_fee !== null && event?.registration_fee !== undefined && (
+            <span className="font-tech font-bold text-[#fbb144] uppercase">
+              Fee: {formatEventFee(event)}
+              {event.fee_note ? ` • Provisional` : ""}
+            </span>
+          )}
+          {event?.team_size && (
+            <span className="font-tech text-white/75">Team: {event.team_size}</span>
+          )}
+        </div>
+      ) : null}
 
       {apiError && (
         <div

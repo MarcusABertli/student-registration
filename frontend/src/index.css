@@ -1447,3 +1447,30 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Cognizance-style Event Detail Popup utilities */
+.cogni-title-separator {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  box-shadow: 0 0 5px rgba(183, 95, 246, 0.5);
+}
+
+.cogni-popup-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.cogni-popup-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 2px;
+}
+
+.cogni-popup-scroll::-webkit-scrollbar-thumb {
+  background: #b75ff6;
+  border-radius: 2px;
+  box-shadow: 0 0 5px rgba(183, 95, 246, 0.5);
+}
+
+.cogni-popup-scroll::-webkit-scrollbar-thumb:hover {
+  background: #7f00d9;
+}

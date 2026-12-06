@@ -6,14 +6,14 @@ import { FEST_CONFIG } from "../utils/festConfig";
 
 const QUICK_ANSWERS = [
   {
-    match: ["day", "school", "college", "schedule"],
+    match: ["day", "date", "school", "college", "schedule"],
     reply:
-      "Day 01 hosts Inter-School Competitions (High School & Higher Secondary) plus DJ Night with DJ Sibin. Day 02 hosts Inter-Collegiate Level Competitions (UG & PG) plus the Live Mega Musical Event with Thekkinkadu Band, Attam Kalasamithy & Jassi Gift.",
+      "Day 01 (15 January 2027) hosts 7 Inter-School Competitions (High School & Higher Secondary) plus DJ Night with DJ Sibin. Day 02 (16 January 2027) hosts 9 Inter-Collegiate Level Competitions (UG & PG) plus the Live Mega Musical Event with Thekkinkadu Band, Attam Kalasamithy & Jassi Gift.",
   },
   {
-    match: ["register", "pass", "ticket", "qr", "pdf"],
+    match: ["register", "fee", "pass", "ticket", "qr", "pdf"],
     reply:
-      "Click Register on any competition card or open the Register page, pick your event, and enter your Name, Department / School / College, and Email to mint your instant VB27 QR pass & downloadable PDF.",
+      "Registration fee is currently ₹100 provisional per program (subject to update). Click Register on any competition card or open the Register page, pick your event, and enter your details to mint your instant VB27 QR pass & downloadable PDF.",
   },
   {
     match: ["where", "venue", "location", "college", "address"],

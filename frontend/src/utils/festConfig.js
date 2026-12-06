@@ -17,14 +17,14 @@ export const FEST_CONFIG = {
   collegeName: import.meta.env.VITE_COLLEGE_NAME || "Christ College, Vizhinjam",
   collegeShort: "Christ College Vizhinjam",
   locationFull: "Christ College Vizhinjam, Thiruvananthapuram, Kerala",
-  datesLabel: "DAY 01 (SCHOOL LEVEL) • DAY 02 (COLLEGE LEVEL)",
-  datesNumeric: "COLLEGE FEST 2027",
+  datesLabel: "15 & 16 JANUARY 2027 • DAY 01 (SCHOOL LEVEL) • DAY 02 (COLLEGE LEVEL)",
+  datesNumeric: "15-01-2027 & 16-01-2027",
   venueShort: "Christ College Campus, Vizhinjam",
   address: "Christ College, Vizhinjam, Thiruvananthapuram, Kerala 695521",
   designedBy: "Web Design Club, Christ College Vizhinjam",
   associationLine: "In Association with [Partner / Association Name]",
   aboutPlaceholder:
-    "VIBRANZA 2027 is the flagship two-day festival hosted by Christ College Vizhinjam, Thiruvananthapuram, Kerala—bringing together Inter-School Competitions on Day 01, Inter-Collegiate Level Competitions on Day 02, Other & Creative Competitions, Fun Zone activities, and electrifying Live Musical Performances.",
+    "VIBRANZA 2027 is the flagship two-day festival hosted by Christ College Vizhinjam, Thiruvananthapuram, Kerala on 15 & 16 January 2027—bringing together Inter-School Competitions on Day 01, Inter-Collegiate Level Competitions on Day 02, Other & Creative Competitions, Fun Zone activities, and electrifying Live Musical Performances.",
   logoBadge: "/images/ccv-badge.png",
   logoFull: "/images/ccv-logo.jpg",
 
@@ -32,24 +32,24 @@ export const FEST_CONFIG = {
     {
       day: 1,
       code: "DAY 01",
-      level: "SCHOOL LEVEL",
+      level: "SCHOOL LEVEL • 15 JAN 2027",
       audience: "High School & Higher Secondary",
       heading: "INTER-SCHOOL COMPETITIONS",
-      title: "SCHOOL LEVEL • INTER-SCHOOL COMPETITIONS",
-      badge: "HIGH SCHOOL & HIGHER SECONDARY",
+      title: "SCHOOL LEVEL • 15 JANUARY 2027 • INTER-SCHOOL COMPETITIONS",
+      badge: "15 JAN 2027 • HIGH SCHOOL & HIGHER SECONDARY",
       description:
-        "Seven inter-school competitions spanning Crispello, BizQuest, Technova, Mind Matters, Freeze It, Dance Dhammakka, and Music Band—followed by Day 01 DJ Night with DJ Sibin.",
+        "Seven inter-school competitions on 15 January 2027 spanning Crispello, BizQuest, Technova (WebXcelerate AI), Mind Matters, Freeze It, Dance Dhammakka, and Music Band (Rhythm Warriors 2027)—followed by Day 01 DJ Night with DJ Sibin.",
     },
     {
       day: 2,
       code: "DAY 02",
-      level: "COLLEGE LEVEL",
+      level: "COLLEGE LEVEL • 16 JAN 2027",
       audience: "Undergraduate & Postgraduate",
       heading: "INTER-COLLEGIATE LEVEL COMPETITIONS",
-      title: "COLLEGE LEVEL • INTER-COLLEGIATE COMPETITIONS",
-      badge: "UNDERGRADUATE & POSTGRADUATE",
+      title: "COLLEGE LEVEL • 16 JANUARY 2027 • INTER-COLLEGIATE COMPETITIONS",
+      badge: "16 JAN 2027 • UNDERGRADUATE & POSTGRADUATE",
       description:
-        "Nine inter-collegiate competitions including Best Manager, Tech War, Spot Choreography, Fashion Fiesta, Dance Dhammakka, Mind Matters, Music Band, Cinemix, and IPL Auction—culminating in the Live Mega Musical Event.",
+        "Nine inter-collegiate competitions on 16 January 2027 including Best Manager (Synergy 360°), Tech War (TechVortex – Pitch Mind AI), Spot Choreography, Fashion Fiesta, Dance Dhammakka (Beat Blast), Mind Matters (Mindscape), Music Band, Cinemix, and IPL Auction—culminating in the Live Mega Musical Event.",
     },
   ],
 
@@ -187,30 +187,30 @@ export const FEST_CONFIG = {
       src: "/images/fest/event-sports.webp",
       title: "Other Competitions Arena",
       category: "Events",
-      caption: "Football 5s & E-Games (PES, PUBG, Mini Militia)",
+      caption: "Football 5s (NEXTGEN 5s & INFERNO 5s) & E-Games (PES, PUBG, Mini Militia)",
     },
   ],
 
   faqs: [
     {
       q: "What is VIBRANZA 2027?",
-      a: "VIBRANZA 2027 is the official two-day college fest of Christ College Vizhinjam, Thiruvananthapuram, Kerala featuring Day 01 Inter-School Competitions, Day 02 Inter-Collegiate Level Competitions, Other Competitions, Creative Competitions, Fun Zone, and Live Musical Performances.",
+      a: "VIBRANZA 2027 is the official two-day college fest of Christ College Vizhinjam, Thiruvananthapuram, Kerala on 15 & 16 January 2027, featuring Day 01 Inter-School Competitions, Day 02 Inter-Collegiate Level Competitions, Other Competitions, Creative Competitions, Fun Zone, and Live Musical Performances.",
     },
     {
       q: "How are Day 01 and Day 02 competitions structured?",
-      a: "Day 01 – School Level (High School & Higher Secondary) hosts 7 Inter-School Competitions. Day 02 – College Level (Undergraduate & Postgraduate) hosts 9 Inter-Collegiate Level Competitions.",
+      a: "Day 01 – School Level (15 January 2027, High School & Higher Secondary) hosts 7 Inter-School Competitions. Day 02 – College Level (16 January 2027, Undergraduate & Postgraduate) hosts 9 Inter-Collegiate Level Competitions.",
     },
     {
       q: "Which programs run across both days?",
-      a: "Other Competitions (Football 5s and E-Games featuring PES, PUBG, and Mini Militia — open to our college students), Creative Competitions (6 contests), and Fun Zone (7 fun activities) run across both days.",
+      a: "Other Competitions (Football 5s — NEXTGEN 5s on Day 1 & INFERNO 5s on Day 2 — and E-Games featuring PES, PUBG, and Mini Militia), Creative Competitions (6 contests), and Fun Zone (7 fun activities) run across 15–16 January 2027.",
     },
     {
       q: "Who are the Live Musical Performance artists?",
-      a: "Day 01 features DJ Night with BiggBoss Fame DJ Sibin. Day 02 features the Live Mega Musical Event by Thekkinkadu Band, Attam Kalasamithy, and Jassi Gift.",
+      a: "Day 01 (15 January 2027) features DJ Night with BiggBoss Fame DJ Sibin. Day 02 (16 January 2027) features the Live Mega Musical Event by Thekkinkadu Band, Attam Kalasamithy, and Jassi Gift.",
     },
     {
-      q: "How do I register for a competition and get my QR pass?",
-      a: "Click Register on any competition card or open the Register page, choose your event, and submit your Full Name, Department / School / College, and Email to generate an instant VB27 QR pass and downloadable PDF ticket.",
+      q: "How do I register for a competition and what is the fee?",
+      a: "All competitions currently list a provisional ₹100 registration fee (subject to organiser updates). Click Register on any competition card or open the Register page, choose your event, and submit your details to generate an instant VB27 QR pass and downloadable PDF ticket.",
     },
     {
       q: "Can I verify or re-download my event ticket later?",

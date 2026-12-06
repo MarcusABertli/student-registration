@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Loader2, Trophy } from "lucide-react";
+import { Calendar, Clock, Loader2, MapPin, Trophy } from "lucide-react";
 import Navbar from "../components/Navbar";
 import RegistrationForm from "../components/RegistrationForm";
 import DigitalTicket from "../components/DigitalTicket";
 import { useEventsData } from "../hooks/useEventsData";
-import { formatEventDayLabel, groupOfficialEvents } from "../data/eventsData";
+import { formatEventDayLabel, formatEventFee, groupOfficialEvents } from "../data/eventsData";
 import { FEST_CONFIG } from "../utils/festConfig";
 
 export default function RegisterPage() {
@@ -179,6 +179,27 @@ export default function RegisterPage() {
                       <p className="mt-2 text-xs leading-relaxed text-white/75">
                         {selectedEvent.description}
                       </p>
+                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 font-tech text-[11px] text-white/70">
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3.5 w-3.5 text-[#b75ff6]" />
+                          {selectedEvent.date_display || selectedEvent.date || formatEventDayLabel(selectedEvent)}
+                        </span>
+                        {selectedEvent.time && (
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5 text-[#fbb144]" />
+                            {selectedEvent.time}
+                          </span>
+                        )}
+                        {selectedEvent.venue && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-[#b75ff6]" />
+                            {selectedEvent.venue}
+                          </span>
+                        )}
+                        <span className="text-[#fbb144]">
+                          Fee: {formatEventFee(selectedEvent)}
+                        </span>
+                      </div>
                       {selectedEvent.games && (
                         <p className="mt-1.5 font-tech text-[11px] text-cyan-300">
                           Games: {selectedEvent.games}

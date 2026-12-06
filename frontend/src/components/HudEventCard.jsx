@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
-import { ArrowUpRight, Trophy } from "lucide-react";
+import { ArrowUpRight, Calendar, MapPin, Trophy } from "lucide-react";
 import EventIcon from "./EventIcon";
-import { formatEventDayLabel, getEventVisualMeta } from "../data/eventsData";
+import { formatEventDayLabel, formatEventFee, getEventVisualMeta } from "../data/eventsData";
 import { prefersReducedMotion } from "../utils/animations";
 
 const ACCENT_STYLES = {
@@ -140,9 +140,39 @@ export default function HudEventCard({
       {/* Card Body */}
       <div className="relative z-10 flex flex-1 flex-col justify-between p-4 sm:p-5">
         <div className="space-y-3">
-          <p className="text-[13px] leading-relaxed text-white/80">
+          {event.subtitle && (
+            <p className="font-tech text-[11px] font-semibold tracking-wide text-[#ebddf7]/90">
+              {event.subtitle}
+            </p>
+          )}
+
+          <p className="line-clamp-3 text-[13px] leading-relaxed text-white/80">
             {event.description}
           </p>
+
+          {(event.date || event.venue || event.registration_fee !== null) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5 font-tech text-[10px] tracking-wider text-white/65 uppercase">
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="h-3 w-3 text-[#b75ff6]" />
+                {Number(event.day) === 1
+                  ? "15 Jan 2027"
+                  : Number(event.day) === 2
+                  ? "16 Jan 2027"
+                  : "15–16 Jan 2027"}
+              </span>
+              {event.venue && event.venue !== "TBA" && (
+                <span className="inline-flex items-center gap-1 truncate max-w-[165px]">
+                  <MapPin className="h-3 w-3 shrink-0 text-[#fbb144]" />
+                  <span className="truncate">{event.venue}</span>
+                </span>
+              )}
+              {event.registration_fee !== null && event.registration_fee !== undefined && (
+                <span className="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[#fbb144]">
+                  Fee: {formatEventFee(event)}
+                </span>
+              )}
+            </div>
+          )}
 
           {gamesList.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">

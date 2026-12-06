@@ -6,6 +6,8 @@ from .models import Event, Registration
 
 class EventSerializer(serializers.ModelSerializer):
     rules_list = serializers.SerializerMethodField()
+    highlights_list = serializers.SerializerMethodField()
+    requirements_list = serializers.SerializerMethodField()
     day_label = serializers.SerializerMethodField()
     registrations_count = serializers.IntegerField(source="registrations.count", read_only=True)
 
@@ -14,28 +16,47 @@ class EventSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "event_name",
+            "subtitle",
             "description",
             "category",
             "program_group",
             "day",
             "day_label",
             "audience",
+            "eligibility",
             "games",
             "date",
+            "date_display",
             "time",
             "venue",
             "poster",
             "registration_fee",
+            "fee_note",
+            "spot_registration",
             "team_size",
+            "highlights",
+            "highlights_list",
             "rules",
             "rules_list",
+            "rule_sections",
             "prize_pool",
+            "prize_breakdown",
+            "faculty_coordinators",
+            "student_coordinators",
+            "registration_requirements",
+            "requirements_list",
             "is_registration_open",
             "registrations_count",
         ]
 
     def get_rules_list(self, obj: Event) -> list[str]:
         return [line.strip() for line in (obj.rules or "").splitlines() if line.strip()]
+
+    def get_highlights_list(self, obj: Event) -> list[str]:
+        return [line.strip() for line in (obj.highlights or "").splitlines() if line.strip()]
+
+    def get_requirements_list(self, obj: Event) -> list[str]:
+        return [line.strip() for line in (obj.registration_requirements or "").splitlines() if line.strip()]
 
     def get_day_label(self, obj: Event) -> str:
         if obj.day == Event.DAY_BOTH:

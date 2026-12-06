@@ -153,3 +153,20 @@ class FestAPITestCase(TestCase):
         self.assertEqual(d1_band.prize_pool, "₹12,000")
         self.assertEqual(d2_band.prize_pool, "₹14,000")
 
+        # Verify resolved dates, provisional ₹100 fees, venues, and coordinator details
+        self.assertEqual(Event.objects.filter(registration_fee=100).count(), 24)
+        bizquest = Event.objects.get(day=1, event_name="BIZQUEST")
+        self.assertEqual(bizquest.date, date(2027, 1, 15))
+        self.assertEqual(bizquest.venue, "AV Room")
+        self.assertEqual(bizquest.faculty_coordinators[0]["name"], "Dr Aswathy J S")
+        tech_war = Event.objects.get(day=2, event_name="TECH WAR")
+        self.assertEqual(tech_war.date, date(2027, 1, 16))
+        self.assertEqual(tech_war.subtitle, "TECHVORTEX — PITCH MIND AI")
+        self.assertEqual(tech_war.faculty_coordinators[0]["name"], "Lekshmi Chandran C P")
+        for ev in Event.objects.all():
+            blob = f"{ev.description} {ev.eligibility} {ev.date_display} {ev.fee_note} {ev.prize_breakdown} {ev.rules}"
+            for forbidden in ("Drive file", "Drive document", "resolved from Poster", "source file", "source doc", "Pending Confirmation"):
+                self.assertNotIn(forbidden.lower(), blob.lower(), f"{ev.event_name} still contains {forbidden}")
+            for coord in ev.faculty_coordinators + ev.student_coordinators:
+                self.assertTrue(any(ch.isdigit() for ch in str(coord.get("phone", ""))))
+

@@ -1,51 +1,52 @@
 // Centralized VIBRANZA 2027 Events, Fun Zone & Live Musical Performances Data
 // Official program details for Christ College Vizhinjam, Thiruvananthapuram, Kerala.
+import OFFICIAL_EVENTS_FALLBACK_JSON from "./eventsFallback.json";
 
 export const PROGRAM_SECTIONS = {
   inter_school: {
     key: "inter_school",
     day: 1,
     dayCode: "DAY 01",
-    levelTitle: "DAY 01 – SCHOOL LEVEL",
+    levelTitle: "DAY 01 – SCHOOL LEVEL · 15 JAN 2027",
     audience: "High School & Higher Secondary",
     heading: "INTER-SCHOOL COMPETITIONS",
-    badge: "DAY 01 • SCHOOL LEVEL",
+    badge: "DAY 01 • 15 JAN 2027 • SCHOOL LEVEL",
   },
   inter_collegiate: {
     key: "inter_collegiate",
     day: 2,
     dayCode: "DAY 02",
-    levelTitle: "DAY 02 – COLLEGE LEVEL",
+    levelTitle: "DAY 02 – COLLEGE LEVEL · 16 JAN 2027",
     audience: "Undergraduate & Postgraduate",
     heading: "INTER-COLLEGIATE LEVEL COMPETITIONS",
-    badge: "DAY 02 • COLLEGE LEVEL",
+    badge: "DAY 02 • 16 JAN 2027 • COLLEGE LEVEL",
   },
   other_competitions: {
     key: "other_competitions",
     day: 0,
     dayCode: "BOTH DAYS",
-    levelTitle: "COMMON COMPETITIONS – BOTH DAYS",
-    audience: "Open to our college students",
+    levelTitle: "COMMON COMPETITIONS – BOTH DAYS · 15–16 JAN 2027",
+    audience: "Sports & E-Gaming Arena",
     heading: "OTHER COMPETITIONS",
-    badge: "BOTH DAYS • OPEN TO COLLEGE STUDENTS",
+    badge: "BOTH DAYS • 15–16 JAN 2027 • OTHER COMPETITIONS",
   },
   creative_competitions: {
     key: "creative_competitions",
     day: 0,
     dayCode: "BOTH DAYS",
-    levelTitle: "CREATIVE COMPETITIONS – BOTH DAYS",
-    audience: "Creative Arts & Digital Media • Both Days",
+    levelTitle: "CREATIVE COMPETITIONS – BOTH DAYS · 15–16 JAN 2027",
+    audience: "Creative Arts & Digital Media • 15–16 Jan 2027",
     heading: "CREATIVE COMPETITIONS",
-    badge: "BOTH DAYS • CREATIVE",
+    badge: "BOTH DAYS • 15–16 JAN 2027 • CREATIVE",
   },
   fun_zone: {
     key: "fun_zone",
     day: 0,
     dayCode: "BOTH DAYS",
-    levelTitle: "FUN EVENTS – BOTH DAYS",
-    audience: "Campus Fun Activities • Both Days",
+    levelTitle: "FUN EVENTS – BOTH DAYS · 15–16 JAN 2027",
+    audience: "Campus Fun Activities • Faculty In-charge: Dr Arunima Raj",
     heading: "FUN ZONE",
-    badge: "BOTH DAYS • FUN ZONE",
+    badge: "BOTH DAYS • 15–16 JAN 2027 • FUN ZONE",
   },
   live_musical: {
     key: "live_musical",
@@ -240,373 +241,165 @@ export const LIVE_MUSICAL_SHOWCASES = [
 ];
 
 // Fallback mirror of the 24 official competitions used only if the Django API is offline.
-export const OFFICIAL_COMPETITIONS_FALLBACK = [
-  {
-    id: "offline-1-crispello",
-    event_name: "CRISPELLO",
-    description: "Test your English spelling, vocabulary knowledge and language proficiency.",
-    category: "Literary & Quiz",
-    program_group: "inter_school",
-    day: 1,
-    day_label: "Day 01",
-    audience: "High School & Higher Secondary",
-    games: "",
-    prize_pool: "₹22,000",
-    poster: "/images/fest/event-workshop.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-1-bizquest",
-    event_name: "BIZQUEST",
-    description: "Test your business knowledge, quiz skills and decision-making abilities.",
-    category: "Management",
-    program_group: "inter_school",
-    day: 1,
-    day_label: "Day 01",
-    audience: "High School & Higher Secondary",
-    games: "",
-    prize_pool: "₹10,000",
-    poster: "/images/fest/event-hackathon.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-1-technova",
-    event_name: "TECHNOVA",
-    description: "Showcase your technological creativity, innovation and problem-solving skills.",
-    category: "Technical",
-    program_group: "inter_school",
-    day: 1,
-    day_label: "Day 01",
-    audience: "High School & Higher Secondary",
-    games: "",
-    prize_pool: "₹12,000",
-    poster: "/images/fest/event-robotics.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-1-mind-matters",
-    event_name: "MIND MATTERS",
-    description: "Challenge your intelligence, analytical abilities and logical thinking skills.",
-    category: "Literary & Quiz",
-    program_group: "inter_school",
-    day: 1,
-    day_label: "Day 01",
-    audience: "High School & Higher Secondary",
-    games: "",
-    prize_pool: "₹10,000",
-    poster: "/images/fest/event-hackathon.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-1-freeze-it",
-    event_name: "FREEZE IT",
-    description: "Showcase your dance skills through creative moves and freeze poses.",
-    category: "Dance",
-    program_group: "inter_school",
-    day: 1,
-    day_label: "Day 01",
-    audience: "High School & Higher Secondary",
-    games: "",
-    prize_pool: "₹14,000",
-    poster: "/images/fest/event-cultural.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-1-dance-dhammakka",
-    event_name: "DANCE DHAMMAKKA",
-    description: "Showcase your cinematic dance talent and energetic performance.",
-    category: "Dance",
-    program_group: "inter_school",
-    day: 1,
-    day_label: "Day 01",
-    audience: "High School & Higher Secondary",
-    games: "",
-    prize_pool: "₹14,000",
-    poster: "/images/fest/event-cultural.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-1-music-band",
-    event_name: "MUSIC BAND",
-    description: "Showcase your musical talent through energetic live band performances.",
-    category: "Music",
-    program_group: "inter_school",
-    day: 1,
-    day_label: "Day 01",
-    audience: "High School & Higher Secondary",
-    games: "",
-    prize_pool: "₹12,000",
-    poster: "/images/fest/event-cultural.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-2-best-manager",
-    event_name: "BEST MANAGER",
-    description: "Showcase leadership, decision-making and managerial skills.",
-    category: "Management",
-    program_group: "inter_collegiate",
-    day: 2,
-    day_label: "Day 02",
-    audience: "Undergraduate & Postgraduate",
-    games: "",
-    prize_pool: "₹10,000",
-    poster: "/images/fest/event-hackathon.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-2-tech-war",
-    event_name: "TECH WAR",
-    description: "Compete through technological knowledge and technical challenges.",
-    category: "Technical",
-    program_group: "inter_collegiate",
-    day: 2,
-    day_label: "Day 02",
-    audience: "Undergraduate & Postgraduate",
-    games: "",
-    prize_pool: "₹10,000",
-    poster: "/images/fest/event-robotics.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-2-spot-choreography",
-    event_name: "SPOT CHOREOGRAPHY",
-    description: "Create and perform a dance routine on the spot.",
-    category: "Dance",
-    program_group: "inter_collegiate",
-    day: 2,
-    day_label: "Day 02",
-    audience: "Undergraduate & Postgraduate",
-    games: "",
-    prize_pool: "₹7,000",
-    poster: "/images/fest/event-cultural.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-2-fashion-fiesta",
-    event_name: "FASHION FIESTA",
-    description: "Celebrate creativity, style and fashion on the runway.",
-    category: "Fashion",
-    program_group: "inter_collegiate",
-    day: 2,
-    day_label: "Day 02",
-    audience: "Undergraduate & Postgraduate",
-    games: "",
-    prize_pool: "₹16,000",
-    poster: "/images/fest/event-arts.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-2-dance-dhammakka",
-    event_name: "DANCE DHAMMAKKA",
-    description: "Showcase your cinematic dance talent and energy.",
-    category: "Dance",
-    program_group: "inter_collegiate",
-    day: 2,
-    day_label: "Day 02",
-    audience: "Undergraduate & Postgraduate",
-    games: "",
-    prize_pool: "₹16,000",
-    poster: "/images/fest/event-cultural.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-2-mind-matters",
-    event_name: "MIND MATTERS",
-    description: "Test your intelligence, analytical and logical thinking skills.",
-    category: "Literary & Quiz",
-    program_group: "inter_collegiate",
-    day: 2,
-    day_label: "Day 02",
-    audience: "Undergraduate & Postgraduate",
-    games: "",
-    prize_pool: "₹10,000",
-    poster: "/images/fest/event-hackathon.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-2-music-band",
-    event_name: "MUSIC BAND",
-    description: "Showcase musical talent through live band performances.",
-    category: "Music",
-    program_group: "inter_collegiate",
-    day: 2,
-    day_label: "Day 02",
-    audience: "Undergraduate & Postgraduate",
-    games: "",
-    prize_pool: "₹14,000",
-    poster: "/images/fest/event-cultural.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-2-cinemix",
-    event_name: "CINEMIX",
-    description: "Celebrate cinema through creative cinematic performances.",
-    category: "Cinematic Arts",
-    program_group: "inter_collegiate",
-    day: 2,
-    day_label: "Day 02",
-    audience: "Undergraduate & Postgraduate",
-    games: "",
-    prize_pool: "₹7,000",
-    poster: "/images/fest/event-arts.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-2-ipl-auction",
-    event_name: "IPL AUCTION",
-    description: "Test your strategic thinking, bidding skills and team-building abilities.",
-    category: "Management",
-    program_group: "inter_collegiate",
-    day: 2,
-    day_label: "Day 02",
-    audience: "Undergraduate & Postgraduate",
-    games: "",
-    prize_pool: "₹7,000",
-    poster: "/images/fest/event-sports.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-0-football-5s",
-    event_name: "FOOTBALL 5s",
-    description: "Showcase your teamwork and football skills.",
-    category: "Sports",
-    program_group: "other_competitions",
-    day: 0,
-    day_label: "Both Days",
-    audience: "Open to College Students • Both Days",
-    games: "",
-    prize_pool: "₹6,000",
-    poster: "/images/fest/event-sports.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-0-e-games",
-    event_name: "E-GAMES",
-    description: "Showcase your teamwork and E-GAMING skills.",
-    category: "Gaming",
-    program_group: "other_competitions",
-    day: 0,
-    day_label: "Both Days",
-    audience: "Open to College Students • Both Days",
-    games: "PES, PUBG, Mini Militia",
-    poster: "/images/fest/event-sports.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-0-spot-photography",
-    event_name: "SPOT PHOTOGRAPHY",
-    description: "Capture moments through artistic and creative photography.",
-    category: "Arts & Creativity",
-    program_group: "creative_competitions",
-    day: 0,
-    day_label: "Both Days",
-    audience: "Both Days",
-    games: "",
-    prize_pool: "₹3,000",
-    poster: "/images/fest/event-arts.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-0-reels-making",
-    event_name: "REELS MAKING COMPETITION",
-    description: "Showcase your creativity through engaging reels.",
-    category: "Arts & Creativity",
-    program_group: "creative_competitions",
-    day: 0,
-    day_label: "Both Days",
-    audience: "Both Days",
-    games: "",
-    prize_pool: "₹3,000",
-    poster: "/images/fest/event-arts.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-0-creative-instagram-story",
-    event_name: "CREATIVE INSTAGRAM STORY",
-    description: "Create engaging and attractive Instagram stories.",
-    category: "Arts & Creativity",
-    program_group: "creative_competitions",
-    day: 0,
-    day_label: "Both Days",
-    audience: "Both Days",
-    games: "",
-    prize_pool: "₹3,000",
-    poster: "/images/fest/event-arts.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-0-nail-art",
-    event_name: "NAIL ART",
-    description: "Showcase your creativity through beautiful and colourful nail designs.",
-    category: "Arts & Creativity",
-    program_group: "creative_competitions",
-    day: 0,
-    day_label: "Both Days",
-    audience: "Both Days",
-    games: "",
-    prize_pool: "₹3,000",
-    poster: "/images/fest/event-arts.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-0-face-painting",
-    event_name: "FACE PAINTING",
-    description: "Showcase your creativity through colourful and artistic face designs.",
-    category: "Arts & Creativity",
-    program_group: "creative_competitions",
-    day: 0,
-    day_label: "Both Days",
-    audience: "Both Days",
-    games: "",
-    prize_pool: "₹3,000",
-    poster: "/images/fest/event-arts.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-  {
-    id: "offline-0-mehandi-art",
-    event_name: "MEHANDI ART",
-    description: "Showcase your creativity through intricate and elegant henna designs.",
-    category: "Arts & Creativity",
-    program_group: "creative_competitions",
-    day: 0,
-    day_label: "Both Days",
-    audience: "Both Days",
-    games: "",
-    prize_pool: "₹3,000",
-    poster: "/images/fest/event-arts.webp",
-    is_registration_open: true,
-    isOfflineFallback: true,
-  },
-];
+export const OFFICIAL_COMPETITIONS_FALLBACK = OFFICIAL_EVENTS_FALLBACK_JSON;
 
 export function formatEventDayLabel(event) {
   if (!event) return "";
   if (event.day_label) return event.day_label;
   if (Number(event.day) === 0) return "Both Days";
   return `Day 0${event.day}`;
+}
+
+export function formatEventFee(event) {
+  if (!event) return "";
+  const raw = event.registration_fee;
+  if (raw === null || raw === undefined || raw === "") return "TBA";
+  const num = Number(raw);
+  if (Number.isNaN(num)) return String(raw);
+  return num === 0 ? "Free Entry" : `₹${num.toFixed(0)}`;
+}
+
+export function hasAvailablePhone(coord) {
+  const raw = String(coord?.phone || "").trim();
+  if (!raw) return false;
+  if (/not stated|tba|n\/a/i.test(raw)) return false;
+  return /\d/.test(raw);
+}
+
+function wrapLines(text, maxWidth = 74, subsequentIndent = "") {
+  const words = String(text || "").replace(/\s+/g, " ").trim().split(" ");
+  if (!words.length || !words[0]) return [""];
+  const out = [];
+  let current = "";
+  const firstLimit = maxWidth;
+  const nextLimit = Math.max(24, maxWidth - subsequentIndent.length);
+
+  words.forEach((word) => {
+    const limit = out.length === 0 ? firstLimit : nextLimit;
+    if (!current) {
+      current = word;
+    } else if (current.length + 1 + word.length <= limit) {
+      current += ` ${word}`;
+    } else {
+      out.push(out.length === 0 ? current : `${subsequentIndent}${current}`);
+      current = word;
+    }
+  });
+  if (current) {
+    out.push(out.length === 0 ? current : `${subsequentIndent}${current}`);
+  }
+  return out;
+}
+
+function pushAlignedField(lines, label, value, width = 74) {
+  const prefix = `${label.padEnd(18, " ")} : `;
+  const indent = " ".repeat(prefix.length);
+  const wrapped = wrapLines(value, width - prefix.length, "");
+  lines.push(`${prefix}${wrapped[0] || ""}`);
+  for (let i = 1; i < wrapped.length; i += 1) {
+    lines.push(`${indent}${wrapped[i]}`);
+  }
+}
+
+function pushBulletedItem(lines, marker, text, width = 74) {
+  const indent = " ".repeat(marker.length);
+  const wrapped = wrapLines(text, width - marker.length, "");
+  lines.push(`${marker}${wrapped[0] || ""}`);
+  for (let i = 1; i < wrapped.length; i += 1) {
+    lines.push(`${indent}${wrapped[i]}`);
+  }
+}
+
+export function buildEventRuleSheetText(event) {
+  if (!event) return "";
+  const ruleBar = "=".repeat(74);
+  const subBar = "-".repeat(74);
+  const lines = [
+    ruleBar,
+    "VIBRANZA 2027 — OFFICIAL EVENT DETAILS & RULES SHEET",
+    "Christ College, Vizhinjam, Thiruvananthapuram, Kerala",
+    ruleBar,
+    "",
+  ];
+
+  pushAlignedField(lines, "Event Name", event.event_name || "TBA");
+  if (event.subtitle) pushAlignedField(lines, "Official Title", event.subtitle);
+  pushAlignedField(
+    lines,
+    "Schedule",
+    `${formatEventDayLabel(event)} (${event.date_display || event.date || "TBA"})`
+  );
+  pushAlignedField(lines, "Category", event.category || "TBA");
+  pushAlignedField(lines, "Timing", event.time || "TBA");
+  pushAlignedField(lines, "Venue", event.venue || "TBA");
+  pushAlignedField(lines, "Eligibility", event.eligibility || event.audience || "TBA");
+  pushAlignedField(lines, "Team Format", event.team_size || "TBA");
+  pushAlignedField(
+    lines,
+    "Registration Fee",
+    `${formatEventFee(event)}${event.fee_note ? ` — ${event.fee_note}` : ""}`
+  );
+  if (event.spot_registration) pushAlignedField(lines, "Spot Registration", event.spot_registration);
+  if (event.prize_pool) pushAlignedField(lines, "Prize Worth", event.prize_pool);
+  if (event.prize_breakdown) pushAlignedField(lines, "Prize Details", event.prize_breakdown);
+
+  lines.push("", subBar, "ABOUT THE EVENT", subBar);
+  wrapLines(event.description || "", 74).forEach((l) => lines.push(l));
+
+  const highlights = event.highlights_list?.length
+    ? event.highlights_list
+    : (event.highlights || "").split("\n").filter(Boolean);
+  if (highlights.length) {
+    lines.push("", subBar, "EVENT HIGHLIGHTS", subBar);
+    highlights.forEach((h) => pushBulletedItem(lines, "  • ", h));
+  }
+
+  if (event.rule_sections?.length) {
+    event.rule_sections.forEach((sec) => {
+      lines.push("", subBar, sec.heading.toUpperCase(), subBar);
+      (sec.items || []).forEach((item, i) => {
+        const marker = `  ${String(i + 1).padStart(2, " ")}. `;
+        pushBulletedItem(lines, marker, item);
+      });
+    });
+  } else {
+    const rules = event.rules_list?.length
+      ? event.rules_list
+      : (event.rules || "").split("\n").filter(Boolean);
+    if (rules.length) {
+      lines.push("", subBar, "RULES & GUIDELINES", subBar);
+      rules.forEach((r, i) => {
+        const marker = `  ${String(i + 1).padStart(2, " ")}. `;
+        pushBulletedItem(lines, marker, r);
+      });
+    }
+  }
+
+  const reqs = event.requirements_list?.length
+    ? event.requirements_list
+    : (event.registration_requirements || "").split("\n").filter(Boolean);
+  if (reqs.length) {
+    lines.push("", subBar, "REGISTRATION REQUIREMENTS", subBar);
+    reqs.forEach((r) => pushBulletedItem(lines, "  • ", r));
+  }
+
+  const facultyCoords = (event.faculty_coordinators || []).filter(hasAvailablePhone);
+  const studentCoords = (event.student_coordinators || []).filter(hasAvailablePhone);
+  if (facultyCoords.length) {
+    lines.push("", subBar, "FACULTY COORDINATORS", subBar);
+    facultyCoords.forEach((fc) =>
+      pushBulletedItem(lines, "  • ", `${fc.name}${fc.role ? ` (${fc.role})` : ""} — ${fc.phone}`)
+    );
+  }
+  if (studentCoords.length) {
+    lines.push("", subBar, "STUDENT COORDINATORS", subBar);
+    studentCoords.forEach((sc) =>
+      pushBulletedItem(lines, "  • ", `${sc.name}${sc.role ? ` (${sc.role})` : ""} — ${sc.phone}`)
+    );
+  }
+
+  lines.push("", ruleBar);
+  return `${lines.join("\n")}\n`;
 }
 
 export function getEventVisualMeta(event) {

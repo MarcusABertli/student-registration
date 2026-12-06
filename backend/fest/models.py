@@ -79,26 +79,37 @@ class Event(models.Model):
         help_text="Comma-separated sub-games if applicable (e.g. PES, PUBG, Mini Militia).",
     )
     date = models.DateField(null=True, blank=True)
-    time = models.CharField(max_length=80, blank=True, default="")
+    date_display = models.CharField(max_length=160, blank=True, default="")
+    time = models.CharField(max_length=160, blank=True, default="")
     venue = models.CharField(max_length=150, blank=True, default="")
     poster = models.CharField(
         max_length=500,
         blank=True,
         help_text="Relative path or URL to event poster artwork.",
     )
+    subtitle = models.CharField(max_length=220, blank=True, default="")
+    eligibility = models.TextField(blank=True, default="")
+    spot_registration = models.CharField(max_length=160, blank=True, default="")
     registration_fee = models.DecimalField(
         max_digits=8,
         decimal_places=2,
         null=True,
         blank=True,
     )
-    team_size = models.CharField(max_length=80, blank=True, default="")
+    fee_note = models.CharField(max_length=255, blank=True, default="")
+    team_size = models.CharField(max_length=120, blank=True, default="")
+    highlights = models.TextField(blank=True, default="")
     rules = models.TextField(
         blank=True,
         default="",
         help_text="Optional newline-separated rules and guidelines.",
     )
+    rule_sections = models.JSONField(default=list, blank=True)
     prize_pool = models.CharField(max_length=80, blank=True, default="")
+    prize_breakdown = models.TextField(blank=True, default="")
+    faculty_coordinators = models.JSONField(default=list, blank=True)
+    student_coordinators = models.JSONField(default=list, blank=True)
+    registration_requirements = models.TextField(blank=True, default="")
     is_registration_open = models.BooleanField(default=True)
 
     class Meta:
