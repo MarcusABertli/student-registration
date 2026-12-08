@@ -166,7 +166,7 @@ Following migrations `0011`–`0013`, the backend uses **7 core operational mode
 
 ### WebGL 3-Stage Morphing Particle Engine (`frontend/src/components/ParticleScene.jsx`)
 - Fixed at `z-index: 0` across public pages (unmounted on `/teacher/dashboard` via `App.jsx`; `showMorphModels={isHome}` limits 3D morph shapes to the landing page).
-- Interpolates between Stage `0.0` (3D Rocket), Stage `1.0` (`/images/vibranza-logo.webp`), and Stage `2.0` (3D Earth Globe), synchronized with `.about-section`, `#schedule`, and `.workshop-landing-section`.
+- Interpolates between Stage `0.0` (3D Rocket), Stage `1.0` (`/images/vibranza-logo.webp`), and Stage `2.0` (3D Earth Globe), anchored to `.about-section`, `#schedule` (where the logo begins dissolving), `#live-musical` (keeps dispersed cosmic swirl across Live Musical Performances), and `.organisers-section` / `#team` (where the Earth Globe completes formation).
 - `initSmoothWheelScroll()` (`frontend/src/utils/animations.js`) smooths discrete desktop wheel ticks via `gsap.ticker` and `ScrollTrigger.update()`.
 
 ### Critical CSS / Overflow Constraints (`frontend/src/index.css`)

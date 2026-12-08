@@ -609,18 +609,30 @@ export default function ParticleScene({ showMorphModels = true }) {
 
     let aboutEl = null;
     let stage2StartEl = null;
+    let liveMusicalEl = null;
+    let organisersEl = null;
     let partnersEl = null;
 
     const resolveAnchors = () => {
       if (!showMorphModels) return;
-      if (!aboutEl) aboutEl = document.querySelector(".about-section");
-      if (!stage2StartEl) {
+      if (!aboutEl || !aboutEl.isConnected) {
+        aboutEl = document.querySelector(".about-section");
+      }
+      if (!stage2StartEl || !stage2StartEl.isConnected) {
         stage2StartEl =
           document.querySelector("#schedule") ||
           document.querySelector(".performers-container") ||
           aboutEl;
       }
-      if (!partnersEl) {
+      if (!liveMusicalEl || !liveMusicalEl.isConnected) {
+        liveMusicalEl = document.querySelector("#live-musical");
+      }
+      if (!organisersEl || !organisersEl.isConnected) {
+        organisersEl =
+          document.querySelector(".organisers-section") ||
+          document.querySelector("#team");
+      }
+      if (!partnersEl || !partnersEl.isConnected) {
         partnersEl =
           document.querySelector(".workshop-landing-section") ||
           document.querySelector(".faqgrid");
@@ -634,6 +646,7 @@ export default function ParticleScene({ showMorphModels = true }) {
       if (!aboutEl) return 0;
 
       const vh = window.innerHeight || 900;
+      const scrollY = window.scrollY || window.pageYOffset || 0;
 
       // Stage 1 (0 -> 1): Hero Rocket -> VIBRANZA Event Logo (Hero to About)
       const aboutTop = aboutEl.getBoundingClientRect().top;
@@ -641,26 +654,68 @@ export default function ParticleScene({ showMorphModels = true }) {
       const s1End = vh * 0.28;
       const s1 = Math.max(0, Math.min(1, (s1Start - aboutTop) / Math.max(1, s1Start - s1End)));
 
-      // Stage 2 (0 -> 1): VIBRANZA Event Logo starts dissolving right at
-      // "UNLEASH THE VIBE. IGNITE THE VIBRANZA / EVENTS & PROGRAMS" (#schedule),
-      // then settles into the Earth Globe by Sponsors (.workshop-landing-section).
+      // Stage 2 (0 -> 1): Three-step smooth flow (Logo -> Immediate Dissolve -> Swirl -> Earth Globe):
+      // 2A (0.00 -> 0.36): Immediately dissolves the VIBRANZA Logo as "UNLEASH THE VIBE / EVENTS & PROGRAMS"
+      //    (#schedule) enters view (~500px span so the dissolve is clearly visible right on Events & Programs).
+      // 2B (0.36 -> 0.44): Drifts gently as dissolved cosmic swirl across BothDays & #live-musical (no Globe yet).
+      // 2C (0.44 -> 1.00): Coalesces smoothly into the 3D Earth Globe after #live-musical passes, completing
+      //    right at "LEADERSHIP & COMMITTEES / ORGANIZERS" (.organisers-section / #team).
       let s2 = 0;
-      if (stage2StartEl && partnersEl) {
+      const globeTargetEl = organisersEl || partnersEl;
+      if (stage2StartEl && globeTargetEl) {
+        const aboutRect = aboutEl.getBoundingClientRect();
         const startRect = stage2StartEl.getBoundingClientRect();
-        const endRect = partnersEl.getBoundingClientRect();
+        const endRect = globeTargetEl.getBoundingClientRect();
         const startEdge = stage2StartEl === aboutEl ? startRect.bottom : startRect.top;
-        const triggerY = vh * 0.85;
-        const endY = vh * 0.72;
-        const docDist = Math.max(240, endRect.top - startEdge);
-        const totalSpan = Math.max(240, docDist + (triggerY - endY));
-        const passed = Math.max(0, triggerY - startEdge);
-        const dissolveSpan = Math.min(780, Math.max(280, docDist * 0.42));
+        const aboutCompleteDocY = aboutRect.top + scrollY - vh * 0.28;
+        const startDocY = Math.max(aboutCompleteDocY, startEdge + scrollY - vh * 0.90);
+        const targetOffsetY = organisersEl ? vh * 0.02 : vh * 0.56;
+        const rawCompleteDocY = endRect.top + scrollY - targetOffsetY;
 
-        if (passed <= dissolveSpan) {
-          s2 = 0.54 * (passed / dissolveSpan);
+        if (liveMusicalEl) {
+          const liveRect = liveMusicalEl.getBoundingClientRect();
+          const liveExitDocY = Math.max(
+            startDocY + 420,
+            liveRect.bottom + scrollY - vh * 0.60
+          );
+          const dissolveEndDocY = Math.min(
+            liveExitDocY - 120,
+            startDocY + Math.min(540, Math.max(320, vh * 0.58))
+          );
+          const globeEndDocY = Math.max(liveExitDocY + 280, rawCompleteDocY);
+          const dissolveWeight = 0.36;
+          const swirlEndWeight = 0.44;
+
+          if (scrollY <= startDocY) {
+            s2 = 0;
+          } else if (scrollY <= dissolveEndDocY) {
+            const frac = (scrollY - startDocY) / Math.max(1, dissolveEndDocY - startDocY);
+            s2 = dissolveWeight * frac;
+          } else if (scrollY <= liveExitDocY) {
+            const frac =
+              (scrollY - dissolveEndDocY) / Math.max(1, liveExitDocY - dissolveEndDocY);
+            s2 = dissolveWeight + (swirlEndWeight - dissolveWeight) * frac;
+          } else {
+            const frac = Math.min(
+              1,
+              (scrollY - liveExitDocY) / Math.max(1, globeEndDocY - liveExitDocY)
+            );
+            s2 = swirlEndWeight + (1 - swirlEndWeight) * frac;
+          }
         } else {
-          const restSpan = Math.max(120, totalSpan - dissolveSpan);
-          s2 = 0.54 + 0.46 * Math.min(1, (passed - dissolveSpan) / restSpan);
+          const triggerY = vh * 0.85;
+          const endY = organisersEl ? vh * 0.02 : vh * 0.72;
+          const docDist = Math.max(240, endRect.top - startEdge);
+          const totalSpan = Math.max(240, docDist + (triggerY - endY));
+          const passed = Math.max(0, triggerY - startEdge);
+          const dissolveSpan = Math.min(780, Math.max(280, docDist * 0.42));
+
+          if (passed <= dissolveSpan) {
+            s2 = 0.54 * (passed / dissolveSpan);
+          } else {
+            const restSpan = Math.max(120, totalSpan - dissolveSpan);
+            s2 = 0.54 + 0.46 * Math.min(1, (passed - dissolveSpan) / restSpan);
+          }
         }
         s2 = Math.max(0, Math.min(1, s2));
       }
