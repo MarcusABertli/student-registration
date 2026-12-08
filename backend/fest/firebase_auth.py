@@ -2,11 +2,11 @@
 import logging
 
 from django.conf import settings
+from google.auth import exceptions as google_exceptions
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 
 logger = logging.getLogger(__name__)
-_HTTP_REQUEST = google_requests.Request()
 
 
 class FirebaseVerificationError(Exception):
@@ -31,15 +31,32 @@ def verify_firebase_id_token(raw_id_token: str) -> dict:
     try:
         claims = google_id_token.verify_firebase_token(
             raw_id_token.strip(),
-            _HTTP_REQUEST,
+            google_requests.Request(),
             audience=project_id,
+            clock_skew_in_seconds=60,
         )
+    except google_exceptions.TransportError as exc:
+        logger.warning("Firebase certificate fetch failed: %s", exc)
+        raise FirebaseVerificationError(
+            "Unable to reach Google servers to verify Firebase sign-in. Ensure the backend has internet access and restart the server.",
+            status_code=503,
+        ) from exc
     except Exception as exc:
         logger.warning("Firebase ID token verification failed: %s", exc)
-        raise FirebaseVerificationError(
-            "Invalid or expired Firebase verification token. Please verify again.",
-            status_code=401,
-        ) from exc
+        err_lower = str(exc).lower()
+        if "wrong audience" in err_lower or "wrong issuer" in err_lower:
+            detail = (
+                "Firebase project mismatch: backend FIREBASE_PROJECT_ID does not match "
+                "the frontend Firebase project. Verify backend/.env and restart Django."
+            )
+        elif "too early" in err_lower or "expired" in err_lower or "clock" in err_lower:
+            detail = (
+                "Firebase token is expired or your computer clock is out of sync. "
+                "Please sync your system time and try signing in again."
+            )
+        else:
+            detail = "Invalid or expired Firebase verification token. Please verify again."
+        raise FirebaseVerificationError(detail, status_code=401) from exc
 
     if not claims or not claims.get("sub"):
         raise FirebaseVerificationError("Malformed Firebase token claims.", status_code=401)
