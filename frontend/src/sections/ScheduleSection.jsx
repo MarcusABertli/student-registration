@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { GraduationCap, Layers, Loader2, School, Sparkles } from "lucide-react";
 import HudEventCard from "../components/HudEventCard";
-import { PROGRAM_SECTIONS } from "../data/eventsData";
+import MobileEventCarousel from "../components/MobileEventCarousel";
+import { PROGRAM_SECTIONS, groupOfficialEvents } from "../data/eventsData";
 import { FEST_CONFIG } from "../utils/festConfig";
 import { prefersReducedMotion } from "../utils/animations";
 
@@ -15,25 +16,37 @@ const JUMP_LINKS = [
 ];
 
 export default function ScheduleSection({
-  events,
+  events = [],
   loading,
   error,
-  selectedDay = 1,
+  selectedDay,
   onSelectDay,
   onSelectEvent,
 }) {
   const reduced = prefersReducedMotion();
-  const activeDay = selectedDay === 2 ? 2 : 1;
+  const [internalDay, setInternalDay] = useState(1);
+  const activeDay = (selectedDay ?? internalDay) === 2 ? 2 : 1;
 
-  const { day1Events, day2Events } = useMemo(() => {
-    const d1 = events.filter(
-      (ev) => ev.program_group === "inter_school" || (Number(ev.day) === 1 && !ev.program_group)
-    );
-    const d2 = events.filter(
-      (ev) => ev.program_group === "inter_collegiate" || (Number(ev.day) === 2 && !ev.program_group)
-    );
-    return { day1Events: d1, day2Events: d2 };
+  const handleSelectDay = (day) => {
+    setInternalDay(day);
+    onSelectDay?.(day);
+  };
+
+  const { day1Events, day2Events, hasOther, hasCreative } = useMemo(() => {
+    const grouped = groupOfficialEvents(events);
+    return {
+      day1Events: grouped.interSchool,
+      day2Events: grouped.interCollegiate,
+      hasOther: grouped.otherCompetitions.length > 0,
+      hasCreative: grouped.creativeCompetitions.length > 0,
+    };
   }, [events]);
+
+  const jumpLinks = JUMP_LINKS.filter((item) => {
+    if (item.href === "#other-competitions") return hasOther;
+    if (item.href === "#creative-competitions") return hasCreative;
+    return true;
+  });
 
   const activeMeta =
     activeDay === 1 ? PROGRAM_SECTIONS.inter_school : PROGRAM_SECTIONS.inter_collegiate;
@@ -63,7 +76,7 @@ export default function ScheduleSection({
             <Layers className="h-3.5 w-3.5 text-[#b75ff6]" />
             Jump To:
           </span>
-          {JUMP_LINKS.map((item) => (
+          {jumpLinks.map((item) => (
             <a
               key={item.href}
               href={item.href}
@@ -97,7 +110,7 @@ export default function ScheduleSection({
               <button
                 key={day}
                 type="button"
-                onClick={() => onSelectDay?.(day)}
+                onClick={() => handleSelectDay(day)}
                 aria-pressed={isActive}
                 className={`group relative overflow-hidden rounded-2xl border p-5 text-left transition-all duration-300 sm:p-6 ${
                   isActive
@@ -204,7 +217,7 @@ export default function ScheduleSection({
           </div>
         )}
 
-        {/* Smooth Content Replacement on Day Switch */}
+        {/* Responsive Event Cards: Mobile Horizontal Carousel + Desktop/Tablet Grid */}
         {loading ? (
           <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-xl border border-white/10 bg-black/50">
             <Loader2 className="h-7 w-7 animate-spin text-[#b75ff6]" />
@@ -218,16 +231,26 @@ export default function ScheduleSection({
             initial={reduced ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
           >
-            {activeList.map((ev, idx) => (
-              <HudEventCard
-                key={`${ev.day}-${ev.event_name}-${ev.id}`}
-                event={ev}
-                index={idx}
-                onSelect={onSelectEvent}
+            {/* Mobile (< md): Cognizance Live Musical-style Horizontal Swipe Carousel */}
+            <div className="-mx-4 md:hidden">
+              <MobileEventCarousel
+                events={activeList}
+                onSelectEvent={onSelectEvent}
               />
-            ))}
+            </div>
+
+            {/* Desktop & Tablet (>= md): Original 4-Column Responsive Grid */}
+            <div className="hidden grid-cols-1 gap-6 md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {activeList.map((ev, idx) => (
+                <HudEventCard
+                  key={`${ev.day}-${ev.event_name}-${ev.id}`}
+                  event={ev}
+                  index={idx}
+                  onSelect={onSelectEvent}
+                />
+              ))}
+            </div>
           </motion.div>
         )}
       </div>

@@ -1,7 +1,15 @@
 import { Link } from "react-router-dom";
+import { CheckCircle2, LogOut } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import { FEST_CONFIG } from "../utils/festConfig";
 
 export default function HeroSection({ onExploreEvents }) {
+  const {
+    isParticipantAuthenticated,
+    participant,
+    logout,
+  } = useAuth();
+
   return (
     <section id="hero" className="herosection">
       <div className="hero-content">
@@ -32,9 +40,15 @@ export default function HeroSection({ onExploreEvents }) {
         </p>
 
         <div className="hero-buttons-new">
-          <Link to="/register" className="hero-btn hero-btn-register">
-            REGISTER
-          </Link>
+          {isParticipantAuthenticated ? (
+            <Link to="/events" className="hero-btn hero-btn-register">
+              EXPLORE EVENTS
+            </Link>
+          ) : (
+            <Link to="/register" className="hero-btn hero-btn-register">
+              REGISTER
+            </Link>
+          )}
           <button
             type="button"
             onClick={onExploreEvents}
@@ -43,6 +57,31 @@ export default function HeroSection({ onExploreEvents }) {
             EXPLORE EVENTS
           </button>
         </div>
+
+        {isParticipantAuthenticated && participant && (
+          <div className="mt-4 inline-flex flex-wrap items-center gap-3 rounded-full border border-emerald-400/45 bg-black/75 px-4 py-1.5 backdrop-blur-md">
+            <span className="inline-flex items-center gap-1.5 font-tech text-[11px] font-semibold text-emerald-300">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Verified {participant.category === "SCHOOL" ? "School" : "College"} Account:{" "}
+              <strong className="text-white">{participant.full_name}</strong>
+            </span>
+            <Link
+              to="/events"
+              className="font-tech text-[10px] font-bold tracking-wider text-[#fbb144] uppercase hover:underline"
+            >
+              Browse Events →
+            </Link>
+            <button
+              type="button"
+              onClick={logout}
+              className="inline-flex items-center gap-1 font-tech text-[10px] text-white/60 hover:text-rose-300"
+              title="Sign out"
+            >
+              <LogOut className="h-3 w-3" />
+              Sign out
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Clear right-hand stage area for the WebGL 3D Particle Rocket */}

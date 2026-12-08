@@ -1,152 +1,686 @@
+import json
 from django.conf import settings
+from django.db.models import Q
 from rest_framework import serializers
 
-from .models import Event, Registration
+from .models import (
+    Event,
+    GalleryImage,
+    IndividualWinner,
+    Participant,
+    Registration,
+    SiteConfiguration,
+    Sponsor,
+    Staff,
+    TeamMatch,
+    TeamStanding,
+)
+
+
+def _normalize_email(value: str) -> str:
+    return (value or "").strip().lower()
+
+
+class FlexibleJSONField(serializers.JSONField):
+    """Accept both JSON strings (from FormData) and native Python lists/dicts."""
+
+    def to_internal_value(self, data):
+        if isinstance(data, str):
+            raw = data.strip()
+            if not raw:
+                return [] if self.default is list else {}
+            try:
+                data = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                raise serializers.ValidationError("Invalid JSON format.") from exc
+        return super().to_internal_value(data)
+
+
+class ParticipantSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Participant
+        fields = [
+            "id",
+            "full_name",
+            "email",
+            "whatsapp_number",
+            "category",
+            "school_name",
+            "student_class",
+            "college_name",
+            "department",
+            "semester",
+            "institution_name",
+            "class_course_dept",
+            "email_verified",
+            "auth_provider",
+            "created_at",
+        ]
+        read_only_fields = ["id", "email", "email_verified", "auth_provider", "created_at"]
+
+
+class ParticipantRegistrationPayloadSerializer(serializers.Serializer):
+    full_name = serializers.CharField(max_length=150)
+    email = serializers.EmailField()
+    whatsapp_number = serializers.CharField(max_length=25)
+    category = serializers.ChoiceField(choices=Participant.CATEGORY_CHOICES)
+    institution_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    class_course_dept = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    school_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    student_class = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    college_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    department = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    semester = serializers.CharField(max_length=80, required=False, allow_blank=True)
+
+    def validate(self, attrs):
+        attrs["email"] = _normalize_email(attrs["email"])
+        category = attrs["category"]
+        if category == Participant.CATEGORY_SCHOOL:
+            school = (attrs.get("school_name") or attrs.get("institution_name") or "").strip()
+            cls = (attrs.get("student_class") or attrs.get("class_course_dept") or "").strip()
+            if not school:
+                raise serializers.ValidationError({"school_name": "School name is required for school participants."})
+            if not cls:
+                raise serializers.ValidationError({"student_class": "Class is required for school participants."})
+            attrs["school_name"] = school
+            attrs["student_class"] = cls
+            attrs["institution_name"] = school
+            attrs["class_course_dept"] = cls
+            attrs["semester"] = ""
+        else:
+            college = (attrs.get("college_name") or attrs.get("institution_name") or "").strip()
+            dept = (attrs.get("department") or attrs.get("class_course_dept") or "").strip()
+            if not college:
+                raise serializers.ValidationError({"college_name": "College name is required for college participants."})
+            if not dept:
+                raise serializers.ValidationError({"department": "Department/Course is required for college participants."})
+            if not (attrs.get("semester") or "").strip():
+                raise serializers.ValidationError({"semester": "Semester / Year is required for college participants."})
+            attrs["college_name"] = college
+            attrs["department"] = dept
+            attrs["institution_name"] = college
+            attrs["class_course_dept"] = dept
+        return attrs
 
 
 class EventSerializer(serializers.ModelSerializer):
-    rules_list = serializers.SerializerMethodField()
-    highlights_list = serializers.SerializerMethodField()
-    requirements_list = serializers.SerializerMethodField()
-    day_label = serializers.SerializerMethodField()
-    registrations_count = serializers.IntegerField(source="registrations.count", read_only=True)
+    payment_qr_url = serializers.SerializerMethodField()
+    upi_id = serializers.SerializerMethodField()
+    upi_name = serializers.SerializerMethodField()
+    is_active = serializers.BooleanField(source="is_visible", read_only=True)
+    registration_mode = serializers.CharField(read_only=True)
 
     class Meta:
         model = Event
         fields = [
             "id",
+            "slug",
             "event_name",
+            "title",
             "subtitle",
             "description",
             "category",
             "program_group",
             "day",
-            "day_label",
-            "audience",
-            "eligibility",
-            "games",
-            "date",
+            "event_date",
             "date_display",
+            "start_time",
+            "end_time",
             "time",
             "venue",
             "poster",
             "registration_fee",
+            "fee_basis",
             "fee_note",
-            "spot_registration",
-            "team_size",
-            "highlights",
-            "highlights_list",
-            "rules",
-            "rules_list",
-            "rule_sections",
             "prize_pool",
             "prize_breakdown",
-            "faculty_coordinators",
-            "student_coordinators",
+            "team_size",
+            "participation_type",
+            "registration_mode",
+            "min_team_size",
+            "max_team_size",
+            "is_fixed_team_size",
+            "no_registration_message",
+            "payment_qr_url",
+            "upi_id",
+            "upi_name",
+            "form_config",
+            "whatsapp_invite_link",
+            "committee_name",
+            "display_order",
+            "is_visible",
+            "is_active",
+            "audience",
+            "eligibility",
+            "games",
+            "highlights",
+            "rules",
+            "rule_sections",
             "registration_requirements",
-            "requirements_list",
+            "spot_registration",
+            "student_coordinators",
+            "faculty_coordinators",
+            "registration_open_date",
+            "registration_close_date",
             "is_registration_open",
-            "registrations_count",
         ]
 
-    def get_rules_list(self, obj: Event) -> list[str]:
-        return [line.strip() for line in (obj.rules or "").splitlines() if line.strip()]
+    def get_payment_qr_url(self, obj):
+        request = self.context.get("request")
+        if obj.payment_qr_image:
+            url = obj.payment_qr_image.url
+            return request.build_absolute_uri(url) if request else url
+        cfg = SiteConfiguration.get_solo()
+        if cfg.default_payment_qr_image:
+            url = cfg.default_payment_qr_image.url
+            return request.build_absolute_uri(url) if request else url
+        return "/images/fest/payment-qr.jpg"
 
-    def get_highlights_list(self, obj: Event) -> list[str]:
-        return [line.strip() for line in (obj.highlights or "").splitlines() if line.strip()]
+    def get_upi_id(self, obj):
+        cfg = SiteConfiguration.get_solo()
+        return cfg.default_upi_id or getattr(settings, "DEFAULT_UPI_ID", "")
 
-    def get_requirements_list(self, obj: Event) -> list[str]:
-        return [line.strip() for line in (obj.registration_requirements or "").splitlines() if line.strip()]
-
-    def get_day_label(self, obj: Event) -> str:
-        if obj.day == Event.DAY_BOTH:
-            return "Both Days"
-        return f"Day 0{obj.day}"
-
-
-class RegistrationCreateSerializer(serializers.Serializer):
-    full_name = serializers.CharField(max_length=150)
-    department = serializers.CharField(max_length=120)
-    email = serializers.EmailField()
-    event = serializers.PrimaryKeyRelatedField(queryset=Event.objects.all())
-
-    def validate_full_name(self, value: str) -> str:
-        cleaned = value.strip()
-        if len(cleaned) < 2:
-            raise serializers.ValidationError("Please enter your full name (at least 2 characters).")
-        return cleaned
-
-    def validate_department(self, value: str) -> str:
-        cleaned = value.strip()
-        if len(cleaned) < 2:
-            raise serializers.ValidationError("Please enter your department.")
-        return cleaned
-
-    def validate_email(self, value: str) -> str:
-        return value.strip().lower()
-
-    def validate(self, attrs):
-        event = attrs["event"]
-        email = attrs["email"]
-
-        if not event.is_registration_open:
-            raise serializers.ValidationError(
-                {"event": f"Registration for {event.event_name} is currently closed."}
-            )
-
-        if Registration.objects.filter(email=email, event=event).exists():
-            raise serializers.ValidationError(
-                {
-                    "non_field_errors": [
-                        f"{email} is already registered for {event.event_name}."
-                    ]
-                }
-            )
-
-        return attrs
+    def get_upi_name(self, obj):
+        cfg = SiteConfiguration.get_solo()
+        return cfg.default_upi_name or getattr(settings, "DEFAULT_UPI_NAME", "")
 
 
-class TicketSerializer(serializers.ModelSerializer):
+class DashboardEventSerializer(EventSerializer):
+    class Meta(EventSerializer.Meta):
+        fields = EventSerializer.Meta.fields + ["payment_qr_image"]
+
+
+class RegistrationTicketSerializer(serializers.ModelSerializer):
     event = EventSerializer(read_only=True)
+    participant = ParticipantSerializer(read_only=True)
     qr_code_url = serializers.SerializerMethodField()
-    pdf_download_url = serializers.SerializerMethodField()
-    fest_name = serializers.SerializerMethodField()
-    college_name = serializers.SerializerMethodField()
+    checked_in_by_name = serializers.SerializerMethodField()
+    # Compatibility aliases for frontend
+    participation_type = serializers.CharField(read_only=True)
+    participants_data = serializers.JSONField(source="team_members", read_only=True)
+    transaction_id = serializers.CharField(source="payment_reference", read_only=True)
+    full_name = serializers.CharField(source="leader_name", read_only=True)
+    email = serializers.CharField(source="leader_email", read_only=True)
 
     class Meta:
         model = Registration
         fields = [
             "id",
             "ticket_id",
-            "full_name",
-            "department",
-            "email",
-            "event",
+            "qr_token",
             "qr_code_url",
-            "pdf_download_url",
-            "fest_name",
-            "college_name",
-            "registration_date",
+            "event",
+            "participant",
+            "registration_type",
+            "participation_type",
+            "full_name",
+            "email",
+            "institution_name",
+            "team_name",
+            "leader_name",
+            "leader_email",
+            "leader_whatsapp",
+            "alternative_contact",
+            "team_size",
+            "team_members",
+            "participants_data",
+            "class_course_dept",
+            "semester",
+            "payment_status",
+            "payment_reference",
+            "transaction_id",
+            "payment_screenshot",
+            "registration_source",
             "registration_status",
+            "attendance_status",
+            "checked_in_at",
+            "checked_in_by_name",
+            "accepted_rules",
+            "registration_date",
+            "created_at",
+            "is_deleted",
         ]
 
-    def get_qr_code_url(self, obj: Registration) -> str | None:
+    def get_qr_code_url(self, obj):
         if not obj.qr_code:
             return None
         request = self.context.get("request")
-        if request:
-            return request.build_absolute_uri(obj.qr_code.url)
-        return obj.qr_code.url
+        return request.build_absolute_uri(obj.qr_code.url) if request else obj.qr_code.url
 
-    def get_pdf_download_url(self, obj: Registration) -> str:
+    def get_checked_in_by_name(self, obj):
+        if not obj.checked_in_by:
+            return None
+        return obj.checked_in_by.full_name or obj.checked_in_by.user.username
+
+
+class RegistrationCreateSerializer(serializers.ModelSerializer):
+    team_members = FlexibleJSONField(required=False, default=list)
+    participants_data = FlexibleJSONField(required=False, write_only=True)
+    participation_type = serializers.CharField(required=False, write_only=True)
+    transaction_id = serializers.CharField(required=False, allow_blank=True, write_only=True)
+
+    class Meta:
+        model = Registration
+        fields = [
+            "event",
+            "registration_type",
+            "participation_type",
+            "institution_name",
+            "team_name",
+            "leader_name",
+            "leader_email",
+            "leader_whatsapp",
+            "alternative_contact",
+            "team_size",
+            "team_members",
+            "participants_data",
+            "class_course_dept",
+            "semester",
+            "payment_screenshot",
+            "payment_reference",
+            "transaction_id",
+            "accepted_rules",
+        ]
+
+    def validate(self, attrs):
+        event = attrs.get("event")
+        if not event or not event.is_visible:
+            raise serializers.ValidationError({"event": "Selected event is not active."})
+        if not event.is_registration_open:
+            raise serializers.ValidationError({"event": "Registration is closed for this event."})
+
+        # Normalize registration_type (accepts INDIVIDUAL/TEAM or legacy SOLO/TEAM)
+        raw_type = (
+            attrs.get("registration_type")
+            or attrs.pop("participation_type", None)
+            or Registration.TYPE_INDIVIDUAL
+        ).upper()
+        if raw_type == "SOLO":
+            raw_type = Registration.TYPE_INDIVIDUAL
+        attrs["registration_type"] = raw_type
+
+        # Normalize payment_reference / transaction_id
+        tx_id = attrs.pop("transaction_id", None)
+        if tx_id and not attrs.get("payment_reference"):
+            attrs["payment_reference"] = tx_id
+
+        # Normalize team_members / participants_data
+        if "participants_data" in attrs:
+            p_data = attrs.pop("participants_data")
+            if not attrs.get("team_members"):
+                attrs["team_members"] = p_data
+
+        # Validate event participation_type
+        if event.participation_type == Event.PARTICIPATION_INDIVIDUAL and raw_type != Registration.TYPE_INDIVIDUAL:
+            raise serializers.ValidationError({"registration_type": "This event only allows individual registrations."})
+        if event.participation_type == Event.PARTICIPATION_TEAM and raw_type != Registration.TYPE_TEAM:
+            raise serializers.ValidationError({"registration_type": "This event only allows team registrations."})
+
+        if not attrs.get("accepted_rules"):
+            raise serializers.ValidationError({"accepted_rules": "You must accept the event rules to register."})
+
+        # Validate team size
+        team_size = int(attrs.get("team_size") or 1)
+        if raw_type == Registration.TYPE_INDIVIDUAL:
+            team_size = 1
+            attrs["team_size"] = 1
+        else:
+            if team_size < event.min_team_size or team_size > event.max_team_size:
+                raise serializers.ValidationError(
+                    {"team_size": f"Team size must be between {event.min_team_size} and {event.max_team_size}."}
+                )
+
+        # Duplicate prevention
         request = self.context.get("request")
-        path = f"/api/tickets/{obj.ticket_id}/pdf/"
-        if request:
-            return request.build_absolute_uri(path)
-        return path
+        participant = getattr(request.user, "participant_profile", None) if request and request.user.is_authenticated else None
+        leader_email = _normalize_email(attrs.get("leader_email") or (participant.email if participant else ""))
+        attrs["leader_email"] = leader_email
 
-    def get_fest_name(self, obj: Registration) -> str:
-        return settings.FEST_NAME
+        if participant and Registration.objects.filter(
+            event=event, participant=participant, is_deleted=False
+        ).exists():
+            raise serializers.ValidationError("You are already registered for this event.")
 
-    def get_college_name(self, obj: Registration) -> str:
-        return settings.COLLEGE_NAME
+        if leader_email and Registration.objects.filter(
+            event=event, leader_email__iexact=leader_email, is_deleted=False
+        ).exists():
+            raise serializers.ValidationError("A registration with this email already exists for this event.")
+
+        return attrs
+
+
+class DashboardRegistrationSerializer(RegistrationTicketSerializer):
+    class Meta(RegistrationTicketSerializer.Meta):
+        fields = RegistrationTicketSerializer.Meta.fields + [
+            "deleted_at",
+            "deletion_reason",
+        ]
+
+
+class StaffSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source="user.username", read_only=True)
+    assigned_event_ids = serializers.PrimaryKeyRelatedField(
+        source="assigned_events",
+        queryset=Event.objects.all(),
+        many=True,
+        required=False,
+    )
+
+    class Meta:
+        model = Staff
+        fields = [
+            "id",
+            "user",
+            "username",
+            "full_name",
+            "email",
+            "phone_number",
+            "department",
+            "role",
+            "assigned_event_ids",
+            "committee_name",
+            "is_active",
+            "can_spot_register",
+            "can_mark_winners",
+            "created_at",
+        ]
+        read_only_fields = ["id", "created_at"]
+
+
+class GalleryImageSerializer(serializers.ModelSerializer):
+    image_url = serializers.SerializerMethodField()
+    is_active = serializers.BooleanField(source="is_visible", read_only=True)
+    event_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = GalleryImage
+        fields = [
+            "id",
+            "title",
+            "caption",
+            "description",
+            "day",
+            "gallery_type",
+            "event",
+            "event_name",
+            "category",
+            "image",
+            "image_url",
+            "display_order",
+            "is_visible",
+            "is_active",
+            "created_at",
+        ]
+
+    def get_image_url(self, obj):
+        if not obj.image:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.image.url) if request else obj.image.url
+
+    def get_event_name(self, obj):
+        if not obj.event:
+            return None
+        return obj.event.title or obj.event.event_name
+
+
+class TeamMatchSerializer(serializers.ModelSerializer):
+    team_a_logo_url = serializers.SerializerMethodField()
+    team_b_logo_url = serializers.SerializerMethodField()
+    event_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TeamMatch
+        fields = [
+            "id",
+            "day",
+            "event",
+            "event_name",
+            "competition_name",
+            "match_label",
+            "team_a_name",
+            "team_a_logo",
+            "team_a_logo_url",
+            "team_a_score",
+            "team_b_name",
+            "team_b_logo",
+            "team_b_logo_url",
+            "team_b_score",
+            "status",
+            "match_time",
+            "is_published",
+            "display_order",
+            "updated_at",
+        ]
+
+    def get_team_a_logo_url(self, obj):
+        if not obj.team_a_logo:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.team_a_logo.url) if request else obj.team_a_logo.url
+
+    def get_team_b_logo_url(self, obj):
+        if not obj.team_b_logo:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.team_b_logo.url) if request else obj.team_b_logo.url
+
+    def get_event_name(self, obj):
+        if not obj.event:
+            return None
+        return obj.event.title or obj.event.event_name
+
+
+class SponsorSerializer(serializers.ModelSerializer):
+    logo_url = serializers.SerializerMethodField()
+    is_active = serializers.BooleanField(source="is_visible", read_only=True)
+
+    class Meta:
+        model = Sponsor
+        fields = [
+            "id",
+            "name",
+            "tier",
+            "tier_label",
+            "logo",
+            "logo_url",
+            "website_url",
+            "description",
+            "display_order",
+            "is_visible",
+            "is_active",
+            "created_at",
+        ]
+
+    def get_logo_url(self, obj):
+        if not obj.logo:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.logo.url) if request else obj.logo.url
+
+
+class SiteConfigurationSerializer(serializers.ModelSerializer):
+    default_payment_qr_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SiteConfiguration
+        fields = [
+            "id",
+            "fest_name",
+            "timezone_name",
+            "fest_start_at",
+            "fest_end_at",
+            "day1_date",
+            "day2_date",
+            "is_site_visible",
+            "is_events_visible",
+            "is_gallery_visible",
+            "is_sponsors_visible",
+            "is_registration_open",
+            "day1_leaderboard_published",
+            "day2_leaderboard_published",
+            "day1_gallery_mode",
+            "day2_gallery_mode",
+            "schedule_mode",
+            "post_event_gallery_visible",
+            "post_event_schedule_visible",
+            "coming_soon_message",
+            "default_payment_qr_image",
+            "default_payment_qr_url",
+            "default_upi_id",
+            "default_upi_name",
+            "updated_at",
+        ]
+
+    def get_default_payment_qr_url(self, obj):
+        if not obj.default_payment_qr_image:
+            return "/images/fest/payment-qr.jpg"
+        request = self.context.get("request")
+        return (
+            request.build_absolute_uri(obj.default_payment_qr_image.url)
+            if request
+            else obj.default_payment_qr_image.url
+        )
+
+
+class TeamStandingSerializer(serializers.ModelSerializer):
+    logo_url = serializers.SerializerMethodField()
+    event_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TeamStanding
+        fields = [
+            "id",
+            "day",
+            "team_name",
+            "college_name",
+            "logo",
+            "logo_url",
+            "wins",
+            "points",
+            "matches_played",
+            "event",
+            "event_name",
+            "is_published",
+            "created_at",
+            "updated_at",
+        ]
+
+    def get_logo_url(self, obj):
+        if not obj.logo:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.logo.url) if request else obj.logo.url
+
+    def get_event_name(self, obj):
+        if not obj.event:
+            return None
+        return obj.event.title or obj.event.event_name
+
+
+class TeamMatchSerializer(serializers.ModelSerializer):
+    team_a_logo_url = serializers.SerializerMethodField()
+    team_b_logo_url = serializers.SerializerMethodField()
+    event_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TeamMatch
+        fields = [
+            "id",
+            "day",
+            "event",
+            "event_name",
+            "competition_name",
+            "match_label",
+            "team_a_name",
+            "team_a_logo",
+            "team_a_logo_url",
+            "team_a_score",
+            "team_b_name",
+            "team_b_logo",
+            "team_b_logo_url",
+            "team_b_score",
+            "status",
+            "match_time",
+            "is_published",
+            "display_order",
+            "updated_at",
+        ]
+
+    def get_team_a_logo_url(self, obj):
+        if not obj.team_a_logo:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.team_a_logo.url) if request else obj.team_a_logo.url
+
+    def get_team_b_logo_url(self, obj):
+        if not obj.team_b_logo:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.team_b_logo.url) if request else obj.team_b_logo.url
+
+    def get_event_name(self, obj):
+        if not obj.event:
+            return None
+        return obj.event.title or obj.event.event_name
+
+
+class IndividualWinnerSerializer(serializers.ModelSerializer):
+    photo_url = serializers.SerializerMethodField()
+    event_name = serializers.SerializerMethodField()
+    event_category = serializers.SerializerMethodField()
+    position_label = serializers.CharField(source="get_position_display", read_only=True)
+    remove_photo = serializers.BooleanField(write_only=True, required=False, default=False)
+
+    class Meta:
+        model = IndividualWinner
+        fields = [
+            "id",
+            "event",
+            "event_name",
+            "event_category",
+            "day",
+            "position",
+            "position_label",
+            "participant",
+            "participant_name",
+            "institution_name",
+            "photo",
+            "photo_url",
+            "remove_photo",
+            "is_published",
+            "created_at",
+            "updated_at",
+        ]
+
+    def get_photo_url(self, obj):
+        if not obj.photo:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.photo.url) if request else obj.photo.url
+
+    def get_event_name(self, obj):
+        return obj.event.title or obj.event.event_name
+
+    def get_event_category(self, obj):
+        return obj.event.get_category_display()
+
+    def validate(self, attrs):
+        event = attrs.get("event") or (self.instance.event if self.instance else None)
+        position = attrs.get("position") or (self.instance.position if self.instance else None)
+        if event and position:
+            qs = IndividualWinner.objects.filter(event=event, position=position)
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(
+                    {"position": f"A winner for position {position} already exists for this event."}
+                )
+        return attrs
+
+    def update(self, instance, validated_data):
+        remove_photo = validated_data.pop("remove_photo", False)
+        if remove_photo and instance.photo:
+            instance.photo.delete(save=False)
+            instance.photo = None
+        return super().update(instance, validated_data)

@@ -1049,6 +1049,61 @@
 }
 
 /* =========================================================
+   HUD REGISTRATION FORM (CHAMFERED FRAME + GOLDEN HOVER GLOW)
+   ========================================================= */
+.hud-registration-shell {
+  position: relative;
+  transition: filter 0.35s ease, transform 0.3s ease;
+}
+
+.hud-registration-shell:hover,
+.hud-registration-shell:focus-within {
+  filter: drop-shadow(0 0 20px rgba(212, 196, 42, 0.38))
+    drop-shadow(0 0 44px rgba(251, 177, 68, 0.18));
+}
+
+.hud-registration-card {
+  position: relative;
+  background: linear-gradient(165deg, rgba(14, 10, 22, 0.97), rgba(6, 4, 11, 0.99));
+  clip-path: polygon(
+    0 18px,
+    18px 0,
+    calc(100% - 20px) 0,
+    100% 20px,
+    100% calc(100% - 18px),
+    calc(100% - 18px) 100%,
+    18px 100%,
+    0 calc(100% - 18px)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: border-color 0.35s ease, box-shadow 0.35s ease, background 0.35s ease;
+}
+
+.hud-registration-shell:hover .hud-registration-card,
+.hud-registration-shell:focus-within .hud-registration-card {
+  border-color: rgba(218, 198, 54, 0.88);
+  box-shadow:
+    inset 0 0 28px rgba(218, 198, 54, 0.16),
+    inset 0 1px 0 rgba(251, 211, 77, 0.55);
+}
+
+.hud-registration-frame-accent {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background:
+    linear-gradient(135deg, rgba(218, 198, 54, 0.22) 0%, transparent 28%),
+    linear-gradient(315deg, rgba(218, 198, 54, 0.2) 0%, transparent 28%);
+}
+
+.hud-registration-shell:hover .hud-registration-frame-accent,
+.hud-registration-shell:focus-within .hud-registration-frame-accent {
+  opacity: 1;
+}
+
+/* =========================================================
    ORGANISERS DUAL-DIRECTION CIRCULAR MARQUEES (SKETCH)
    ========================================================= */
 @keyframes marqueeLTR {

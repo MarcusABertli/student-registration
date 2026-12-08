@@ -5,7 +5,6 @@ import Footer from "../components/Footer";
 import OrganisersSection from "../sections/OrganisersSection";
 import { FEST_CONFIG } from "../utils/festConfig";
 import {
-  EVENT_FACULTY_COORDINATORS,
   FEST_COMMITTEES,
   OVERALL_COORDINATORS,
   SENIOR_LEADERSHIP,
@@ -96,16 +95,6 @@ export default function TeamPage() {
           </h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {OVERALL_COORDINATORS.map((person) => (
-              <OrganizerProfileCard key={person.id} person={person} />
-            ))}
-          </div>
-
-          {/* Tier 3: Event Faculty Coordinators */}
-          <h2 className="mt-12 mb-6 font-display text-xl font-bold tracking-wider text-[#b75ff6] uppercase">
-            EVENT FACULTY COORDINATORS
-          </h2>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {EVENT_FACULTY_COORDINATORS.map((person) => (
               <OrganizerProfileCard key={person.id} person={person} />
             ))}
           </div>

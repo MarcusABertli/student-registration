@@ -1,8 +1,11 @@
 import { Link } from "react-router-dom";
 import { Instagram, Linkedin, Mail, MapPin, Phone, Twitter, Youtube } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import { FEST_CONFIG } from "../utils/festConfig";
 
 export default function Footer() {
+  const { isParticipantAuthenticated, visibilityConfig } = useAuth();
+  const showScheduleLink = Boolean(visibilityConfig?.schedule_visible);
   return (
     <footer className="footer-wrapper">
       {/* Top CTA Hero with Stylized Peeking Robot */}
@@ -22,9 +25,15 @@ export default function Footer() {
           </h2>
 
           <div className="footer-cta-row">
-            <Link to="/register" className="footer-book-btn">
-              REGISTER NOW
-            </Link>
+            {isParticipantAuthenticated ? (
+              <Link to="/events" className="footer-book-btn">
+                EXPLORE EVENTS
+              </Link>
+            ) : (
+              <Link to="/register" className="footer-book-btn">
+                REGISTER NOW
+              </Link>
+            )}
 
             <div className="footer-socials">
               <span className="font-display text-xs font-semibold tracking-wider text-white uppercase sm:text-sm">
@@ -120,7 +129,7 @@ export default function Footer() {
               <Link to="/events?group=creative_competitions">Creative Competitions</Link>
               <Link to="/events?group=fun_zone">Fun Zone</Link>
               <Link to="/pro-shows">Live Musical Shows</Link>
-              <Link to="/schedule">Schedule</Link>
+              {showScheduleLink && <Link to="/schedule">Schedule</Link>}
             </div>
             <div className="footer-col">
               <Link to="/gallery">Gallery</Link>

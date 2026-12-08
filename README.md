@@ -1,62 +1,43 @@
-# NEXUS // 26 — Next-Gen College Fest Website
+# VIBRANZA // 2027 — Christ College, Vizhinjam Fest Platform
 
-A full-stack futuristic technology, robotics, and esports college festival platform built with **React.js (Vite + Tailwind CSS + Framer Motion + GSAP ScrollTrigger)** and **Django + Django REST Framework**.
-
-Designed around a dark cyber-arena aesthetic (`#080B14`) with glassmorphism panels, neon cyan/purple/magenta accents, interactive two-day event switching, horizontal scroll event showcases, automated QR code & esports PDF pass generation, and SMTP email delivery.
+Official festival website, participant account & event registration platform, QR/PDF pass ticketing engine, backend-gated Day 1/Day 2 gallery & schedule system, and Coordinator Teacher portal built with **React (Vite + Tailwind + Framer Motion + GSAP + Three.js)** and **Django 5 + Django REST Framework**.
 
 ---
 
-## Project Structure
+## Core Architecture & Features
 
-```text
-student-registration/
-├── backend/
-│   ├── config/                  # Django project settings, URLs, WSGI/ASGI
-│   ├── fest/                    # Core festival app
-│   │   ├── management/commands/
-│   │   │   └── seed_events.py   # Seeds 10 Day 1 & Day 2 events
-│   │   ├── models.py            # Event & Registration models
-│   │   ├── serializers.py       # Validation & duplicate-registration guard
-│   │   ├── views.py             # REST API & PDF pass endpoints
-│   │   ├── utils.py             # Unique Ticket ID, QR PNG & ReportLab PDF generator
-│   │   ├── email_service.py     # HTML + plaintext email with PDF attachment
-│   │   └── tests.py             # API, duplicate prevention, QR, PDF & email tests
-│   ├── .env.example
-│   └── requirements.txt
-├── frontend/
-│   ├── public/images/
-│   │   ├── campus/              # Host campus photography (Christ College)
-│   │   └── posters/             # Futuristic SVG event posters
-│   ├── src/
-│   │   ├── api/client.js        # Axios API service layer
-│   │   ├── components/          # Navbar, Footer, EventCard, EventModal, DigitalTicket, etc.
-│   │   ├── pages/               # HomePage, TicketPage (/ticket/:ticketId)
-│   │   ├── sections/            # Hero, Two-Day Schedule, Horizontal Events, About, Highlights, Sponsors, Venue
-│   │   └── utils/               # Centralized animation variants & festConfig.js
-│   ├── .env.example
-│   └── package.json
-└── README.md
-```
+- **Hero Participant Registration & Verified Sessions**:
+  - Clicking **REGISTER** in the homepage hero opens Participant Account Registration (`School` vs `College` conditional Semester validation).
+  - Supports **Django Email OTP** (hashed/salted OTPs with expiry, cooldown, and rate limiting) and **Firebase Authentication** (Email verification / Google Auth linked to Django `Participant`).
+  - Once verified, the hero button becomes **EXPLORE EVENTS**, and individual event registrations reuse the participant's saved profile without re-asking personal details.
+- **Dynamic Event Registration Forms (`Event.form_config`)**:
+  - Supports `NONE` (selected-only), `SOLO`, `TEAM` (fixed & flexible team sizes), and `DUAL` (Solo or Team).
+  - Default UPI QR (`Shyni Viju` • `shynialbert-1@okaxis`) inherited automatically from `EventVisibilityConfig` with per-event QR & WhatsApp Group invite link overrides.
+  - Confirmation emails embed unique Ticket/Reference ID, PDF pass attachment, WhatsApp Group invite button (`NotificationLog` with duplicate protection).
+- **Teacher / Event Coordinator Portal (`/login` & `/teacher/dashboard`)**:
+  - Dedicated simple React workspace (Teachers never access Django Admin).
+  - Strictly scoped to assigned events/committees (`403` enforced on cross-event API access).
+  - Search, multi-filtering, sorting, event-wise statistics, CSV/Excel (`.xlsx`) downloads matching filters, and audited soft-deletion (`RegistrationAuditLog`).
+- **Main Administrator Administration (`/admin/`)**:
+  - Full control in Django Admin for Teacher account creation, event/committee assignments, Sub-Admin permissions, Gallery Day 1/Day 2 uploads, Sponsors CRUD, Schedules CRUD, `EventVisibilityConfig` (IST pre-event lock & manual overrides), soft-delete restoration, and bulk exports.
+- **Flutter QR Check-In & Spot Desk Ready**:
+  - Cryptographic `qr_token`, `Attendance` duplicate check-in lock (`/api/attendance/verify-qr/`, `/api/attendance/mark/`), and Spot Registration endpoint (`/api/registrations/spot/`).
 
 ---
 
 ## Quick Start
 
-### 1. Backend Setup (Django + DRF)
+### 1. Backend Setup (Python 3.14 + Django)
 
 ```powershell
 cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-
+python3.14 -m venv .venv
+.\.venv\Scripts\python3.14.exe -m pip install -r requirements.txt
 copy .env.example .env
-python manage.py migrate
-python manage.py seed_events
-python manage.py runserver
+.\.venv\Scripts\python3.14.exe manage.py migrate
+.\.venv\Scripts\python3.14.exe manage.py seed_vibranza_events --with-sample-staff
+.\.venv\Scripts\python3.14.exe manage.py runserver
 ```
-
-The API server runs at `http://127.0.0.1:8000`.
 
 ### 2. Frontend Setup (React + Vite)
 
@@ -67,54 +48,18 @@ copy .env.example .env
 npm run dev
 ```
 
-The frontend runs at `http://localhost:5173`.
+Open `http://localhost:5173` for the site, `/teacher/dashboard` (or `/login`) for Coordinators, and `http://127.0.0.1:8000/admin/` for Main Administrator.
 
 ---
 
 ## Environment Variables
 
-### Backend (`backend/.env`)
-
-- `SECRET_KEY` — Django secret key (change in production)
-- `DEBUG` — `True` for development, `False` for production
-- `ALLOWED_HOSTS` — Comma-separated hostnames (e.g. `localhost,127.0.0.1`)
-- `DATABASE_URL` — Optional PostgreSQL connection string (`postgres://user:pass@host:5432/dbname`). Defaults to SQLite (`backend/db.sqlite3`) when unset.
-- `CORS_ALLOWED_ORIGINS` — Frontend origin(s), e.g. `http://localhost:5173,http://127.0.0.1:5173`
-- `FRONTEND_URL` — Base URL used for QR verification links and emailed pass links
-- `EMAIL_BACKEND` — `django.core.mail.backends.console.EmailBackend` for local dev or `django.core.mail.backends.smtp.EmailBackend` for live SMTP
-- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` — Standard SMTP credentials (never commit real passwords)
-
-### Frontend (`frontend/.env`)
-
-- `VITE_API_BASE_URL` — Backend API base URL (default: `http://127.0.0.1:8000/api`)
-- `VITE_FEST_NAME` — Festival display name (default: `NEXUS // 26`)
-- `VITE_COLLEGE_NAME` — Host college name (default: `Christ College`)
-
----
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/api/events/` | List all events (optional `?day=1\|2` and `?category=...`) |
-| `GET` | `/api/events/day/1/` | Retrieve Day 1 events |
-| `GET` | `/api/events/day/2/` | Retrieve Day 2 events |
-| `GET` | `/api/events/{id}/` | Retrieve full details and rules for an event |
-| `POST` | `/api/registrations/` | Validate registration, prevent duplicates, generate QR + PDF, send email |
-| `GET` | `/api/tickets/{ticket_id}/` | Retrieve ticket details for verification |
-| `GET` | `/api/tickets/{ticket_id}/pdf/` | Download the event-specific esports PDF pass |
-
----
-
-## Running Tests
-
-```powershell
-backend\.venv\Scripts\python.exe backend\manage.py test fest
-```
-
-Frontend production build check:
-
-```powershell
-cd frontend
-npm run build
-```
+- **`backend/.env`**:
+  - `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `DATABASE_URL` (optional PostgreSQL)
+  - `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`
+  - `OTP_EXPIRY_MINUTES`, `OTP_RESEND_COOLDOWN_SECONDS`, `OTP_MAX_ATTEMPTS`, `OTP_RATE_LIMIT_WINDOW_MINUTES`, `OTP_RATE_LIMIT_MAX_REQUESTS`
+  - `FIREBASE_PROJECT_ID` (required to enable Firebase ID token verification on `/api/auth/firebase/`)
+  - `DEFAULT_UPI_ID` (`shynialbert-1@okaxis`), `DEFAULT_UPI_NAME` (`Shyni Viju`)
+- **`frontend/.env`**:
+  - `VITE_API_BASE_URL`
+  - `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`

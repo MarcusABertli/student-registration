@@ -1,7 +1,14 @@
 import { motion } from "framer-motion";
-import { ArrowUpRight, Calendar, MapPin, Trophy } from "lucide-react";
+import { ArrowUpRight, Calendar, MapPin, ShieldAlert, Trophy, Users } from "lucide-react";
 import EventIcon from "./EventIcon";
-import { formatEventDayLabel, formatEventFee, getEventVisualMeta } from "../data/eventsData";
+import {
+  formatEventAudienceLabel,
+  formatEventDayLabel,
+  formatEventFee,
+  formatEventTeamBadge,
+  getEventVisualMeta,
+  hasEventFee,
+} from "../data/eventsData";
 import { prefersReducedMotion } from "../utils/animations";
 
 const ACCENT_STYLES = {
@@ -57,6 +64,10 @@ export default function HudEventCard({
   const meta = getEventVisualMeta(event);
   const style = ACCENT_STYLES[meta.accent] || ACCENT_STYLES.purple;
   const dayLabel = formatEventDayLabel(event);
+  const audienceLabel = formatEventAudienceLabel(event);
+  const teamBadge = formatEventTeamBadge(event);
+  const isNoDirectReg = String(event.registration_mode || "").toUpperCase() === "NONE";
+  const displayName = event.title || event.event_name;
   const gamesList = (event.games || "")
     .split(",")
     .map((g) => g.trim())
@@ -82,23 +93,21 @@ export default function HudEventCard({
       }}
       className={`hud-event-card group relative flex h-full w-full cursor-pointer flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1.5 hover:scale-[1.015] hover:shadow-[0_18px_42px_rgba(183,95,246,0.24)] ${style.borderHover} ${className}`}
     >
-      {/* Subtle Hover Radial Aura */}
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute -inset-1 bg-gradient-to-br ${style.glow} opacity-0 blur-xl transition-opacity duration-500 group-hover:opacity-100`}
       />
 
-      {/* Top Visual Banner with Image Zoom + Category & Day Indicator */}
+      {/* Top Visual Banner */}
       <div className="relative h-40 w-full overflow-hidden border-b border-white/10 bg-black">
         <img
           src={event.poster || meta.poster}
-          alt={event.event_name}
+          alt={displayName}
           loading="lazy"
           className="h-full w-full object-cover opacity-80 transition duration-700 ease-out group-hover:scale-110 group-hover:opacity-95"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08050d] via-[#08050d]/55 to-black/35" />
 
-        {/* Left HUD 4-Notch Accent */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-3 left-0 flex flex-col gap-1.5 bg-black/75 px-1 py-1.5"
@@ -108,7 +117,6 @@ export default function HudEventCard({
           ))}
         </div>
 
-        {/* Category Indicator + Day Tag */}
         <div className="absolute top-3 right-3 left-4 flex items-center justify-between gap-2">
           <span
             className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-tech text-[10px] font-bold tracking-wider uppercase backdrop-blur-md ${style.badge}`}
@@ -122,11 +130,10 @@ export default function HudEventCard({
           </span>
         </div>
 
-        {/* Event Icon Crest + Event Name */}
         <div className="absolute right-3 bottom-3 left-3 flex items-end justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-display text-lg font-extrabold leading-tight tracking-wide text-white uppercase transition-colors duration-300 group-hover:text-[#ebddf7]">
-              {event.event_name}
+              {displayName}
             </h3>
           </div>
           <div
@@ -140,6 +147,42 @@ export default function HudEventCard({
       {/* Card Body */}
       <div className="relative z-10 flex flex-1 flex-col justify-between p-4 sm:p-5">
         <div className="space-y-3">
+          {/* Concise Metadata Pills */}
+          <div className="flex flex-wrap items-center gap-1.5 font-tech text-[10px] font-bold tracking-wider uppercase">
+            <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 text-white/85">
+              {dayLabel}
+            </span>
+            {audienceLabel && (
+              <span
+                className={`rounded border px-2 py-0.5 ${
+                  audienceLabel === "School"
+                    ? "border-[#b75ff6]/40 bg-[#b75ff6]/15 text-[#ebddf7]"
+                    : audienceLabel === "College"
+                    ? "border-[#fbb144]/40 bg-[#fbb144]/15 text-[#ffe39b]"
+                    : "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                }`}
+              >
+                {audienceLabel}
+              </span>
+            )}
+            {teamBadge && (
+              <span
+                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 ${
+                  isNoDirectReg
+                    ? "border-amber-400/45 bg-amber-500/15 text-amber-200"
+                    : "border-cyan-400/35 bg-cyan-500/10 text-cyan-200"
+                }`}
+              >
+                {isNoDirectReg ? (
+                  <ShieldAlert className="h-2.5 w-2.5" />
+                ) : (
+                  <Users className="h-2.5 w-2.5" />
+                )}
+                <span>{teamBadge}</span>
+              </span>
+            )}
+          </div>
+
           {event.subtitle && (
             <p className="font-tech text-[11px] font-semibold tracking-wide text-[#ebddf7]/90">
               {event.subtitle}
@@ -161,16 +204,14 @@ export default function HudEventCard({
                   : "15–16 Jan 2027"}
               </span>
               {event.venue && event.venue !== "TBA" && (
-                <span className="inline-flex items-center gap-1 truncate max-w-[165px]">
+                <span className="inline-flex max-w-[165px] items-center gap-1 truncate">
                   <MapPin className="h-3 w-3 shrink-0 text-[#fbb144]" />
                   <span className="truncate">{event.venue}</span>
                 </span>
               )}
-              {event.registration_fee !== null && event.registration_fee !== undefined && (
-                <span className="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[#fbb144]">
-                  Fee: {formatEventFee(event)}
-                </span>
-              )}
+              <span className="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[#fbb144]">
+                {hasEventFee(event) ? `Fee: ${formatEventFee(event)}` : `Fee: ${formatEventFee(event)}`}
+              </span>
             </div>
           )}
 
@@ -191,12 +232,11 @@ export default function HudEventCard({
           )}
         </div>
 
-        {/* Prominent Prize Showcase + Register CTA */}
+        {/* Prize Showcase + LEARN MORE CTA (opens existing EventModal cleanly) */}
         <div className="mt-5 space-y-3 border-t border-white/10 pt-3.5">
           <div
             className={`relative flex items-center justify-between overflow-hidden rounded-lg border px-3.5 py-2.5 transition-all duration-300 ${style.prizeBox}`}
           >
-            {/* Animated hover shimmer bar */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#fbb144] to-[#b75ff6] transition-all duration-300 group-hover:w-1.5"
@@ -218,9 +258,9 @@ export default function HudEventCard({
               e.stopPropagation();
               onSelect?.(event);
             }}
-            className={`flex w-full items-center justify-center gap-2 rounded border py-2.5 font-display text-xs font-bold tracking-[0.18em] uppercase transition-all duration-300 ${style.cta}`}
+            className={`flex w-full items-center justify-center gap-2 rounded border py-2.5 font-display text-xs font-bold tracking-[0.14em] transition-all duration-300 ${style.cta}`}
           >
-            <span>{event.is_registration_open === false ? "View Details" : "Register"}</span>
+            <span>Know more</span>
             <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </button>
         </div>

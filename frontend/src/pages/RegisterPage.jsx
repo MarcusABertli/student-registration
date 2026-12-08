@@ -1,27 +1,55 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Calendar, Clock, Loader2, MapPin, Trophy } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  LogOut,
+  MapPin,
+  ShieldAlert,
+  Trophy,
+  Users,
+} from "lucide-react";
 import Navbar from "../components/Navbar";
+import ParticipantAuthPanel from "../components/ParticipantAuthPanel";
 import RegistrationForm from "../components/RegistrationForm";
 import DigitalTicket from "../components/DigitalTicket";
+import { useAuth } from "../context/AuthContext";
 import { useEventsData } from "../hooks/useEventsData";
-import { formatEventDayLabel, formatEventFee, groupOfficialEvents } from "../data/eventsData";
+import {
+  formatEventDayLabel,
+  formatEventFee,
+  formatEventTeamBadge,
+  groupOfficialEvents,
+} from "../data/eventsData";
 import { FEST_CONFIG } from "../utils/festConfig";
 
 export default function RegisterPage() {
   const [searchParams] = useSearchParams();
+  const { isParticipantAuthenticated, participant, logout } = useAuth();
   const { events, loading, error } = useEventsData();
   const [selectedEventId, setSelectedEventId] = useState("");
   const [ticketResult, setTicketResult] = useState(null);
 
   useEffect(() => {
     const paramId = searchParams.get("event");
-    if (paramId && events.some((ev) => String(ev.id) === String(paramId))) {
-      setSelectedEventId(String(paramId));
+    if (
+      paramId &&
+      events.some((ev) => String(ev.id) === String(paramId) || ev.slug === paramId)
+    ) {
+      const matched = events.find(
+        (ev) => String(ev.id) === String(paramId) || ev.slug === paramId
+      );
+      setSelectedEventId(String(matched.id));
       return;
     }
     if (events.length > 0 && !selectedEventId) {
-      setSelectedEventId(String(events[0].id));
+      const firstOpen =
+        events.find((ev) => String(ev.registration_mode || "").toUpperCase() !== "NONE") ||
+        events[0];
+      setSelectedEventId(String(firstOpen.id));
     }
   }, [events, selectedEventId, searchParams]);
 
@@ -32,9 +60,8 @@ export default function RegisterPage() {
     <div className="relative min-h-screen bg-black text-white">
       <Navbar />
 
-      {/* Split-Screen Registration Experience */}
+      {/* Original Split-Screen Futuristic Registration Layout */}
       <div className="grid min-h-screen pt-20 lg:grid-cols-2">
-        {/* Left Dramatic Portrait Panel */}
         <div className="relative hidden overflow-hidden bg-black lg:block">
           <img
             src="/images/fest/register-hero.webp"
@@ -50,12 +77,12 @@ export default function RegisterPage() {
               {FEST_CONFIG.tagline}
             </h2>
             <p className="mt-2 max-w-md text-sm text-white/70">
-              Official competition registration and instant QR pass portal for {FEST_CONFIG.collegeName}.
+              Official competition registration and instant QR pass portal for{" "}
+              {FEST_CONFIG.collegeName}.
             </p>
           </div>
         </div>
 
-        {/* Right Form Panel */}
         <div className="relative z-[2] flex items-center justify-center px-5 py-12 sm:px-10">
           <div className="w-full max-w-lg">
             <div className="mb-8 flex flex-col items-center text-center">
@@ -73,7 +100,9 @@ export default function RegisterPage() {
                 FILL THE REGISTRATION FORM
               </h1>
               <p className="mt-1 text-sm text-[#b75ff6]">
-                Pick your competition and mint your instant QR pass
+                {isParticipantAuthenticated
+                  ? "Pick your competition and mint your instant QR pass"
+                  : "Verify your participant account to unlock event registrations"}
               </p>
             </div>
 
@@ -97,64 +126,114 @@ export default function RegisterPage() {
                   Register For Another Event
                 </button>
               </div>
+            ) : !isParticipantAuthenticated ? (
+              <div className="hud-registration-shell">
+                <div className="hud-registration-card p-6 sm:p-8">
+                  <div className="hud-registration-frame-accent" aria-hidden="true" />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-6 left-0 flex flex-col gap-1.5 bg-black/75 px-1 py-1.5"
+                  >
+                    {[0, 1, 2, 3].map((dot) => (
+                      <span key={dot} className="block h-1 w-1 bg-white/80" />
+                    ))}
+                  </div>
+                  <div className="relative z-10">
+                    <ParticipantAuthPanel showHeader={false} allowTeacherLogin />
+                  </div>
+                </div>
+              </div>
             ) : loading ? (
-              <div className="flex h-48 items-center justify-center gap-3">
-                <Loader2 className="h-6 w-6 animate-spin text-[#b75ff6]" />
-                <span className="text-sm text-white/70">Loading events...</span>
+              <div className="flex h-60 flex-col items-center justify-center gap-3 rounded-xl border border-white/15 bg-white/[0.02]">
+                <Loader2 className="h-7 w-7 animate-spin text-[#b75ff6]" />
+                <span className="font-tech text-xs text-white/60 uppercase">
+                  Loading Events...
+                </span>
               </div>
             ) : (
-              <div className="space-y-5 rounded-2xl border border-white/15 bg-[#0b0710]/90 p-6 sm:p-7">
+              <div className="hud-registration-shell">
+                <div className="hud-registration-card space-y-5 p-6 sm:p-8">
+                  <div className="hud-registration-frame-accent" aria-hidden="true" />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-6 left-0 flex flex-col gap-1.5 bg-black/75 px-1 py-1.5"
+                  >
+                    {[0, 1, 2, 3].map((dot) => (
+                      <span key={dot} className="block h-1 w-1 bg-white/80" />
+                    ))}
+                  </div>
+                  {/* Verified Account Quick Strip + Explore Events */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-3.5 py-2.5">
+                  <span className="inline-flex items-center gap-1.5 font-tech text-xs font-semibold text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+                    <span>{participant?.full_name}</span>
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <Link
+                      to="/events"
+                      className="inline-flex items-center gap-1 font-tech text-[11px] font-bold tracking-wider text-[#fbb144] uppercase hover:underline"
+                    >
+                      <span>Explore Events</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={logout}
+                      title="Sign out"
+                      className="inline-flex items-center gap-1 font-tech text-[11px] text-white/65 hover:text-rose-300"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
                 {error && (
-                  <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 p-3 text-xs text-amber-200">
+                  <div className="rounded border border-amber-400/40 bg-amber-500/10 p-3 text-xs text-amber-200">
                     {error}
                   </div>
                 )}
 
                 <div>
-                  <label
-                    htmlFor="reg-select-event"
-                    className="mb-1.5 block font-tech text-xs font-semibold text-white/80 uppercase"
-                  >
+                  <label className="mb-1.5 block font-tech text-xs tracking-wider text-white/75 uppercase">
                     Select Competition *
                   </label>
                   <select
-                    id="reg-select-event"
                     value={selectedEventId}
                     onChange={(e) => setSelectedEventId(e.target.value)}
-                    className="w-full rounded-lg border border-white/15 bg-black px-4 py-3 text-sm text-white focus:border-[#b75ff6] focus:outline-none"
+                    className="w-full rounded border border-white/15 bg-black/75 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#b75ff6]"
                   >
                     {grouped.interSchool.length > 0 && (
-                      <optgroup label="DAY 01 – SCHOOL LEVEL (INTER-SCHOOL COMPETITIONS)">
+                      <optgroup label="Day 01 – Inter-School Competitions (15 Jan 2027)">
                         {grouped.interSchool.map((ev) => (
                           <option key={ev.id} value={ev.id}>
-                            Day 01 • {ev.event_name} ({ev.prize_pool})
+                            {ev.title || ev.event_name} ({formatEventTeamBadge(ev)})
                           </option>
                         ))}
                       </optgroup>
                     )}
                     {grouped.interCollegiate.length > 0 && (
-                      <optgroup label="DAY 02 – COLLEGE LEVEL (INTER-COLLEGIATE COMPETITIONS)">
+                      <optgroup label="Day 02 – Inter-Collegiate Competitions (16 Jan 2027)">
                         {grouped.interCollegiate.map((ev) => (
                           <option key={ev.id} value={ev.id}>
-                            Day 02 • {ev.event_name} ({ev.prize_pool})
+                            {ev.title || ev.event_name} ({formatEventTeamBadge(ev)})
                           </option>
                         ))}
                       </optgroup>
                     )}
                     {grouped.otherCompetitions.length > 0 && (
-                      <optgroup label="BOTH DAYS – OTHER COMPETITIONS">
+                      <optgroup label="Other Competitions (Sports & E-Gaming)">
                         {grouped.otherCompetitions.map((ev) => (
                           <option key={ev.id} value={ev.id}>
-                            Both Days • {ev.event_name} ({ev.prize_pool})
+                            {ev.title || ev.event_name} ({formatEventTeamBadge(ev)})
                           </option>
                         ))}
                       </optgroup>
                     )}
                     {grouped.creativeCompetitions.length > 0 && (
-                      <optgroup label="BOTH DAYS – CREATIVE COMPETITIONS">
+                      <optgroup label="Creative Competitions (Arts & Media)">
                         {grouped.creativeCompetitions.map((ev) => (
                           <option key={ev.id} value={ev.id}>
-                            Both Days • {ev.event_name} ({ev.prize_pool})
+                            {ev.title || ev.event_name} ({formatEventTeamBadge(ev)})
                           </option>
                         ))}
                       </optgroup>
@@ -163,56 +242,55 @@ export default function RegisterPage() {
                 </div>
 
                 {selectedEvent && (
-                  <>
-                    <div className="rounded-xl border border-white/10 bg-black/60 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-tech text-[11px] font-bold tracking-wider text-[#b75ff6] uppercase">
-                          {formatEventDayLabel(selectedEvent)} • {selectedEvent.audience || selectedEvent.category}
-                        </span>
-                        {selectedEvent.prize_pool && (
-                          <span className="inline-flex items-center gap-1 font-display text-sm font-black text-[#fbb144]">
-                            <Trophy className="h-3.5 w-3.5" />
-                            Prize: {selectedEvent.prize_pool}
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-2 text-xs leading-relaxed text-white/75">
-                        {selectedEvent.description}
-                      </p>
-                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 font-tech text-[11px] text-white/70">
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3.5 w-3.5 text-[#b75ff6]" />
-                          {selectedEvent.date_display || selectedEvent.date || formatEventDayLabel(selectedEvent)}
-                        </span>
-                        {selectedEvent.time && (
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5 text-[#fbb144]" />
-                            {selectedEvent.time}
-                          </span>
-                        )}
-                        {selectedEvent.venue && (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 text-[#b75ff6]" />
-                            {selectedEvent.venue}
-                          </span>
-                        )}
-                        <span className="text-[#fbb144]">
-                          Fee: {formatEventFee(selectedEvent)}
-                        </span>
-                      </div>
-                      {selectedEvent.games && (
-                        <p className="mt-1.5 font-tech text-[11px] text-cyan-300">
-                          Games: {selectedEvent.games}
-                        </p>
-                      )}
+                  <div className="space-y-1.5 rounded-lg border border-white/10 bg-black/55 px-3.5 py-2.5 text-xs text-white/75">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-tech text-[11px] font-bold text-[#b75ff6] uppercase">
+                        {formatEventDayLabel(selectedEvent)} • {selectedEvent.category}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-tech text-[11px] text-[#fbb144]">
+                        <Trophy className="h-3.5 w-3.5" />
+                        Prize: {selectedEvent.prize_pool}
+                      </span>
                     </div>
-
-                    <RegistrationForm
-                      event={selectedEvent}
-                      onSuccess={(data) => setTicketResult(data)}
-                    />
-                  </>
+                    <div className="flex flex-wrap gap-3 text-[11px] text-white/65">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3 w-3" />
+                        {selectedEvent.date_display || selectedEvent.date || "15–16 Jan 2027"}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {selectedEvent.time}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3 w-3" />
+                        {selectedEvent.venue}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-emerald-300">
+                        <Users className="h-3 w-3" />
+                        {formatEventTeamBadge(selectedEvent)} • Fee: {formatEventFee(selectedEvent)}
+                      </span>
+                    </div>
+                  </div>
                 )}
+
+                {selectedEvent &&
+                String(selectedEvent.registration_mode || "").toUpperCase() === "NONE" ? (
+                  <div className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-4 text-xs text-amber-200">
+                    <div className="flex items-start gap-2">
+                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                      <p>
+                        {selectedEvent.no_registration_message ||
+                          "This competition is restricted to preliminary-round qualified students; direct registration is not open."}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <RegistrationForm
+                    event={selectedEvent}
+                    onSuccess={(data) => setTicketResult(data)}
+                  />
+                )}
+                </div>
               </div>
             )}
           </div>

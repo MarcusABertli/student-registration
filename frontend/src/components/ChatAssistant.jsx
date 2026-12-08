@@ -13,7 +13,7 @@ const QUICK_ANSWERS = [
   {
     match: ["register", "fee", "pass", "ticket", "qr", "pdf"],
     reply:
-      "Registration fee is currently ₹100 provisional per program (subject to update). Click Register on any competition card or open the Register page, pick your event, and enter your details to mint your instant VB27 QR pass & downloadable PDF.",
+      "Fashion Fiesta lists a ₹1,000 fee, while most other competition fee amounts are currently marked 'To be announced' by organizers. Verify your participant account from the Hero Register button, choose any competition, and submit your entry to generate an instant VB27 QR pass & downloadable PDF.",
   },
   {
     match: ["where", "venue", "location", "college", "address"],

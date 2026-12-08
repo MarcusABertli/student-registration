@@ -1,11 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FEST_CONFIG } from "../utils/festConfig";
-import {
-  CORE_ORGANIZERS,
-  FEST_COMMITTEES,
-  PATRONS_AND_OVERALL,
-} from "../data/organizersData";
+import { FEST_COMMITTEES, PATRONS_AND_OVERALL } from "../data/organizersData";
 
 function AvatarImage({ photo, alt, initials, className = "text-xl" }) {
   const [failed, setFailed] = useState(false);
@@ -29,7 +25,6 @@ function AvatarImage({ photo, alt, initials, className = "text-xl" }) {
 }
 
 export default function OrganisersSection() {
-  const row1 = [...CORE_ORGANIZERS, ...CORE_ORGANIZERS];
   const row2 = [...FEST_COMMITTEES, ...FEST_COMMITTEES];
 
   return (
@@ -43,8 +38,8 @@ export default function OrganisersSection() {
         <span className="section-heading-year">{FEST_CONFIG.collegeShort}</span>
       </div>
 
-      {/* Separate Static Leadership Section: Manager, Director, Principal, Vice Principal & Overall Coordinator */}
-      <div className="mb-12">
+      {/* Patrons, Leadership & Overall Coordinator */}
+      <div className="mb-10">
         <p className="mb-5 px-[8vw] font-tech text-xs tracking-[0.2em] text-[#fbb144] uppercase">
           PATRONS · LEADERSHIP &amp; OVERALL COORDINATOR
         </p>
@@ -89,53 +84,7 @@ export default function OrganisersSection() {
         </div>
       </div>
 
-      {/* Row 1: Faculty Coordinators — Scrolling Left to Right */}
-      <div className="mb-10">
-        <p className="mb-4 px-[8vw] font-tech text-xs tracking-[0.2em] text-[#b75ff6] uppercase">
-          CORE ORGANIZERS · FACULTY COORDINATORS
-        </p>
-        <div className="organisers-marquee-viewport marquee-fade-mask border-y border-white/10 bg-[#06040a]/80 py-6">
-          <div className="organisers-track-ltr gap-10 px-5" style={{ animationDuration: "76s" }}>
-            {row1.map((person, idx) => {
-              const isGold = person.accent === "gold";
-              return (
-                <div
-                  key={`${person.id || person.name}-${idx}`}
-                  className="flex w-[210px] shrink-0 flex-col items-center text-center"
-                >
-                  <div
-                    className={`relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 bg-[#120b1c] shadow-lg transition-transform duration-300 hover:scale-105 ${
-                      isGold
-                        ? "border-[#fbb144] shadow-[0_0_20px_rgba(251,177,68,0.28)]"
-                        : "border-[#b75ff6] shadow-[0_0_20px_rgba(183,95,246,0.3)]"
-                    }`}
-                  >
-                    <AvatarImage
-                      photo={person.photo}
-                      alt={person.name}
-                      initials={person.initials}
-                    />
-                  </div>
-
-                  <span
-                    className={`mt-3 font-tech text-[11px] font-bold tracking-widest uppercase ${
-                      isGold ? "text-[#fbb144]" : "text-[#b75ff6]"
-                    }`}
-                  >
-                    {person.role}
-                  </span>
-                  <h3 className="mt-1 font-display text-sm font-bold text-white">
-                    {person.name}
-                  </h3>
-                  <p className="mt-0.5 font-sans text-xs text-white/65">{person.subtitle}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Row 2: All 22 Event Committees (Committee Name primary + Faculty In-charge secondary) — Scrolling Right to Left */}
+      {/* All 22 Event Committees */}
       <div>
         <p className="mb-4 px-[8vw] text-right font-tech text-xs tracking-[0.2em] text-[#fbb144] uppercase">
           22 EVENT COMMITTEES · FACULTY IN-CHARGES

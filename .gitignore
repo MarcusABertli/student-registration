@@ -9,6 +9,7 @@ backend/media/
 backend/staticfiles/
 backend/.env
 *.log
+*.backup
 
 # Node / Vite / React
 frontend/node_modules/

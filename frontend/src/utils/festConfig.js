@@ -1,4 +1,3 @@
-import { CORE_ORGANIZERS, FEST_COMMITTEES } from "../data/organizersData";
 import {
   FUN_ZONE_ACTIVITIES,
   LIVE_MUSICAL_SHOWCASES,
@@ -91,106 +90,6 @@ export const FEST_CONFIG = {
     },
   ],
 
-  // Re-exported from src/data/organizersData.js for easy customization
-  organisersManagement: CORE_ORGANIZERS,
-  organisersCommittees: FEST_COMMITTEES,
-
-  partners: [
-    { id: "christ-lab", name: "CHRIST INNOVATION LAB", tier: "Campus Tech Wing" },
-    { id: "kerala-grid", name: "KERALA STARTUP GRID", tier: "Innovation Partner" },
-    { id: "cloudforge", name: "CLOUDFORGE AI", tier: "Technology Partner" },
-    { id: "cybervault", name: "CYBERVAULT SEC", tier: "Digital Security Partner" },
-    { id: "pixelcraft", name: "PIXELCRAFT STUDIO", tier: "Creative Design Partner" },
-    { id: "aeromind", name: "AEROMIND LABS", tier: "STEM Partner" },
-    { id: "soundwave", name: "SOUNDWAVE PRO", tier: "Live Audio Partner" },
-    { id: "arenasports", name: "ARENA SPORTS CO.", tier: "Athletics Partner" },
-  ],
-
-  sponsorsDetailed: [
-    {
-      name: "CLOUDFORGE AI",
-      tier: "PRESENTING PARTNER",
-      description:
-        "Supporting student innovation, technology showcases, and campus digital experiences at VIBRANZA 2027.",
-    },
-    {
-      name: "KERALA STARTUP GRID",
-      tier: "INNOVATION PARTNER",
-      description:
-        "Backing student creators, business strategy competitions, and emerging campus talent.",
-    },
-    {
-      name: "CYBERVAULT SEC",
-      tier: "TECHNICAL ARENA PARTNER",
-      description:
-        "Supporting campus technical competitions and collaborative problem-solving challenges.",
-    },
-    {
-      name: "SOUNDWAVE PRO",
-      tier: "LIVE STAGE AUDIO PARTNER",
-      description:
-        "Delivering concert-grade stage sound and lighting for Live Musical Performances.",
-    },
-  ],
-
-  galleryItems: [
-    {
-      src: "/images/campus/christ-college-main.jpg",
-      title: "Christ College Main Campus",
-      category: "Campus",
-      caption: "Host venue of VIBRANZA 2027 at Vizhinjam",
-    },
-    {
-      src: "/images/campus/christ-college-portico.jpg",
-      title: "Main Entrance Portico",
-      category: "Campus",
-      caption: "Delegate check-in & QR pass gateway",
-    },
-    {
-      src: "/images/campus/christ-college-sign.jpg",
-      title: "Christ College Vizhinjam",
-      category: "Campus",
-      caption: "Thiruvananthapuram, Kerala",
-    },
-    {
-      src: "/images/fest/dj-sibin.webp",
-      title: "Day 01 – DJ Night: DJ Sibin",
-      category: "Stage",
-      caption: "The Live Concert Experience with BiggBoss Fame DJ Sibin.",
-    },
-    {
-      src: "/images/fest/mega-musical-day2.webp",
-      title: "Day 02 – Live Mega Musical Event",
-      category: "Stage",
-      caption:
-        "Live Mega Musical Event by Thekkinkadu Band and Attam Kalasamithy and Jassi Gift.",
-    },
-    {
-      src: "/images/fest/event-cultural.webp",
-      title: "Dance & Music Arena",
-      category: "Events",
-      caption: "Dance Dhammakka, Freeze It, Spot Choreography & Music Band",
-    },
-    {
-      src: "/images/fest/event-robotics.webp",
-      title: "Technova & Tech War",
-      category: "Events",
-      caption: "Technological creativity, innovation & technical challenges",
-    },
-    {
-      src: "/images/fest/event-arts.webp",
-      title: "Creative Competitions Showcase",
-      category: "Events",
-      caption: "Spot Photography, Reels Making, Nail Art, Face Painting & Mehandi Art",
-    },
-    {
-      src: "/images/fest/event-sports.webp",
-      title: "Other Competitions Arena",
-      category: "Events",
-      caption: "Football 5s (NEXTGEN 5s & INFERNO 5s) & E-Games (PES, PUBG, Mini Militia)",
-    },
-  ],
-
   faqs: [
     {
       q: "What is VIBRANZA 2027?",
@@ -210,7 +109,7 @@ export const FEST_CONFIG = {
     },
     {
       q: "How do I register for a competition and what is the fee?",
-      a: "All competitions currently list a provisional ₹100 registration fee (subject to organiser updates). Click Register on any competition card or open the Register page, choose your event, and submit your details to generate an instant VB27 QR pass and downloadable PDF ticket.",
+      a: "Fashion Fiesta has a confirmed registration fee of ₹1,000, while fees for most other competitions are pending final confirmation ('To be announced'). Click Register in the hero to verify your account, pick your event, and mint your VB27 QR pass & downloadable PDF ticket.",
     },
     {
       q: "Can I verify or re-download my event ticket later?",

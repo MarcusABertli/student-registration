@@ -1,8 +1,26 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import PartnerLogo from "../components/PartnerLogo";
+import { fetchPublicSponsors, resolveBackendAssetUrl } from "../api/client";
 import { FEST_CONFIG } from "../utils/festConfig";
 
 export default function PartnersSection() {
+  const [sponsors, setSponsors] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicSponsors()
+      .then((res) => {
+        if (active && Array.isArray(res)) setSponsors(res);
+      })
+      .catch(() => {
+        if (active) setSponsors([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <section id="sponsors" className="workshop-landing-section">
       <div className="mx-auto flex w-full flex-col items-center">
@@ -16,9 +34,23 @@ export default function PartnersSection() {
         </div>
 
         <div className="sponsors-grid">
-          {FEST_CONFIG.partners.map((partner) => (
-            <div key={partner.id} className="sponsor-card">
-              <PartnerLogo partner={partner} />
+          {sponsors.map((sponsor) => (
+            <div key={sponsor.id} className="sponsor-card">
+              {sponsor.logo_url ? (
+                <img
+                  src={resolveBackendAssetUrl(sponsor.logo_url)}
+                  alt={sponsor.name}
+                  className="max-h-20 w-auto object-contain"
+                />
+              ) : (
+                <PartnerLogo
+                  partner={{
+                    id: sponsor.name,
+                    name: sponsor.name,
+                    tier: sponsor.tier_label,
+                  }}
+                />
+              )}
             </div>
           ))}
         </div>

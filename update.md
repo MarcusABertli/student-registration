@@ -6,13 +6,30 @@ Public UI labels such as `"no Drive file"`, `"resolved from Poster"`, and `"deta
 
 ---
 
-## 1. Registration Fees (Provisional Across All 24 Events)
+## 1. Registration Fees Status Across Events
 
-All **24** official competitions currently use a provisional **`₹100`** (`PROVISIONAL_FEE = Decimal("100.00")`) fee pending final organiser pricing:
+Only **1 documented competition** currently has a finalized fee amount; all other competitions have a fee field in source files without an available amount and are displayed as **`To be announced`** / **`Not stated`** (with **no `₹` rupee currency symbol** rendered until organizers supply the exact fee amount):
 
-- **Blank / TBA / Unstated in Excel Docs (23 events)**: All Day 01, Day 02 (except Fashion Fiesta), Other Competitions, and Creative Competitions.
-- **Conflicting Fee (1 event)**:
-  - **Fashion Fiesta (Day 02)**: Source rule sheet listed **`₹1,000`**, currently overridden to provisional `₹100` until confirmed.
+- **Fee Available (1 event)**:
+  - **FASHION FIESTA** — **`₹1000`** (`registration_fee = 1000.00`, rupee symbol `₹` kept in cards and modal).
+- **Fee Field Present, Amount Unavailable (15 DOCX events + 9 Poster-only competitions)**:
+  - **TECHBLIZT / WEBXCELERATE AI** — `To be announced`
+  - **Group Dance — Dance Damakka** (Day 01 School) — blank in source file (`To be announced`)
+  - **Group Dance — Beat Blast** (Day 02 College) — blank in source file (`To be announced`)
+  - **BISQUEST** — blank in source file (`To be announced`)
+  - **RHYTHM WARRIORS — Music Band** — `Not stated`
+  - **Mind Matters** (Day 01 School) — `To be announced`
+  - **Mindscape** (Day 02 College) — `To be announced`
+  - **FREEZE IT!** — blank / `__` in source file (`To be announced`)
+  - **CRISPELLO — Spell Bee** — `Not stated`
+  - **FOOTBALL 5s** *(NEXTGEN 5s · Day 1 & INFERNO 5s · Day 2 — Both Days)* — per team, amount blank (`Per team — Amount to be announced`)
+  - **TECHVORTEX / PITCH MIND AI** — `To be announced`
+  - **IPL AUCTION** — blank / `To be announced`
+  - **SPOT CHOREOGRAPHY** — per participant, amount blank (`Per participant — Amount to be announced`)
+  - **SYNERGY 360° — Best Management Team** — amount blank (`To be announced`)
+  - **Poster-only Competitions** (`E-GAMES`, `Day 02 MUSIC BAND`, `CINEMIX`, `SPOT PHOTOGRAPHY`, `REELS MAKING COMPETITION`, `CREATIVE INSTAGRAM STORY`, `NAIL ART`, `FACE PAINTING`, `MEHANDI ART`) — `To be announced`
+
+> UI/UX Rule Implemented: In [eventsData.js](frontend/src/data/eventsData.js), [HudEventCard.jsx](frontend/src/components/HudEventCard.jsx), and [EventModal.jsx](frontend/src/components/EventModal.jsx), the rupee symbol (`₹` / `<IndianRupee />`) is shown **only** when a numeric `registration_fee` exists (`FASHION FIESTA — ₹1000`). Events without a finalized fee amount hide the rupee symbol cleanly.
 
 ---
 

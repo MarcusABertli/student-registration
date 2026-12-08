@@ -1,13 +1,11 @@
-"""Utilities for unique ticket IDs, QR code images, and esports-style PDF passes."""
+"""Utilities for unique ticket IDs, high-entropy QR passes, and esports-style PDF passes."""
 import io
 import json
 import secrets
-from pathlib import Path
 
 import qrcode
 from django.conf import settings
 from django.core.files.base import ContentFile
-from PIL import Image
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
@@ -18,7 +16,7 @@ def generate_unique_ticket_id(event_id: int) -> str:
     """Generate a collision-free unique ticket ID tied to the event."""
     from .models import Registration
 
-    for _ in range(10):
+    for _ in range(12):
         token = secrets.token_hex(4).upper()
         candidate = f"VB27-E{event_id:02d}-{token}"
         if not Registration.objects.filter(ticket_id=candidate).exists():
@@ -27,14 +25,20 @@ def generate_unique_ticket_id(event_id: int) -> str:
 
 
 def build_qr_payload(registration) -> str:
-    """Build structured verification payload embedded in the QR code."""
+    """Build structured cryptographic verification payload embedded in the QR code."""
+    if not registration.qr_token:
+        registration.qr_token = secrets.token_urlsafe(32)
     ticket_url = f"{settings.FRONTEND_URL}/ticket/{registration.ticket_id}"
     return json.dumps(
         {
+            "v": 2,
             "ticket_id": registration.ticket_id,
+            "qr_token": registration.qr_token,
             "event_id": registration.event_id,
-            "event": registration.event.event_name,
-            "participant": registration.full_name,
+            "event": registration.event.title or registration.event.event_name,
+            "participant": registration.leader_name or registration.full_name,
+            "type": registration.participation_type,
+            "team": registration.team_name or "",
             "status": registration.registration_status,
             "verify_url": ticket_url,
         },
@@ -43,7 +47,9 @@ def build_qr_payload(registration) -> str:
 
 
 def attach_qr_code(registration) -> None:
-    """Generate a crisp neon-accented QR code PNG and attach it to the registration."""
+    """Generate a crisp QR code PNG and attach it to the registration."""
+    if not registration.qr_token:
+        registration.qr_token = secrets.token_urlsafe(32)
     qr = qrcode.QRCode(
         version=None,
         error_correction=qrcode.constants.ERROR_CORRECT_M,
@@ -60,7 +66,9 @@ def attach_qr_code(registration) -> None:
     registration.qr_code.save(filename, ContentFile(buffer.getvalue()), save=False)
 
 
-def _draw_rounded_rect(pdf, x, y, w, h, radius, fill_color=None, stroke_color=None, line_width=1):
+def _draw_rounded_rect(
+    pdf, x, y, w, h, radius, fill_color=None, stroke_color=None, line_width=1
+):
     pdf.saveState()
     pdf.setLineWidth(line_width)
     if fill_color:
@@ -80,7 +88,7 @@ def _draw_rounded_rect(pdf, x, y, w, h, radius, fill_color=None, stroke_color=No
 
 
 def generate_ticket_pdf(registration) -> bytes:
-    """Render an esports-inspired dark futuristic PDF pass for a single event registration."""
+    """Render a dark futuristic PDF pass for an individual or team registration."""
     buffer = io.BytesIO()
     page_w, page_h = A4
     pdf = canvas.Canvas(buffer, pagesize=A4)
@@ -89,183 +97,183 @@ def generate_ticket_pdf(registration) -> bytes:
     bg_dark = colors.HexColor("#000000")
     card_bg = colors.HexColor("#0C0814")
     panel_bg = colors.HexColor("#160E24")
-    neon_cyan = colors.HexColor("#FBB144")
+    neon_gold = colors.HexColor("#FBB144")
     neon_purple = colors.HexColor("#B75FF6")
     neon_pink = colors.HexColor("#EACDFF")
     text_white = colors.HexColor("#FFFFFF")
     text_muted = colors.HexColor("#B8B2C8")
     emerald = colors.HexColor("#34D399")
 
-    # Full page dark backdrop
     pdf.setFillColor(bg_dark)
     pdf.rect(0, 0, page_w, page_h, stroke=0, fill=1)
 
-    # Subtle cyber grid lines
-    pdf.saveState()
-    pdf.setStrokeColor(colors.HexColor("#141E38"))
-    pdf.setLineWidth(0.5)
-    for gx in range(0, int(page_w), 28):
-        pdf.line(gx, 0, gx, page_h)
-    for gy in range(0, int(page_h), 28):
-        pdf.line(0, gy, page_w, gy)
-    pdf.restoreState()
+    margin = 36
+    card_x = margin
+    card_y = 48
+    card_w = page_w - margin * 2
+    card_h = page_h - 96
 
-    # Main Pass Card
-    card_x = 42
-    card_y = 140
-    card_w = page_w - 84
-    card_h = 560
-    _draw_rounded_rect(pdf, card_x, card_y, card_w, card_h, 18, fill_color=card_bg, stroke_color=neon_purple, line_width=1.6)
+    _draw_rounded_rect(
+        pdf, card_x, card_y, card_w, card_h, 18, fill_color=card_bg, stroke_color=neon_purple, line_width=1.5
+    )
 
-    # Top header banner inside pass
-    banner_h = 92
+    header_h = 98
     _draw_rounded_rect(
         pdf,
         card_x + 14,
-        card_y + card_h - banner_h - 14,
+        card_y + card_h - header_h - 14,
         card_w - 28,
-        banner_h,
-        12,
+        header_h,
+        14,
         fill_color=panel_bg,
-        stroke_color=neon_cyan,
+        stroke_color=neon_gold,
         line_width=1,
     )
 
-    pdf.setFillColor(neon_cyan)
+    pdf.setFillColor(neon_gold)
     pdf.setFont("Helvetica-Bold", 10)
-    pdf.drawString(card_x + 30, card_y + card_h - 38, f"{settings.COLLEGE_NAME.upper()} PRESENTS")
+    pdf.drawString(card_x + 30, card_y + card_h - 40, f"{settings.COLLEGE_NAME.upper()} PRESENTS")
 
     pdf.setFillColor(text_white)
     pdf.setFont("Helvetica-Bold", 24)
-    pdf.drawString(card_x + 30, card_y + card_h - 66, settings.FEST_NAME)
+    pdf.drawString(card_x + 30, card_y + card_h - 70, settings.FEST_NAME)
 
     pdf.setFillColor(neon_pink)
-    pdf.setFont("Helvetica-Bold", 10)
-    pdf.drawString(card_x + 30, card_y + card_h - 86, settings.FEST_TAGLINE)
+    pdf.setFont("Helvetica-Bold", 9.5)
+    pdf.drawString(card_x + 30, card_y + card_h - 90, settings.FEST_TAGLINE)
 
-    # Status pill on top right
-    status_text = registration.registration_status.upper()
-    pill_w = 110
-    pill_h = 26
-    pill_x = card_x + card_w - pill_w - 30
-    pill_y = card_y + card_h - 66
-    _draw_rounded_rect(pdf, pill_x, pill_y, pill_w, pill_h, 13, fill_color=colors.HexColor("#06332A"), stroke_color=emerald, line_width=1)
+    badge_w = 138
+    badge_h = 28
+    badge_x = card_x + card_w - badge_w - 30
+    badge_y = card_y + card_h - 68
+    _draw_rounded_rect(
+        pdf, badge_x, badge_y, badge_w, badge_h, 14, fill_color=colors.HexColor("#064E3B"), stroke_color=emerald
+    )
     pdf.setFillColor(emerald)
-    pdf.setFont("Helvetica-Bold", 10)
-    pdf.drawCentredString(pill_x + pill_w / 2, pill_y + 9, status_text)
+    pdf.setFont("Helvetica-Bold", 9.5)
+    pdf.drawCentredString(badge_x + badge_w / 2, badge_y + 9, "CONFIRMED PASS")
 
-    # Event Title Section
     event = registration.event
-    day_text = "BOTH DAYS" if event.day == 0 else f"DAY 0{event.day}"
-    y_cursor = card_y + card_h - 145
+    event_title = (event.title or event.event_name).upper()
+    day_label = "Both Days (15–16 Jan 2027)" if event.day == 0 else f"Day 0{event.day}"
+    ev_date = event.event_date
+    date_label = ev_date.strftime("%d %b %Y") if ev_date else day_label
+
+    y_cursor = card_y + card_h - header_h - 46
     pdf.setFillColor(neon_purple)
     pdf.setFont("Helvetica-Bold", 10)
-    pdf.drawString(card_x + 28, y_cursor, f"OFFICIAL EVENT PASS  •  {day_text}  •  {event.category.upper()}")
+    pdf.drawString(card_x + 28, y_cursor, f"{day_label.upper()}  •  {event.category} EVENT")
 
     y_cursor -= 28
     pdf.setFillColor(text_white)
-    pdf.setFont("Helvetica-Bold", 22)
-    pdf.drawString(card_x + 28, y_cursor, event.event_name[:42])
+    pdf.setFont("Helvetica-Bold", 20)
+    pdf.drawString(card_x + 28, y_cursor, event_title[:44])
 
-    # Divider line
-    y_cursor -= 18
-    pdf.setStrokeColor(colors.HexColor("#263559"))
+    y_cursor -= 24
+    pdf.setFillColor(text_muted)
+    pdf.setFont("Helvetica", 11)
+    pdf.drawString(
+        card_x + 28,
+        y_cursor,
+        f"Date: {date_label}   |   Time: {event.time or 'TBA'}   |   Venue: {event.venue}",
+    )
+
+    y_cursor -= 24
+    pdf.setStrokeColor(colors.HexColor("#2D1D46"))
     pdf.setLineWidth(1)
     pdf.line(card_x + 28, y_cursor, card_x + card_w - 28, y_cursor)
 
-    # Left column details
-    details_x = card_x + 28
-    col2_x = card_x + 225
-    row_y = y_cursor - 32
+    leader_name = registration.leader_name or registration.full_name
+    leader_email = registration.leader_email or registration.email
+    institution = registration.institution_name or registration.department or "N/A"
+    class_dept = registration.class_course_dept or registration.department or "N/A"
 
-    prize_text = (event.prize_pool or "").replace("₹", "INR ").strip()
-    date_val = (
-        event.date.strftime("%d %b %Y")
-        if event.date
-        else ("15-16 Jan 2027 (Both Days)" if event.day == 0 else (event.date_display or day_text))
-    )
-    level_val = event.audience or day_text
-    if event.registration_fee is not None:
-        right_label_4 = "ENTRY FEE"
-        fee_float = float(event.registration_fee)
-        right_val_4 = "FREE" if fee_float == 0 else f"INR {int(fee_float) if fee_float.is_integer() else event.registration_fee}"
-    elif event.time:
-        right_label_4 = "TIME SLOT"
-        right_val_4 = event.time
-    else:
-        right_label_4 = "PRIZE"
-        right_val_4 = prize_text or "Official Competition"
-
-    fields = [
-        ("PARTICIPANT NAME", registration.full_name, "DEPARTMENT", registration.department),
-        ("EMAIL", registration.email, "LEVEL / SCHEDULE", level_val),
-        ("HOST CAMPUS", event.venue or settings.COLLEGE_NAME, "FEST SCHEDULE", date_val),
-        ("PRIZE", prize_text or "Official Pass", right_label_4, right_val_4),
+    y_cursor -= 26
+    info_rows = [
+        ("REFERENCE / TICKET ID", registration.ticket_id, neon_gold),
+        ("PARTICIPANT / LEAD", leader_name, text_white),
+        ("PARTICIPATION TYPE", f"{registration.get_registration_type_display()} (Team Size: {registration.team_size})", text_white),
+        ("INSTITUTION", institution[:54], text_white),
+        ("CLASS / COURSE / DEPT", f"{class_dept[:38]}" + (f" • Sem: {registration.semester}" if registration.semester else ""), text_white),
+        ("EMAIL / WHATSAPP", f"{leader_email} • {registration.leader_whatsapp or 'N/A'}", text_muted),
     ]
+    if registration.team_name:
+        info_rows.insert(2, ("TEAM NAME", registration.team_name, neon_pink))
+    if registration.transaction_id:
+        info_rows.append(("TRANSACTION / PAYMENT", f"{registration.transaction_id} ({registration.payment_status})", emerald))
 
-    for left_label, left_val, right_label, right_val in fields:
+    qr_size = 150
+    qr_x = card_x + card_w - qr_size - 32
+    qr_y = y_cursor - 138
+
+    for label, value, color in info_rows:
         pdf.setFillColor(text_muted)
         pdf.setFont("Helvetica-Bold", 8.5)
-        pdf.drawString(details_x, row_y, left_label)
-        pdf.drawString(col2_x, row_y, right_label)
+        pdf.drawString(card_x + 28, y_cursor, label)
+        y_cursor -= 15
+        pdf.setFillColor(color)
+        pdf.setFont("Helvetica-Bold", 11.5)
+        pdf.drawString(card_x + 28, y_cursor, str(value or "—")[:52])
+        y_cursor -= 22
 
+    # Team member roster list if multi-member
+    members = registration.team_members if isinstance(registration.team_members, list) else []
+    if members and y_cursor > card_y + 130:
+        y_cursor -= 6
+        pdf.setFillColor(neon_purple)
+        pdf.setFont("Helvetica-Bold", 9)
+        pdf.drawString(card_x + 28, y_cursor, "TEAM ROSTER")
+        y_cursor -= 15
         pdf.setFillColor(text_white)
-        pdf.setFont("Helvetica-Bold", 12)
-        pdf.drawString(details_x, row_y - 16, str(left_val)[:28])
-        pdf.drawString(col2_x, row_y - 16, str(right_val)[:28])
-        row_y -= 48
+        pdf.setFont("Helvetica", 9.5)
+        for idx, member in enumerate(members[:10], start=1):
+            if y_cursor < card_y + 70:
+                break
+            m_name = member.get("name", "") if isinstance(member, dict) else str(member)
+            m_extra = ""
+            if isinstance(member, dict) and (member.get("class_course_dept") or member.get("semester")):
+                parts = [p for p in [member.get("class_course_dept"), member.get("semester")] if p]
+                m_extra = f" ({' · '.join(parts)})"
+            pdf.drawString(card_x + 32, y_cursor, f"{idx}. {m_name}{m_extra}"[:68])
+            y_cursor -= 13
 
-    # Ticket ID + QR Box at bottom of card
-    bottom_y = card_y + 24
-    box_h = 156
+    # QR code box
     _draw_rounded_rect(
         pdf,
-        card_x + 24,
-        bottom_y,
-        card_w - 48,
-        box_h,
+        qr_x - 10,
+        qr_y - 10,
+        qr_size + 20,
+        qr_size + 42,
         12,
-        fill_color=panel_bg,
-        stroke_color=neon_cyan,
-        line_width=1,
+        fill_color=colors.white,
+        stroke_color=neon_purple,
+        line_width=1.2,
     )
+    if registration.qr_code:
+        try:
+            registration.qr_code.open("rb")
+            qr_bytes = io.BytesIO(registration.qr_code.read())
+            registration.qr_code.close()
+            pdf.drawImage(ImageReader(qr_bytes), qr_x, qr_y + 18, width=qr_size, height=qr_size)
+        except Exception:
+            pass
 
-    pdf.setFillColor(text_muted)
-    pdf.setFont("Helvetica-Bold", 9)
-    pdf.drawString(card_x + 42, bottom_y + box_h - 32, "UNIQUE TICKET ID")
+    pdf.setFillColor(colors.HexColor("#111827"))
+    pdf.setFont("Helvetica-Bold", 8.5)
+    pdf.drawCentredString(qr_x + qr_size / 2, qr_y + 2, "SCAN AT VENUE CHECK-IN")
 
-    pdf.setFillColor(neon_cyan)
-    pdf.setFont("Courier-Bold", 18)
-    pdf.drawString(card_x + 42, bottom_y + box_h - 58, registration.ticket_id)
-
-    pdf.setFillColor(text_muted)
-    pdf.setFont("Helvetica", 9)
-    pdf.drawString(card_x + 42, bottom_y + box_h - 86, "Present this QR pass at the event check-in desk.")
-    pdf.drawString(card_x + 42, bottom_y + box_h - 101, "Valid exclusively for the registered event shown above.")
-    pdf.drawString(
-        card_x + 42,
-        bottom_y + box_h - 122,
-        f"Issued: {registration.registration_date.strftime('%d %b %Y, %I:%M %p')}",
-    )
-
-    # QR Code Image
-    if registration.qr_code and Path(registration.qr_code.path).exists():
-        qr_img = Image.open(registration.qr_code.path)
-        qr_reader = ImageReader(qr_img)
-        qr_size = 120
-        qr_x = card_x + card_w - 42 - qr_size
-        qr_y = bottom_y + (box_h - qr_size) / 2
-        _draw_rounded_rect(pdf, qr_x - 6, qr_y - 6, qr_size + 12, qr_size + 12, 8, fill_color=colors.white)
-        pdf.drawImage(qr_reader, qr_x, qr_y, width=qr_size, height=qr_size)
-
-    # Footer note outside card
+    # Footer
+    footer_y = card_y + 26
     pdf.setFillColor(text_muted)
     pdf.setFont("Helvetica", 8.5)
-    pdf.drawCentredString(
-        page_w / 2,
-        104,
-        f"{settings.FEST_NAME} • {settings.COLLEGE_NAME} • Verify online at {settings.FRONTEND_URL}/ticket/{registration.ticket_id}",
+    pdf.drawString(
+        card_x + 28,
+        footer_y,
+        f"Present this digital pass & valid Institution ID Card at the {settings.COLLEGE_NAME} check-in desk.",
     )
+    pdf.setFillColor(neon_gold)
+    pdf.setFont("Helvetica-Bold", 8.5)
+    pdf.drawString(card_x + 28, footer_y - 14, f"Source: {registration.registration_source} • Official Pass")
 
     pdf.showPage()
     pdf.save()

@@ -4,6 +4,8 @@ import { MotionConfig } from "framer-motion";
 import ParticleScene from "./components/ParticleScene";
 import ScrollProgress from "./components/ScrollProgress";
 import ChatAssistant from "./components/ChatAssistant";
+import HeroAuthModal from "./components/HeroAuthModal";
+import { AuthProvider } from "./context/AuthContext";
 import HomePage from "./pages/HomePage";
 
 const EventsPage = lazy(() => import("./pages/EventsPage"));
@@ -15,10 +17,13 @@ const TeamPage = lazy(() => import("./pages/TeamPage"));
 const ContactPage = lazy(() => import("./pages/ContactPage"));
 const RegisterPage = lazy(() => import("./pages/RegisterPage"));
 const TicketPage = lazy(() => import("./pages/TicketPage"));
+const LoginPage = lazy(() => import("./pages/LoginPage"));
+const TeacherDashboardPage = lazy(() => import("./pages/TeacherDashboardPage"));
 
 function AppShell() {
   const location = useLocation();
   const isHome = location.pathname === "/";
+  const isDashboard = location.pathname.startsWith("/teacher/dashboard");
 
   useEffect(() => {
     if (location.hash) {
@@ -33,8 +38,9 @@ function AppShell() {
 
   return (
     <>
-      <ScrollProgress />
-      <ParticleScene showMorphModels={isHome} />
+      {!isDashboard && <ScrollProgress />}
+      {!isDashboard && <ParticleScene showMorphModels={isHome} />}
+      <HeroAuthModal />
       <Suspense fallback={<div className="min-h-screen bg-black" />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -45,15 +51,25 @@ function AppShell() {
           <Route path="/schedule" element={<SchedulePage />} />
           <Route path="/gallery" element={<GalleryPage />} />
           <Route path="/Gallery" element={<GalleryPage />} />
+          <Route path="/leaderboard" element={<Navigate to="/events?group=day1" replace />} />
+          <Route path="/leaderboard/:day" element={<Navigate to="/events?group=day1" replace />} />
+          <Route path="/winners" element={<Navigate to="/events?group=day1" replace />} />
+          <Route path="/winners/:day" element={<Navigate to="/events?group=day1" replace />} />
           <Route path="/sponsors" element={<SponsorsPage />} />
           <Route path="/team" element={<TeamPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/ticket/:ticketId" element={<TicketPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/teacher/dashboard" element={<TeacherDashboardPage />} />
+          <Route
+            path="/dashboard/teacher"
+            element={<Navigate to="/teacher/dashboard" replace />}
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-      <ChatAssistant />
+      {!isDashboard && <ChatAssistant />}
     </>
   );
 }
@@ -62,7 +78,9 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
-        <AppShell />
+        <AuthProvider>
+          <AppShell />
+        </AuthProvider>
       </BrowserRouter>
     </MotionConfig>
   );

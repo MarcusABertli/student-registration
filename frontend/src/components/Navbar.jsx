@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, Search, Ticket, X } from "lucide-react";
+import { LogOut, Menu, Search, Shield, Ticket, UserCheck, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useAuth } from "../context/AuthContext";
 import { FEST_CONFIG } from "../utils/festConfig";
 
 const NAV_LINKS = [
@@ -22,6 +23,20 @@ export default function Navbar() {
   const [ticketQuery, setTicketQuery] = useState("");
   const location = useLocation();
   const navigate = useNavigate();
+  const {
+    isParticipantAuthenticated,
+    isTeacher,
+    isStaff,
+    participant,
+    user,
+    visibilityConfig,
+    logout,
+  } = useAuth();
+
+  const showScheduleLink = Boolean(visibilityConfig?.schedule_visible);
+  const visibleNavLinks = NAV_LINKS.filter(
+    (item) => item.to !== "/schedule" || showScheduleLink
+  );
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -68,7 +83,7 @@ export default function Navbar() {
 
       {/* Center: Cognizance-style Horizontal Navigation Links */}
       <nav aria-label="Primary navigation" className="nav-center-section hidden lg:flex">
-        {NAV_LINKS.map((item) => {
+        {visibleNavLinks.map((item) => {
           const isActive =
             item.to === "/"
               ? location.pathname === "/"
@@ -85,7 +100,7 @@ export default function Navbar() {
         })}
       </nav>
 
-      {/* Right: Ticket Verify + Register Button + Mobile Menu Trigger */}
+      {/* Right: Ticket Verify + Auth/Dashboard/Register + Mobile Menu Trigger */}
       <div className="nav-right-section">
         <button
           type="button"
@@ -97,9 +112,42 @@ export default function Navbar() {
           <Ticket className="h-4 w-4" />
         </button>
 
-        <Link to="/register" className="menu-login-link-inline hidden sm:inline-block">
-          REGISTER
-        </Link>
+        {isTeacher || (isStaff && !isParticipantAuthenticated) ? (
+          <Link
+            to="/teacher/dashboard"
+            className="menu-login-link-inline hidden sm:inline-flex items-center gap-1.5"
+          >
+            <Shield className="h-3.5 w-3.5 text-[#fbb144]" />
+            <span>TEACHER</span>
+          </Link>
+        ) : isParticipantAuthenticated ? (
+          <div className="hidden sm:flex items-center gap-1.5">
+            <Link
+              to="/events"
+              className="menu-login-link-inline inline-flex items-center gap-1.5"
+              title={`Signed in as ${participant?.full_name}`}
+            >
+              <UserCheck className="h-3.5 w-3.5 text-emerald-300" />
+              <span className="max-w-[96px] truncate">{participant?.full_name?.split(" ")[0]}</span>
+            </Link>
+            <button
+              type="button"
+              onClick={logout}
+              title="Sign out"
+              aria-label="Sign out"
+              className="flex h-9 w-9 items-center justify-center rounded border border-white/20 bg-white/5 text-white/75 transition hover:border-rose-400 hover:text-rose-300"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : (
+          <Link
+            to="/register"
+            className="menu-login-link-inline hidden sm:inline-block"
+          >
+            REGISTER
+          </Link>
+        )}
 
         <button
           type="button"
@@ -144,7 +192,7 @@ export default function Navbar() {
         )}
       </AnimatePresence>
 
-      {/* Mobile Floating Obsidian Drawer (matches Cognizance .navbar__menu_container-links) */}
+      {/* Mobile Floating Obsidian Drawer */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
@@ -155,7 +203,7 @@ export default function Navbar() {
             className="mobile-drawer-panel fixed top-[84px] right-4 z-[200] flex max-h-[82vh] w-[290px] flex-col gap-4 overflow-y-auto p-6 lg:hidden"
           >
             <div className="flex flex-col gap-3">
-              {NAV_LINKS.map((item) => {
+              {visibleNavLinks.map((item) => {
                 const isActive =
                   item.to === "/"
                     ? location.pathname === "/"
@@ -192,12 +240,38 @@ export default function Navbar() {
               </button>
             </form>
 
-            <Link
-              to="/register"
-              className="w-full rounded border border-[#eacdff]/60 bg-[#8b2fd6] py-2.5 text-center font-display text-xs font-bold tracking-widest text-white uppercase transition hover:bg-[#9d45e6]"
-            >
-              Register Now
-            </Link>
+            {isTeacher || (isStaff && !isParticipantAuthenticated) ? (
+              <Link
+                to="/teacher/dashboard"
+                className="w-full rounded border border-[#eacdff]/60 bg-[#8b2fd6] py-2.5 text-center font-display text-xs font-bold tracking-widest text-white uppercase"
+              >
+                Teacher Dashboard ({user?.username})
+              </Link>
+            ) : isParticipantAuthenticated ? (
+              <div className="space-y-2">
+                <Link
+                  to="/events"
+                  className="block w-full rounded border border-emerald-400/50 bg-emerald-500/15 py-2.5 text-center font-display text-xs font-bold tracking-widest text-emerald-200 uppercase"
+                >
+                  Explore Events ({participant?.full_name?.split(" ")[0]})
+                </Link>
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="w-full rounded border border-white/20 py-2 font-tech text-xs text-rose-300 uppercase"
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <Link
+                to="/register"
+                onClick={() => setMobileOpen(false)}
+                className="block w-full rounded border border-[#eacdff]/60 bg-[#8b2fd6] py-2.5 text-center font-display text-xs font-bold tracking-widest text-white uppercase transition hover:bg-[#9d45e6]"
+              >
+                Register Now
+              </Link>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

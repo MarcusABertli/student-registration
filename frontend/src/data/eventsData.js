@@ -56,6 +56,120 @@ export const PROGRAM_SECTIONS = {
 };
 
 export const EVENT_VISUAL_META = {
+  "crispello-spell-bee": {
+    icon: "spellcheck",
+    categoryLabel: "English & Spelling",
+    accent: "gold",
+    poster: "/images/fest/event-literary.svg",
+  },
+  "bisquest": {
+    icon: "briefcase",
+    categoryLabel: "Business & Quiz",
+    accent: "purple",
+    poster: "/images/fest/event-quiz-biz.svg",
+  },
+  "webxcelerate-ai-techblizt": {
+    icon: "cpu",
+    categoryLabel: "Tech Innovation",
+    accent: "cyan",
+    poster: "/images/fest/event-robotics.webp",
+  },
+  "mind-matters": {
+    icon: "brain",
+    categoryLabel: "Analytical & Logic",
+    accent: "purple",
+    poster: "/images/fest/event-quiz-biz.svg",
+  },
+  "freeze-it": {
+    icon: "sparkles",
+    categoryLabel: "Dance & Freeze",
+    accent: "pink",
+    poster: "/images/fest/event-cultural.webp",
+  },
+  "group-dance-dance-damakka": {
+    icon: "flame",
+    categoryLabel: "Group Dance",
+    accent: "gold",
+    poster: "/images/fest/event-cultural.webp",
+  },
+  "rhythm-warriors-music-band": {
+    icon: "music",
+    categoryLabel: "Live Band",
+    accent: "purple",
+    poster: "/images/fest/event-music.svg",
+  },
+  "football-5s": {
+    icon: "trophy",
+    categoryLabel: "Sports • 5s Football",
+    accent: "emerald",
+    poster: "/images/fest/event-sports.webp",
+  },
+  "synergy-360-best-management-team": {
+    icon: "award",
+    categoryLabel: "Management",
+    accent: "gold",
+    poster: "/images/fest/event-strategy.svg",
+  },
+  "pitch-mind-ai-techvortex": {
+    icon: "terminal",
+    categoryLabel: "Tech Challenge",
+    accent: "cyan",
+    poster: "/images/fest/event-robotics.webp",
+  },
+  "spot-choreography": {
+    icon: "footprints",
+    categoryLabel: "Spot Dance",
+    accent: "pink",
+    poster: "/images/fest/event-cultural.webp",
+  },
+  "fashion-fiesta": {
+    icon: "crown",
+    categoryLabel: "Fashion & Runway",
+    accent: "gold",
+    poster: "/images/fest/event-arts.webp",
+  },
+  "group-dance-beat-blast": {
+    icon: "flame",
+    categoryLabel: "Group Dance",
+    accent: "purple",
+    poster: "/images/fest/event-cultural.webp",
+  },
+  "mindscape": {
+    icon: "brain",
+    categoryLabel: "Psychology & Logic",
+    accent: "cyan",
+    poster: "/images/fest/event-quiz-biz.svg",
+  },
+  "ipl-auction": {
+    icon: "gavel",
+    categoryLabel: "Strategy & Bidding",
+    accent: "gold",
+    poster: "/images/fest/event-strategy.svg",
+  },
+  "football-inferno-5s": {
+    icon: "trophy",
+    categoryLabel: "Sports • 5s Football",
+    accent: "emerald",
+    poster: "/images/fest/event-sports.webp",
+  },
+  "e-games-arena": {
+    icon: "gamepad",
+    categoryLabel: "E-Gaming",
+    accent: "cyan",
+    poster: "/images/fest/event-sports.webp",
+  },
+  "music-band-collegiate": {
+    icon: "music",
+    categoryLabel: "Live Band",
+    accent: "gold",
+    poster: "/images/fest/event-music.svg",
+  },
+  "cinemix": {
+    icon: "clapperboard",
+    categoryLabel: "Cinematic Remix",
+    accent: "pink",
+    poster: "/images/fest/event-media.svg",
+  },
   "1:CRISPELLO": {
     icon: "spellcheck",
     categoryLabel: "English & Spelling",
@@ -250,12 +364,51 @@ export function formatEventDayLabel(event) {
   return `Day 0${event.day}`;
 }
 
+export function formatEventAudienceLabel(event) {
+  if (!event) return "";
+  if (Number(event.day) === 1) return "School";
+  if (Number(event.day) === 2) return "College";
+  return "Open";
+}
+
+export function formatEventTeamBadge(event) {
+  if (!event) return "";
+  const mode = String(event.registration_mode || "").toUpperCase();
+  if (mode === "NONE") return "Selected Only";
+  if (mode === "SOLO") return "Individual";
+  if (mode === "DUAL") {
+    return `Solo / Team (${event.min_team_size || 2}–${event.max_team_size || 4})`;
+  }
+  if (mode === "TEAM") {
+    if (event.is_fixed_team_size && event.min_team_size) {
+      return `Team (${event.min_team_size})`;
+    }
+    if (event.min_team_size && event.max_team_size) {
+      return `Team (${event.min_team_size}–${event.max_team_size})`;
+    }
+  }
+  return event.team_size || "Team";
+}
+
+export function hasEventFee(event) {
+  if (!event) return false;
+  const raw = event.registration_fee;
+  if (raw === null || raw === undefined || raw === "") return false;
+  const num = Number(raw);
+  return !Number.isNaN(num) && num >= 0;
+}
+
 export function formatEventFee(event) {
   if (!event) return "";
   const raw = event.registration_fee;
-  if (raw === null || raw === undefined || raw === "") return "TBA";
+  if (raw === null || raw === undefined || raw === "") {
+    const cleanNote = String(event.fee_note || "").replace(/₹/g, "").trim();
+    return cleanNote || "To be announced";
+  }
   const num = Number(raw);
-  if (Number.isNaN(num)) return String(raw);
+  if (Number.isNaN(num)) {
+    return String(raw).replace(/₹/g, "").trim();
+  }
   return num === 0 ? "Free Entry" : `₹${num.toFixed(0)}`;
 }
 
@@ -411,6 +564,9 @@ export function getEventVisualMeta(event) {
       poster: "/images/fest/event-cultural.webp",
     };
   }
+  if (event.slug && EVENT_VISUAL_META[event.slug]) {
+    return EVENT_VISUAL_META[event.slug];
+  }
   const key = `${Number(event.day)}:${(event.event_name || "").toUpperCase().trim()}`;
   if (EVENT_VISUAL_META[key]) return EVENT_VISUAL_META[key];
 
@@ -422,11 +578,20 @@ export function getEventVisualMeta(event) {
   };
 }
 
+function compareEventsByOrder(a, b) {
+  const orderDiff = Number(a?.display_order ?? 999) - Number(b?.display_order ?? 999);
+  if (orderDiff !== 0) return orderDiff;
+  const dayDiff = Number(a?.day ?? 0) - Number(b?.day ?? 0);
+  if (dayDiff !== 0) return dayDiff;
+  return Number(a?.id ?? 0) - Number(b?.id ?? 0);
+}
+
 export function groupOfficialEvents(events = []) {
+  const sorted = [...events].sort(compareEventsByOrder);
   return {
-    interSchool: events.filter((ev) => ev.program_group === "inter_school" || (ev.day === 1 && !ev.program_group)),
-    interCollegiate: events.filter((ev) => ev.program_group === "inter_collegiate" || (ev.day === 2 && !ev.program_group)),
-    otherCompetitions: events.filter((ev) => ev.program_group === "other_competitions"),
-    creativeCompetitions: events.filter((ev) => ev.program_group === "creative_competitions"),
+    interSchool: sorted.filter((ev) => ev.program_group === "inter_school" || (ev.day === 1 && !ev.program_group)),
+    interCollegiate: sorted.filter((ev) => ev.program_group === "inter_collegiate" || (ev.day === 2 && !ev.program_group)),
+    otherCompetitions: sorted.filter((ev) => ev.program_group === "other_competitions"),
+    creativeCompetitions: sorted.filter((ev) => ev.program_group === "creative_competitions"),
   };
 }
