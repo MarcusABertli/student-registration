@@ -55,14 +55,14 @@ export default function PartnersSection() {
           ))}
         </div>
 
-        <div className="mt-4 flex flex-wrap justify-center gap-4">
+        {/*<div className="mt-4 flex flex-wrap justify-center gap-4">
           <Link to="/events" className="landing-event-button">
             Explore Events
           </Link>
           <Link to="/sponsors" className="event-know-more-btn">
             View All Sponsors
           </Link>
-        </div>
+        </div>*/}
       </div>
     </section>
   );

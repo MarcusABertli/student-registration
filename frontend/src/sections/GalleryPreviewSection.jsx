@@ -32,7 +32,7 @@ export default function GalleryPreviewSection() {
     <section id="gallery" className="relative z-[2] w-full scroll-mt-24 py-14">
       <div className="section-heading-wrapper">
         <div className="section-heading-text-group">
-          <span className="section-heading-subtext">CAMPUS &amp; ARENA</span>
+          {/*<span className="section-heading-subtext">CAMPUS &amp; ARENA</span>*/}
           <h2 className="section-heading-text">GALLERY</h2>
         </div>
         <div className="section-heading-line" />

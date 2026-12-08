@@ -17,14 +17,14 @@ export default function AboutSection() {
           <div className="about-divider" />
           <p className="about-description">{FEST_CONFIG.aboutPlaceholder}</p>
 
-          <h3 className="about-theme-title">{FEST_CONFIG.tagline}</h3>
+          {/*<h3 className="about-theme-title">{FEST_CONFIG.tagline}</h3>
           <div className="about-divider" />
           <p className="about-theme-description">
             From Day 01 Inter-School Competitions for High School &amp; Higher Secondary students to
             Day 02 Inter-Collegiate Level Competitions for Undergraduate &amp; Postgraduate talent,
             plus Football 5s, E-Games, Creative Competitions, Fun Zone, and Live Musical Performances
             with DJ Sibin, Thekkinkadu Band, Attam Kalasamithy, and Jassi Gift.
-          </p>
+          </p>*/}
         </div>
 
         {/* Right-hand viewport reserved for the morphed 3D VIBRANZA Event Logo */}

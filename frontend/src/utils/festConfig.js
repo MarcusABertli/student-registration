@@ -20,8 +20,8 @@ export const FEST_CONFIG = {
   datesNumeric: "15-01-2027 & 16-01-2027",
   venueShort: "Christ College Campus, Vizhinjam",
   address: "Christ College, Vizhinjam, Thiruvananthapuram, Kerala 695521",
-  designedBy: "Web Design Club, Christ College Vizhinjam",
-  associationLine: "In Association with [Partner / Association Name]",
+  designedBy: "Gaming and Web Design Club, Christ College Vizhinjam",
+  associationLine: "In Association with Marcus A Bertli",
   aboutPlaceholder:
     "VIBRANZA 2027 is the flagship two-day festival hosted by Christ College Vizhinjam, Thiruvananthapuram, Kerala on 15 & 16 January 2027—bringing together Inter-School Competitions on Day 01, Inter-Collegiate Level Competitions on Day 02, Other & Creative Competitions, Fun Zone activities, and electrifying Live Musical Performances.",
   logoBadge: "/images/ccv-badge.png",
@@ -118,12 +118,13 @@ export const FEST_CONFIG = {
   ],
 
   contact: {
-    email: "vibranze27@christcollege.edu.in",
-    phone: "+91 98470 27027",
+    email: "ccvvibranza2027@gmail.com",
+    phone: "+91 95269 59525",
     hours: "Christ College Vizhinjam • Campus Help Desk",
     instagram: "https://instagram.com",
     youtube: "https://youtube.com",
     linkedin: "https://linkedin.com",
     twitter: "https://x.com",
+    web:"http://www.ccv.ac.in/"
   },
 };

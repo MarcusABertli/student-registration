@@ -73,6 +73,12 @@ export default function ContactPage() {
                 <Clock className="h-4 w-4 shrink-0 text-[#b75ff6]" />
                 <span>{FEST_CONFIG.contact.hours}</span>
               </p>
+              <p className="flex items-center gap-3">
+                <ExternalLink className="h-4 w-4 shrink-0 text-[#b75ff6]" />
+                <a href={FEST_CONFIG.contact.web} target="_blank" rel="noreferrer" className="hover:text-[#b75ff6]">
+                  {FEST_CONFIG.contact.web}
+                </a>
+              </p>
             </div>
 
             <a
@@ -93,7 +99,7 @@ export default function ContactPage() {
               REACH THE ORGANISING DESK
             </h2>
             <p className="mt-2 text-sm text-white/65">
-              Questions on school or college team registrations, event details, or sponsorships?
+              Questions on school or college team registrations, event details?
               Send a message below.
             </p>
 

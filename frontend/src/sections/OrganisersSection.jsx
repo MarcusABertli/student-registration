@@ -87,7 +87,7 @@ export default function OrganisersSection() {
       {/* All 22 Event Committees */}
       <div>
         <p className="mb-4 px-[8vw] text-right font-tech text-xs tracking-[0.2em] text-[#fbb144] uppercase">
-          22 EVENT COMMITTEES · FACULTY IN-CHARGES
+          EVENT COMMITTEES · FACULTY IN-CHARGES
         </p>
         <div className="organisers-marquee-viewport marquee-fade-mask border-y border-white/10 bg-[#06040a]/80 py-6">
           <div className="organisers-track-rtl gap-10 px-5" style={{ animationDuration: "105s" }}>

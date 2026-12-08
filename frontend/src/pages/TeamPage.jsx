@@ -101,7 +101,7 @@ export default function TeamPage() {
 
           {/* Tier 4: All 22 Event Committees */}
           <h2 className="mt-14 mb-6 font-display text-xl font-bold tracking-wider text-white uppercase">
-            EVENT COMMITTEE IN-CHARGES (22 COMMITTEES)
+            EVENT COMMITTEE IN-CHARGES
           </h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {FEST_COMMITTEES.map((c) => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+/*import { useState } from "react";
 import { FEST_CONFIG } from "../utils/festConfig";
 
 export default function FaqSection() {
@@ -40,4 +40,4 @@ export default function FaqSection() {
       </div>
     </section>
   );
-}
+}*/

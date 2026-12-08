@@ -72,10 +72,10 @@ export default function ScheduleSection({
       <div id="day-competitions" className="mx-auto max-w-[1380px] scroll-mt-24 px-4 sm:px-[6vw]">
         {/* Quick Program Jump Bar */}
         <div className="mb-8 flex flex-wrap items-center gap-2">
-          <span className="mr-1 inline-flex items-center gap-1.5 font-tech text-[11px] font-bold tracking-widest text-white/55 uppercase">
+          {/*<span className="mr-1 inline-flex items-center gap-1.5 font-tech text-[11px] font-bold tracking-widest text-white/55 uppercase">
             <Layers className="h-3.5 w-3.5 text-[#b75ff6]" />
             Jump To:
-          </span>
+          </span>*/}
           {jumpLinks.map((item) => (
             <a
               key={item.href}

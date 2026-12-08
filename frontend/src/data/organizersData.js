@@ -259,21 +259,6 @@ export const CORE_ORGANIZERS = EVENT_FACULTY_COORDINATORS;
 // Row 2 Marquee & Structured Section: All 22 Event Committees from Committe incharges (2).docx
 export const FEST_COMMITTEES = [
   {
-    no: 1,
-    committee: "Overall Coordination & Administration",
-    faculty: "Dr Shain R J",
-    roleNote: "Committee 01 · Faculty In-charge",
-    initials: "SR",
-    photo: "/images/organizers/dr-shain-rj.webp",
-    members: [
-      {
-        name: "Dr Shain R J",
-        initials: "SR",
-        photo: "/images/organizers/dr-shain-rj.webp",
-      },
-    ],
-  },
-  {
     no: 2,
     committee: "Finance & Budget",
     faculty: "Mr Umesh Sir SR",

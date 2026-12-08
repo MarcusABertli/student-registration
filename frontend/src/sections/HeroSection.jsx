@@ -26,7 +26,7 @@ export default function HeroSection({ onExploreEvents }) {
           <span className="hero-technogenesis">
             <span className="block">{FEST_CONFIG.heroSubtitle}</span>
             <span className="hero-college-line block whitespace-nowrap text-[#b75ff6]/90">
-              {FEST_CONFIG.collegeShort}
+              {/*FEST_CONFIG.collegeShort}*/}
             </span>
           </span>
         </h1>

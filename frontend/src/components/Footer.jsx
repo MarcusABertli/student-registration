@@ -25,7 +25,7 @@ export default function Footer() {
           </h2>
 
           <div className="footer-cta-row">
-            {isParticipantAuthenticated ? (
+            {/*isParticipantAuthenticated ? (
               <Link to="/events" className="footer-book-btn">
                 EXPLORE EVENTS
               </Link>
@@ -33,11 +33,11 @@ export default function Footer() {
               <Link to="/register" className="footer-book-btn">
                 REGISTER NOW
               </Link>
-            )}
+            )}*/}
 
             <div className="footer-socials">
               <span className="font-display text-xs font-semibold tracking-wider text-white uppercase sm:text-sm">
-                CONTACT US ON:
+                SOCIAL MEDIA:
               </span>
               <div className="flex items-center gap-4 text-white">
                 <a
@@ -58,7 +58,7 @@ export default function Footer() {
                 >
                   <Youtube className="h-4 w-4" />
                 </a>
-                <a
+                {/*<a
                   href={FEST_CONFIG.contact.twitter}
                   target="_blank"
                   rel="noreferrer"
@@ -75,7 +75,7 @@ export default function Footer() {
                   className="transition hover:text-[#b75ff6]"
                 >
                   <Linkedin className="h-4 w-4" />
-                </a>
+                </a>*/}
               </div>
             </div>
           </div>

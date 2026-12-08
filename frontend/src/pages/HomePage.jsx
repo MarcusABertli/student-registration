@@ -12,7 +12,7 @@ import LiveMusicalSection from "../sections/LiveMusicalSection";
 import OrganisersSection from "../sections/OrganisersSection";
 import PartnersSection from "../sections/PartnersSection";
 import GalleryPreviewSection from "../sections/GalleryPreviewSection";
-import FaqSection from "../sections/FaqSection";
+//import FaqSection from "../sections/FaqSection";
 import { useEventsData } from "../hooks/useEventsData";
 import { initSmoothWheelScroll, prefersReducedMotion } from "../utils/animations";
 
@@ -126,7 +126,7 @@ export default function HomePage() {
           <OrganisersSection />
           <PartnersSection />
           <GalleryPreviewSection />
-          <FaqSection />
+          {/*<FaqSection />*/}
         </div>
       </main>
 

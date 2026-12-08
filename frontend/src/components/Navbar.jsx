@@ -71,12 +71,12 @@ export default function Navbar() {
           />
           <div className="min-w-0">
             <span className="nav-center-text block truncate">
-              {FEST_CONFIG.collegeShort}
+              {/*FEST_CONFIG.collegeShort*/}
             </span>
-            <span className="nav-center-subtext truncate">
-              {FEST_CONFIG.festName} · {FEST_CONFIG.heroMainPrefix}
+            {/*<span className="nav-center-subtext truncate">
+              {/*FEST_CONFIG.festName} · {FEST_CONFIG.heroMainPrefix}
               {FEST_CONFIG.heroMainRest}
-            </span>
+            </span>*/}
           </div>
         </Link>
       </div>
@@ -145,7 +145,7 @@ export default function Navbar() {
             to="/register"
             className="menu-login-link-inline hidden sm:inline-block"
           >
-            REGISTER
+            VERIFY
           </Link>
         )}
 
