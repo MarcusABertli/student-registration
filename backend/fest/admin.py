@@ -88,7 +88,6 @@ class IndividualWinnerInline(admin.TabularInline):
         return "—"
 
 
-@admin.register(Participant)
 class ParticipantAdmin(admin.ModelAdmin):
     list_display = (
         "full_name",
@@ -114,7 +113,6 @@ class ParticipantAdmin(admin.ModelAdmin):
         return obj._reg_count
 
 
-@admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
     list_display = (
         "event_name",
@@ -131,7 +129,7 @@ class EventAdmin(admin.ModelAdmin):
     )
     list_filter = ("day", "category", "participation_type", "is_visible", "is_registration_open")
     search_fields = ("event_name", "title", "venue", "committee_name")
-    prepopulated_fields = {"slug": ("event_name",)}
+    exclude = ("slug",)
     ordering = ("display_order", "day", "id")
     inlines = [IndividualWinnerInline]
 
@@ -180,7 +178,6 @@ class RegistrationAdmin(admin.ModelAdmin):
         "payment_status",
         "registration_status",
         "attendance_status",
-        "checked_in_at",
     )
     list_filter = (
         "event",
@@ -189,7 +186,6 @@ class RegistrationAdmin(admin.ModelAdmin):
         "payment_status",
         "registration_status",
         "attendance_status",
-        "is_deleted",
     )
     search_fields = (
         "ticket_id",
@@ -200,6 +196,16 @@ class RegistrationAdmin(admin.ModelAdmin):
         "payment_reference",
     )
     readonly_fields = ("ticket_id", "qr_token", "registration_date", "created_at")
+    exclude = (
+        "participant",
+        "checked_in_at",
+        "checked_in_by",
+        "registered_by_staff",
+        "is_deleted",
+        "deleted_at",
+        "deleted_by",
+        "deletion_reason",
+    )
 
     @admin.display(description="Participant / Team")
     def participant_or_team(self, obj):
@@ -225,20 +231,22 @@ class StaffAdmin(admin.ModelAdmin):
 
         class Meta:
             model = Staff
-            fields = "__all__"
+            exclude = (
+                "user",
+                "full_name",
+                "phone_number",
+                "department",
+                "role",
+            )
 
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
-            self.fields["user"].required = False
-            self.fields["user"].help_text = (
-                "Optional when creating: leave blank and fill Login Username / Email + Dashboard Password below to auto-create the login account."
-            )
             if self.instance and self.instance.pk and self.instance.user_id:
                 self.fields["login_username"].initial = self.instance.user.username
 
         def clean(self):
             cleaned = super().clean()
-            user = cleaned.get("user")
+            user = self.instance.user if self.instance and self.instance.pk else None
             username = (cleaned.get("login_username") or "").strip()
             email = (cleaned.get("email") or "").strip().lower()
             password = cleaned.get("login_password") or ""
@@ -246,7 +254,7 @@ class StaffAdmin(admin.ModelAdmin):
             if not user:
                 if not username and not email:
                     raise forms.ValidationError(
-                        "Provide either an existing User, or enter a Login Username / Email and Dashboard Password."
+                        "Enter a Login Username / Email and Dashboard Password."
                     )
                 if not password:
                     raise forms.ValidationError(
@@ -256,23 +264,20 @@ class StaffAdmin(admin.ModelAdmin):
                 candidate_username = username or email
                 if User.objects.filter(username=candidate_username).exists():
                     raise forms.ValidationError(
-                        {"login_username": f"A user with username '{candidate_username}' already exists. Select them in the User dropdown instead."}
+                        {"login_username": f"A user with username '{candidate_username}' already exists."}
                     )
             return cleaned
 
     form = StaffAdminForm
     list_display = (
-        "full_name",
         "username_display",
         "email",
-        "role",
-        "department",
         "committee_name",
         "is_active",
         "assigned_events_list",
     )
-    list_filter = ("role", "is_active", "department")
-    search_fields = ("full_name", "email", "user__username", "department", "committee_name")
+    list_filter = ("is_active",)
+    search_fields = ("email", "user__username", "committee_name")
     filter_horizontal = ("assigned_events",)
 
     @admin.display(description="Username")
@@ -412,7 +417,6 @@ class SiteConfigurationAdmin(admin.ModelAdmin):
     readonly_fields = ("updated_at",)
 
 
-@admin.register(TeamStanding)
 class TeamStandingAdmin(admin.ModelAdmin):
     list_display = (
         "logo_preview",
@@ -449,7 +453,6 @@ class TeamStandingAdmin(admin.ModelAdmin):
         queryset.update(is_published=False)
 
 
-@admin.register(TeamMatch)
 class TeamMatchAdmin(admin.ModelAdmin):
     list_display = (
         "day",
@@ -475,7 +478,6 @@ class TeamMatchAdmin(admin.ModelAdmin):
     ordering = ("day", "display_order", "-updated_at")
 
 
-@admin.register(IndividualWinner)
 class IndividualWinnerAdmin(admin.ModelAdmin):
     list_display = (
         "photo_preview",
