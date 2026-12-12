@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { FEST_CONFIG } from "../utils/festConfig";
 import { useSiteAssets } from "../hooks/useSiteAssets";
+import { HERO_FRAMES } from "../assets/heroFrames";
 
 /**
  * VIBRANZA hero — scroll-scrubbed frame sequence (3d-scroll-website skill).
@@ -10,9 +11,9 @@ import { useSiteAssets } from "../hooks/useSiteAssets";
  * ParticleScene (App.jsx) stays as the ambient background layer.
  */
 const FRAME_COUNT = 61;
+// Embedded frames ship with the code; Django-uploaded assets override if present.
 const frameSrc = (assets, i) =>
-  assets?.[`hero-frame-${String(i + 1).padStart(2, "0")}`] ||
-  `/hero-frames/frame_${String(i + 1).padStart(4, "0")}.jpg`;
+  assets?.[`hero-frame-${String(i + 1).padStart(2, "0")}`] || HERO_FRAMES[i];
 
 const CARDS = [
   { id: "day1", show: 0.3, hide: 0.56, eyebrow: "DAY 01 — 15 JAN 2027", title: "Inter-School Competitions", body: "Crispello, BizQuest, WebXcelerate AI, Mind Matters, Freeze It, Dance Dhammakka and Rhythm Warriors — closing with DJ Night." },
@@ -34,7 +35,7 @@ export default function VibranzaHeroScroll({ onExploreEvents }) {
 
   // Preload every frame before scrubbing (loading bar reflects real progress)
   useEffect(() => {
-    if (reduced || assets === null) return undefined;
+    if (reduced) return undefined;
     let cancelled = false;
     let done = 0;
     framesRef.current = Array.from({ length: FRAME_COUNT }, (_, i) => {
@@ -111,7 +112,7 @@ export default function VibranzaHeroScroll({ onExploreEvents }) {
   if (reduced) {
     return (
       <section id="hero" className="vhero vhero--static">
-        <video className="vhero-video" src={assets?.["hero-video"] || "/video/vibranza-hero.mp4"} poster={assets?.["hero-poster"] || "/video/vibranza-hero-poster.jpg"} autoPlay muted loop playsInline />
+        <img className="vhero-video" src={assets?.["hero-poster"] || HERO_FRAMES[30]} alt="" aria-hidden="true" />
         <HeroTitle />
       </section>
     );

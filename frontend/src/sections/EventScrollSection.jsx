@@ -5,32 +5,7 @@ import { useSiteAssets } from "../hooks/useSiteAssets";
  * One-by-one scroll sequence (like the reference site's hero scroll),
  * but each panel shows a VIBRANZA event's details over a hero photo from Marcus's WebP pack instead of a hero name.
  */
-const PHOTOS = [
-  "/heroes/01.webp",
-  "/heroes/02.webp",
-  "/heroes/03.webp",
-  "/heroes/04.webp",
-  "/heroes/05.webp",
-  "/heroes/06.webp",
-  "/heroes/07.webp",
-  "/heroes/08.webp",
-  "/heroes/09.webp",
-  "/heroes/10.webp",
-  "/heroes/11.webp",
-  "/heroes/12.webp",
-  "/heroes/13.webp",
-  "/heroes/14.webp",
-  "/heroes/15.webp",
-  "/heroes/16.webp",
-  "/heroes/17.webp",
-  "/heroes/18.webp",
-  "/heroes/19.webp",
-  "/heroes/20.webp",
-  "/heroes/21.webp",
-  "/heroes/22.webp",
-  "/heroes/23.webp",
-  "/heroes/24.webp",
-];
+const PHOTOS = [];
 
 const dayLabel = (day) => (day === 1 ? "DAY 01 · SCHOOL LEVEL · 15 JAN" : day === 2 ? "DAY 02 · COLLEGE LEVEL · 16 JAN" : "BOTH DAYS · 15 & 16 JAN");
 
@@ -39,7 +14,13 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
   const tickingRef = useRef(false);
   const [active, setActive] = useState(0);
   const assets = useSiteAssets();
-  const photos = PHOTOS.map((fallback, i) => assets?.[`hero-photo-${String(i + 1).padStart(2, "0")}`] || fallback);
+  const [embeddedPhotos, setEmbeddedPhotos] = useState([]);
+  useEffect(() => {
+    let active = true;
+    import("../assets/heroPhotos").then((m) => { if (active) setEmbeddedPhotos(m.HERO_PHOTOS); });
+    return () => { active = false; };
+  }, []);
+  const photos = embeddedPhotos.map((fallback, i) => assets?.[`hero-photo-${String(i + 1).padStart(2, "0")}`] || fallback);
 
   useEffect(() => {
     if (!events.length) return undefined;
