@@ -4,8 +4,9 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import EventModal from "../components/EventModal";
-import HeroSection from "../sections/HeroSection";
+import VibranzaHeroScroll from "../sections/VibranzaHeroScroll";
 import AboutSection from "../sections/AboutSection";
+import EventScrollSection from "../sections/EventScrollSection";
 import ScheduleSection from "../sections/ScheduleSection";
 import BothDaysProgramsSection from "../sections/BothDaysProgramsSection";
 import LiveMusicalSection from "../sections/LiveMusicalSection";
@@ -106,7 +107,8 @@ export default function HomePage() {
       <Navbar />
 
       <main className="relative z-[2] flex flex-col justify-between overflow-x-clip">
-        <HeroSection onExploreEvents={handleExploreEvents} />
+        <VibranzaHeroScroll onExploreEvents={handleExploreEvents} />
+        <EventScrollSection events={events} onSelectEvent={setActiveEvent} />
         <AboutSection />
 
         <div className="relative z-[2] flex flex-col">

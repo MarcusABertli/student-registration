@@ -23,3 +23,9 @@ frontend/.env
 Thumbs.db
 .vscode/
 .idea/
+
+# Site media is uploaded via Django admin (SiteMediaAsset), not committed
+frontend/public/hero-frames/
+frontend/public/heroes/
+frontend/public/video/
+backend/media/

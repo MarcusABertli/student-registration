@@ -900,3 +900,38 @@ class EmailOTP(models.Model):
 
     def __str__(self) -> str:
         return f"OTP({self.email}, {self.purpose})"
+
+
+class SiteMediaAsset(models.Model):
+    """Images/video for the public site, uploaded through Django admin.
+
+    Keys used by the frontend:
+      hero-frame-01..61  scroll-scrubbed hero frames
+      hero-photo-01..24  event-scroll hero photos
+      hero-video, hero-poster
+    """
+
+    KIND_HERO_FRAME = "HERO_FRAME"
+    KIND_HERO_PHOTO = "HERO_PHOTO"
+    KIND_VIDEO = "VIDEO"
+    KIND_OTHER = "OTHER"
+    KIND_CHOICES = [
+        (KIND_HERO_FRAME, "Hero frame (scroll sequence)"),
+        (KIND_HERO_PHOTO, "Hero photo (event scroll)"),
+        (KIND_VIDEO, "Video"),
+        (KIND_OTHER, "Other"),
+    ]
+
+    key = models.SlugField(max_length=80, unique=True)
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES, default=KIND_OTHER)
+    file = models.FileField(upload_to="site_assets/")
+    order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["kind", "order", "key"]
+
+    def __str__(self) -> str:
+        return self.key
