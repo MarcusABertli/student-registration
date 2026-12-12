@@ -19,6 +19,7 @@ class Command(BaseCommand):
         parser.add_argument("--frames-dir")
         parser.add_argument("--photos-dir")
         parser.add_argument("--video-dir")
+        parser.add_argument("--site-assets-dir", help="Flat folder from vibranza-site-assets.zip (media/site_assets)")
 
     def _upsert(self, key, kind, order, path):
         asset, _ = SiteMediaAsset.objects.get_or_create(key=key)
@@ -49,4 +50,24 @@ class Command(BaseCommand):
             if poster.exists():
                 self._upsert("hero-poster", SiteMediaAsset.KIND_OTHER, 0, poster)
                 count += 1
+        if opts["site_assets_dir"]:
+            folder = Path(opts["site_assets_dir"])
+            for i in range(1, 62):
+                path = folder / f"frame_{i:04d}.jpg"
+                if path.exists():
+                    self._upsert(f"hero-frame-{i:02d}", SiteMediaAsset.KIND_HERO_FRAME, i, path)
+                    count += 1
+            for i in range(1, 25):
+                path = folder / f"{i:02d}.webp"
+                if path.exists():
+                    self._upsert(f"hero-photo-{i:02d}", SiteMediaAsset.KIND_HERO_PHOTO, i, path)
+                    count += 1
+            for key, name, kind in [
+                ("hero-video", "vibranza-hero.mp4", SiteMediaAsset.KIND_VIDEO),
+                ("hero-poster", "vibranza-hero-poster.jpg", SiteMediaAsset.KIND_OTHER),
+            ]:
+                path = folder / name
+                if path.exists():
+                    self._upsert(key, kind, 0, path)
+                    count += 1
         self.stdout.write(self.style.SUCCESS(f"Seeded {count} site assets"))
