@@ -1,98 +1,395 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { AnimatePresence, motion } from "framer-motion";
-import { Calendar, Radio, Sparkles, X } from "lucide-react";
-import HudEventCard from "../components/HudEventCard";
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Disc3,
+  Music2,
+  Radio,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { LIVE_MUSICAL_SHOWCASES } from "../data/eventsData";
 import { FEST_CONFIG } from "../utils/festConfig";
 import { prefersReducedMotion } from "../utils/animations";
 import { triggerWheelHaptic } from "../utils/haptics";
 
-const mod = (n, m) => ((n % m) + m) % m;
+gsap.registerPlugin(ScrollTrigger);
 
-function shortestCircularDelta(fromPos, toIndex, length) {
-  if (!length) return 0;
-  let d = mod(toIndex - mod(fromPos, length), length);
-  if (d > length / 2) d -= length;
-  return d;
+function ConcertShowcaseCard({ show, reversed = false, onSelect }) {
+  const cardRef = useRef(null);
+  const posterRef = useRef(null);
+  const isGold = show.accent === "gold";
+  const verticalChars = (show.day === 1 ? "PROSHOW01" : "MEGAFINALE").split("");
+
+  useEffect(() => {
+    if (prefersReducedMotion() || !cardRef.current || !posterRef.current) return undefined;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        posterRef.current,
+        { y: 12 },
+        {
+          y: -12,
+          ease: "none",
+          scrollTrigger: {
+            trigger: cardRef.current,
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 0.6,
+          },
+        }
+      );
+    }, cardRef);
+
+    return () => ctx.revert();
+  }, []);
+
+  return (
+    <article
+      ref={cardRef}
+      onClick={() => onSelect?.(show)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect?.(show);
+        }
+      }}
+      className="cogni-card-wrapper is-yellow-pop-frame group relative flex !h-full flex-col overflow-hidden p-6 pt-8 shadow-2xl backdrop-blur-md lg:p-7 lg:pt-9"
+    >
+      {/* Cognizance Event Card Yellow Glow & Doomsday Ambient Field */}
+      <div className="cogni-hover-glow-top" aria-hidden="true" />
+      <div className="cogni-hover-glow-bottom" aria-hidden="true" />
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute -top-24 ${
+          reversed ? "-left-24" : "-right-24"
+        } h-80 w-80 rounded-full blur-3xl ${
+          isGold
+            ? "bg-[radial-gradient(circle,rgba(250,199,56,0.2)_0%,rgba(0,255,156,0.1)_48%,transparent_72%)]"
+            : "bg-[radial-gradient(circle,rgba(0,255,156,0.22)_0%,rgba(250,199,56,0.1)_48%,transparent_72%)]"
+        }`}
+      />
+
+      {/* Top Centered Notched Event Card Tab */}
+      <div className="pointer-events-none absolute top-0 left-1/2 z-20 -translate-x-1/2">
+        <span
+          className="inline-block border-x border-b border-[#00ff9c]/45 bg-[#02120b] px-5 py-1 font-['Orbitron',sans-serif] text-[9px] font-bold tracking-[0.26em] text-[#9dffd6] uppercase transition-colors duration-300 group-hover:border-[#fac738] group-hover:text-[#fac738]"
+          style={{ clipPath: "polygon(0 0, 100% 0, 92% 100%, 8% 100%)" }}
+        >
+          {show.dayCode} · PRO SHOW
+        </span>
+      </div>
+
+      {/* Left 4 White Boxes + Doomsday Striped Accent */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-14 left-1.5 z-20 flex flex-col items-center gap-2"
+      >
+        <div className="flex flex-col gap-1.5">
+          {[0, 1, 2, 3].map((dot) => (
+            <span key={dot} className="block h-1.5 w-1.5 bg-white/85" />
+          ))}
+        </div>
+        <div className="hud-striped-corner mt-1 h-24 w-2 opacity-80" />
+      </div>
+
+      {/* Right Vertical Stacked Event Ribbon */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-14 right-2 z-20 hidden flex-col items-center sm:flex"
+      >
+        {verticalChars.map((ch, idx) => (
+          <span
+            key={idx}
+            className="block font-['Orbitron',sans-serif] text-[7.5px] leading-[1.45] font-semibold text-[#9dffd6]/55 uppercase transition-colors duration-300 group-hover:text-[#fac738]/75"
+          >
+            {ch}
+          </span>
+        ))}
+      </div>
+
+      <div className="relative z-10 flex h-full flex-col justify-between gap-6 px-2">
+        {/* Official Artist Poster Frame (exact main-branch aspect-[16/12] + zoom-out hover matching event cards) */}
+        <div>
+          <div
+            ref={posterRef}
+            className="relative overflow-hidden border border-[#00ff9c]/40 bg-black shadow-[0_24px_60px_rgba(0,0,0,0.85)] transition-colors duration-300 group-hover:border-[#fac738]/75"
+            style={{
+              clipPath:
+                "polygon(0 10px, 10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px))",
+            }}
+          >
+            <div className="aspect-[16/12] w-full overflow-hidden bg-black">
+              <img
+                src={show.poster}
+                alt={show.posterAlt}
+                loading="lazy"
+                className="h-full w-full scale-[1.06] object-cover object-center transition duration-500 ease-out group-hover:scale-100"
+              />
+            </div>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 to-transparent" />
+            <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-[2px] border border-[#00ff9c]/45 bg-[#020c08]/90 px-3 py-1 backdrop-blur-md transition-colors duration-300 group-hover:border-[#fac738]/75">
+              {isGold ? (
+                <Music2 className="h-3.5 w-3.5 text-[#fac738]" />
+              ) : (
+                <Disc3
+                  className="h-3.5 w-3.5 animate-spin text-[#00ff9c]"
+                  style={{ animationDuration: "6s" }}
+                />
+              )}
+              <span className="font-mono text-[10px] font-bold tracking-widest text-[#eafff6] uppercase">
+                {show.dayCode} • LIVE ON STAGE
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Artist Showcase Typography & Concert Visualizers (exact main-branch hierarchy in Doomsday palette) */}
+        <div className="flex flex-1 flex-col justify-between space-y-4">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-[2px] border px-3 py-1 font-mono text-[11px] font-bold tracking-[0.18em] uppercase ${
+                  isGold
+                    ? "border-[#fac738]/55 bg-[#fac738]/12 text-[#fac738]"
+                    : "border-[#00ff9c]/55 bg-[#00ff9c]/12 text-[#9dffd6]"
+                }`}
+              >
+                <Radio className="h-3.5 w-3.5" />
+                {show.heading}
+              </span>
+              <span className="font-['Orbitron',sans-serif] text-[10px] font-bold tracking-[0.18em] text-[#fac738]/85 opacity-0 transition-opacity duration-300 group-hover:opacity-100 uppercase">
+                [ VIEW DETAILS ]
+              </span>
+            </div>
+
+            <h3 className="font-display text-2xl font-black leading-tight tracking-wide text-[#eafff6] uppercase transition-colors duration-300 group-hover:text-[#fac738] lg:text-3xl">
+              {show.day === 1
+                ? show.headline
+                : "THEKKINKADU BAND • ATTAM KALASAMITHY • JASSI GIFT"}
+            </h3>
+
+            {/* Artist Chips */}
+            <div className="flex flex-wrap gap-2">
+              {show.artists.map((artist) => (
+                <span
+                  key={artist}
+                  className={`inline-flex items-center gap-1.5 rounded-[2px] border px-3 py-1.5 font-['Chakra_Petch',sans-serif] text-xs font-bold tracking-wider uppercase transition-colors duration-300 ${
+                    isGold
+                      ? "border-[#fac738]/40 bg-[#fac738]/10 text-[#fac738]"
+                      : "border-[#00ff9c]/40 bg-[#00ff9c]/10 text-[#9dffd6]"
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  {artist}
+                </span>
+              ))}
+            </div>
+
+            <div
+              className={`h-0.5 w-36 rounded-full ${
+                isGold
+                  ? "bg-gradient-to-r from-[#fac738] to-transparent"
+                  : "bg-gradient-to-r from-[#00ff9c] to-transparent"
+              }`}
+            />
+
+            <p className="text-sm leading-relaxed text-[#b8ccc3] lg:text-base">
+              {show.supportingText}
+            </p>
+          </div>
+
+          {/* Subtle Equalizer Lighting Bar */}
+          <div className="flex items-end gap-1.5 pt-2" aria-hidden="true">
+            {[42, 74, 56, 92, 68, 86, 48, 78, 62, 88, 52, 70].map((heightPct, i) => (
+              <span
+                key={i}
+                style={{ height: `${Math.round(heightPct * 0.28)}px` }}
+                className={`w-1.5 rounded-[1px] transition-all duration-500 group-hover:brightness-125 ${
+                  isGold
+                    ? i % 2 === 0
+                      ? "bg-[#fac738]/85"
+                      : "bg-[#00ff9c]/75"
+                    : i % 2 === 0
+                    ? "bg-[#00ff9c]/85"
+                    : "bg-[#fac738]/75"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function MobileNightShowcaseCarousel({ onSelectShow }) {
+  const trackRef = useRef(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const total = LIVE_MUSICAL_SHOWCASES.length;
+
+  const goToSlide = (nextIdx) => {
+    const wrapped = (nextIdx + total) % total;
+    setActiveIndex(wrapped);
+    triggerWheelHaptic("tick");
+    const el = trackRef.current;
+    if (!el) return;
+    const cards = el.querySelectorAll("[data-night-card]");
+    const target = cards[wrapped];
+    if (target) {
+      const targetLeft =
+        target.offsetLeft - (el.clientWidth - target.clientWidth) / 2;
+      el.scrollTo({
+        left: Math.max(0, targetLeft),
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+      });
+    }
+  };
+
+  const handleScroll = () => {
+    const el = trackRef.current;
+    if (!el) return;
+    const center = el.scrollLeft + el.clientWidth / 2;
+    const cards = Array.from(el.querySelectorAll("[data-night-card]"));
+    let closest = 0;
+    let bestDist = Infinity;
+    cards.forEach((card, idx) => {
+      const cardCenter = card.offsetLeft + card.clientWidth / 2;
+      const dist = Math.abs(cardCenter - center);
+      if (dist < bestDist) {
+        bestDist = dist;
+        closest = idx;
+      }
+    });
+    if (closest !== activeIndex) {
+      setActiveIndex(closest);
+      triggerWheelHaptic("tick");
+    }
+  };
+
+  return (
+    <div className="relative mx-auto w-full max-w-[440px] overflow-hidden md:hidden">
+      {/* Left Arrow (<) */}
+      <button
+        type="button"
+        aria-label="Previous night showcase"
+        onClick={() => goToSlide(activeIndex - 1)}
+        className="absolute top-[42%] left-2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#00ff9c] bg-[#020c08]/90 text-[#00ff9c] shadow-[0_0_16px_rgba(0,255,156,0.38)] backdrop-blur-md transition active:scale-95 hover:border-[#fac738] hover:bg-[#fac738] hover:text-black"
+      >
+        <ChevronLeft className="h-5 w-5" />
+      </button>
+
+      {/* Right Arrow (>) */}
+      <button
+        type="button"
+        aria-label="Next night showcase"
+        onClick={() => goToSlide(activeIndex + 1)}
+        className="absolute top-[42%] right-2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#00ff9c] bg-[#020c08]/90 text-[#00ff9c] shadow-[0_0_16px_rgba(0,255,156,0.38)] backdrop-blur-md transition active:scale-95 hover:border-[#fac738] hover:bg-[#fac738] hover:text-black"
+      >
+        <ChevronRight className="h-5 w-5" />
+      </button>
+
+      {/* Side-by-side horizontal track matching main-branch dimensions */}
+      <div
+        ref={trackRef}
+        onScroll={handleScroll}
+        className="sliider flex snap-x snap-mandatory flex-row items-stretch gap-4 overflow-x-auto px-[13vw] py-2"
+      >
+        {LIVE_MUSICAL_SHOWCASES.map((show, idx) => {
+          const isGold = show.accent === "gold";
+          const isActive = idx === activeIndex;
+          return (
+            <div
+              key={show.id}
+              data-night-card
+              role="button"
+              tabIndex={0}
+              onClick={() => onSelectShow(show)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectShow(show);
+                }
+              }}
+              className={`cogni-card-wrapper is-yellow-pop-frame group relative !h-auto aspect-[4/4.4] w-[74vw] max-w-[292px] shrink-0 snap-center cursor-pointer overflow-hidden transition-all duration-300 ${
+                isActive ? "border-[#fac738]/85 shadow-[0_0_24px_rgba(250,199,56,0.24)]" : "opacity-85"
+              }`}
+            >
+              <img
+                src={show.poster}
+                alt={show.posterAlt}
+                className="h-full w-full scale-105 object-cover object-center transition duration-500 group-hover:scale-100"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#020805] via-black/45 to-black/20" />
+
+              {/* Day pill */}
+              <div className="absolute top-3 left-3 flex items-center gap-1.5 rounded-[2px] border border-[#00ff9c]/45 bg-[#020c08]/90 px-2.5 py-1 backdrop-blur-md">
+                {isGold ? (
+                  <Music2 className="h-3 w-3 text-[#fac738]" />
+                ) : (
+                  <Disc3 className="h-3 w-3 text-[#00ff9c]" />
+                )}
+                <span className="font-mono text-[10px] font-bold tracking-widest text-[#eafff6] uppercase">
+                  {show.day === 1 ? "DAY 01 • 15 JAN" : "DAY 02 • 16 JAN"}
+                </span>
+              </div>
+
+              {/* Bottom title matching Cognizance event card overlay */}
+              <div className="absolute right-3 bottom-4 left-3 text-center">
+                <p
+                  className={`font-mono text-[10px] font-bold tracking-[0.2em] uppercase ${
+                    isGold ? "text-[#fac738]" : "text-[#00ff9c]"
+                  }`}
+                >
+                  {show.heading}
+                </p>
+                <h3 className="mt-1 font-display text-lg font-black leading-tight tracking-wide text-[#eafff6] uppercase">
+                  {show.day === 1 ? show.headline : "MEGA MUSICAL EVENT"}
+                </h3>
+                {show.day === 2 && (
+                  <p className="mt-1 line-clamp-1 font-['Chakra_Petch',sans-serif] text-[10px] text-[#b8ccc3] uppercase">
+                    Thekkinkadu Band • Attam • Jassi Gift
+                  </p>
+                )}
+                <span className="mt-2 inline-block font-['Orbitron',sans-serif] text-[9px] font-bold tracking-[0.2em] text-[#fac738] uppercase">
+                  [ VIEW DETAILS ]
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Tap hint + slide indicator */}
+      <div className="mt-3 flex flex-col items-center gap-2">
+        <p className="font-mono text-xs tracking-wide text-[#9dffd6]/70">
+          Tap card to know more
+        </p>
+        <div className="flex items-center gap-2">
+          {LIVE_MUSICAL_SHOWCASES.map((show, idx) => (
+            <button
+              key={show.id}
+              type="button"
+              aria-label={`Show ${show.heading}`}
+              onClick={() => goToSlide(idx)}
+              className={`h-1.5 rounded-full transition-all ${
+                idx === activeIndex ? "w-6 bg-[#00ff9c]" : "w-2 bg-white/30"
+              }`}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function LiveMusicalSection() {
   const [activeShow, setActiveShow] = useState(null);
-  const [activeSlot, setActiveSlot] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-
-  const reduced = prefersReducedMotion();
-  const viewportRef = useRef(null);
-  const slotRefs = useRef([]);
-  const wheelPosRef = useRef(0);
-  const velocityRef = useRef(0);
-  const spinningCoastRef = useRef(false);
-  const snapTweenRef = useRef(null);
-  const activeSlotRef = useRef(0);
-
-  const dragRef = useRef({
-    active: false,
-    pointerId: null,
-    startX: 0,
-    lastX: 0,
-    lastTime: 0,
-    totalMove: 0,
-    isTouch: false,
-  });
-
-  // Build individual performer + night cards for a rich 8-card sideways spinning wheel loop
-  const proShowCards = useMemo(() => {
-    const base = LIVE_MUSICAL_SHOWCASES.map((show) => ({
-      ...show,
-      cardId: show.id,
-      cardTitle: show.day === 1 ? "DJ SIBIN LIVE NIGHT" : "MEGA MUSICAL FINALE",
-      cardSubtitle: show.artists.join(" • "),
-      topTag: show.dayCode,
-      prizeText: show.day === 1 ? "15 JAN · NIGHT" : "16 JAN · FINALE",
-    }));
-
-    const featured = [
-      {
-        ...LIVE_MUSICAL_SHOWCASES[0],
-        cardId: "artist-dj-sibin",
-        cardTitle: "DJ SIBIN",
-        cardSubtitle: "Day 01 Electronic Arena Takeover • 15 January 2027",
-        topTag: "PRO SHOW // 01",
-        prizeText: "DAY 01 HEADLINER",
-      },
-      {
-        ...LIVE_MUSICAL_SHOWCASES[1],
-        cardId: "artist-thekkinkadu",
-        cardTitle: "THEKKINKADU BAND",
-        cardSubtitle: "Live Folk-Fusion Band • Day 02 Mega Musical Finale",
-        topTag: "PRO SHOW // 02",
-        prizeText: "DAY 02 LIVE BAND",
-      },
-      {
-        ...LIVE_MUSICAL_SHOWCASES[1],
-        cardId: "artist-attam",
-        cardTitle: "ATTAM KALASAMITHY",
-        cardSubtitle: "High-Energy Percussion & Ensemble • 16 January 2027",
-        topTag: "PRO SHOW // 03",
-        prizeText: "PERCUSSION",
-      },
-      {
-        ...LIVE_MUSICAL_SHOWCASES[1],
-        cardId: "artist-jassi",
-        cardTitle: "JASSI GIFT",
-        cardSubtitle: "Celebrity Playback Star Night • Day 02 Grand Finale",
-        topTag: "PRO SHOW // 04",
-        prizeText: "STAR FINALE",
-      },
-    ];
-
-    // Repeat cleanly to form an 8-card continuous loop
-    const combined = [...base, ...featured];
-    return combined;
-  }, []);
-
-  const slotCount = proShowCards.length;
 
   useEffect(() => {
     if (!activeShow) return undefined;
@@ -103,222 +400,15 @@ export default function LiveMusicalSection() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeShow]);
 
-  const getStepPx = useCallback(() => {
-    const vw = viewportRef.current?.clientWidth || window.innerWidth;
-    if (vw < 640) return 190;
-    if (vw < 1024) return 245;
-    return 275;
-  }, []);
-
-  const renderWheel = useCallback(
-    (pos, hapticOnChange = false) => {
-      const viewport = viewportRef.current;
-      if (!viewport || !slotCount) return;
-
-      const vw = viewport.clientWidth;
-      const cardW = vw < 640 ? 270 : 296;
-      const stepPx = getStepPx();
-      const centerX = Math.max(12, (vw - cardW) * 0.5);
-      const maxVisibleHalf = Math.max(2.4, Math.min(slotCount / 2 - 0.15, vw / stepPx + 0.6));
-
-      const nextIdx = mod(Math.round(pos), slotCount);
-      if (nextIdx !== activeSlotRef.current) {
-        activeSlotRef.current = nextIdx;
-        setActiveSlot(nextIdx);
-        if (hapticOnChange) {
-          triggerWheelHaptic("tick");
-        }
-      }
-
-      for (let i = 0; i < slotCount; i += 1) {
-        const el = slotRefs.current[i];
-        if (!el) continue;
-
-        let delta = mod(i - pos, slotCount);
-        if (delta > slotCount / 2) delta -= slotCount;
-
-        const absD = Math.abs(delta);
-        const x = centerX + delta * stepPx;
-        const y = absD < 0.3 ? -6 : Math.min(26, absD * 7);
-        const z = -absD * 55;
-        const rotateY = Math.max(-28, Math.min(28, -delta * 8));
-        const scale = Math.max(0.76, 1.03 - absD * 0.085);
-
-        let opacity = 1;
-        if (absD > maxVisibleHalf - 0.85) {
-          opacity = Math.max(0, 1 - (absD - (maxVisibleHalf - 0.85)) / 0.85);
-        }
-
-        const zIdx = Math.max(1, 80 - Math.round(absD * 8));
-        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
-        el.style.zIndex = String(zIdx);
-        el.style.opacity = opacity.toFixed(3);
-        el.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
-      }
-    },
-    [slotCount, getStepPx]
-  );
-
-  const spinToSlot = useCallback(
-    (targetSlot) => {
-      if (!slotCount) return;
-      snapTweenRef.current?.kill();
-      spinningCoastRef.current = false;
-      velocityRef.current = 0;
-
-      const delta = shortestCircularDelta(wheelPosRef.current, targetSlot, slotCount);
-      const start = wheelPosRef.current;
-      const target = start + delta;
-      const proxy = { pos: start };
-
-      if (reduced) {
-        wheelPosRef.current = mod(target, slotCount);
-        renderWheel(wheelPosRef.current, false);
-        return;
-      }
-
-      snapTweenRef.current = gsap.to(proxy, {
-        pos: target,
-        duration: Math.min(0.9, Math.max(0.45, Math.abs(delta) * 0.16 + 0.42)),
-        ease: "power3.out",
-        onUpdate: () => {
-          wheelPosRef.current = mod(proxy.pos, slotCount);
-          renderWheel(wheelPosRef.current, false);
-        },
-        onComplete: () => {
-          wheelPosRef.current = mod(targetSlot, slotCount);
-          renderWheel(wheelPosRef.current, false);
-          if (dragRef.current.isTouch) triggerWheelHaptic("settle");
-        },
-      });
-    },
-    [slotCount, reduced, renderWheel]
-  );
-
-  useEffect(() => {
-    renderWheel(0, false);
-    const onResize = () => renderWheel(wheelPosRef.current, false);
-    window.addEventListener("resize", onResize, { passive: true });
-    return () => window.removeEventListener("resize", onResize);
-  }, [renderWheel]);
-
-  useEffect(() => {
-    if (!slotCount) return undefined;
-    let lastTime = performance.now();
-
-    const tick = () => {
-      const now = performance.now();
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
-      lastTime = now;
-
-      if (!spinningCoastRef.current || dragRef.current.active) return;
-
-      const v = velocityRef.current;
-      if (Math.abs(v) > 0.28) {
-        wheelPosRef.current = mod(wheelPosRef.current + v * dt, slotCount);
-        velocityRef.current = v * Math.exp(-2.8 * dt);
-        renderWheel(wheelPosRef.current, dragRef.current.isTouch);
-      } else {
-        spinningCoastRef.current = false;
-        velocityRef.current = 0;
-        spinToSlot(mod(Math.round(wheelPosRef.current), slotCount));
-      }
-    };
-
-    gsap.ticker.add(tick);
-    return () => {
-      gsap.ticker.remove(tick);
-      snapTweenRef.current?.kill();
-    };
-  }, [slotCount, renderWheel, spinToSlot]);
-
-  const handlePointerDown = (e) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    if (e.target.closest("button.cogni-view-brackets")) return;
-
-    snapTweenRef.current?.kill();
-    spinningCoastRef.current = false;
-    velocityRef.current = 0;
-
-    dragRef.current = {
-      active: true,
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      lastX: e.clientX,
-      lastTime: performance.now(),
-      totalMove: 0,
-      isTouch: e.pointerType !== "mouse",
-    };
-    setIsDragging(true);
-    try {
-      viewportRef.current?.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic events
-    }
-  };
-
-  const handlePointerMove = (e) => {
-    const drag = dragRef.current;
-    if (!drag.active || drag.pointerId !== e.pointerId) return;
-
-    const now = performance.now();
-    const dx = e.clientX - drag.lastX;
-    const dt = Math.max(0.004, (now - drag.lastTime) * 0.001);
-    const deltaCards = -dx / getStepPx();
-
-    wheelPosRef.current = mod(wheelPosRef.current + deltaCards, slotCount);
-    const instVel = Math.max(-24, Math.min(24, deltaCards / dt));
-    velocityRef.current = velocityRef.current * 0.42 + instVel * 0.58;
-
-    drag.lastX = e.clientX;
-    drag.lastTime = now;
-    drag.totalMove += Math.abs(dx);
-
-    renderWheel(wheelPosRef.current, drag.isTouch);
-  };
-
-  const finishDrag = (e, cancelled = false) => {
-    const drag = dragRef.current;
-    if (!drag.active || drag.pointerId !== e.pointerId) return;
-    drag.active = false;
-    setIsDragging(false);
-
-    try {
-      if (viewportRef.current?.hasPointerCapture(e.pointerId)) {
-        viewportRef.current.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      // Ignore
-    }
-
-    if (cancelled) {
-      spinToSlot(mod(Math.round(wheelPosRef.current), slotCount));
-      return;
-    }
-
-    const idleMs = performance.now() - drag.lastTime;
-    if (idleMs > 90) {
-      velocityRef.current *= Math.max(0, 1 - (idleMs - 90) / 140);
-    }
-
-    if (drag.totalMove >= 7 && Math.abs(velocityRef.current) > 0.35 && !reduced) {
-      spinningCoastRef.current = true;
-    } else if (drag.totalMove >= 7) {
-      spinToSlot(mod(Math.round(wheelPosRef.current), slotCount));
-    }
-  };
-
-  const safeActive = mod(activeSlot, slotCount);
-
   return (
     <section
       id="live-musical"
-      className="live-musical-section relative z-[2] w-full scroll-mt-24 py-8 sm:py-12"
+      className="live-musical-section relative z-[2] w-full scroll-mt-24 py-14"
     >
       <div className="section-heading-wrapper">
         <div className="section-heading-text-group">
           <span className="section-heading-subtext text-[#00ff9c]">
-            NIGHT SHOWCASES · HOLD &amp; SPIN SIDEWAYS
+            NIGHT SHOWCASES
           </span>
           <h2 data-wave-text className="section-heading-text">
             LIVE MUSICAL PERFORMANCES
@@ -330,80 +420,22 @@ export default function LiveMusicalSection() {
         </span>
       </div>
 
-      {/* Hold & Drag Sideways Spinning Wheel Using Event Card Design */}
-      <div
-        ref={viewportRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={(e) => finishDrag(e, false)}
-        onPointerCancel={(e) => finishDrag(e, true)}
-        className={`relative mx-auto h-[490px] w-full max-w-[1440px] touch-pan-y select-none overflow-hidden ${
-          isDragging ? "cursor-grabbing" : "cursor-grab"
-        }`}
-        style={{ perspective: "1300px" }}
-        aria-roledescription="carousel"
-        aria-label="Pro Shows spinning wheel — drag sideways to spin or click View Details"
-      >
-        {proShowCards.map((item, idx) => (
-          <div
-            key={item.cardId}
-            ref={(el) => {
-              slotRefs.current[idx] = el;
-            }}
-            className="absolute top-1/2 left-0 -mt-[216px] w-[270px] will-change-transform sm:w-[296px]"
-            style={{ transformStyle: "preserve-3d" }}
-          >
-            <HudEventCard
-              event={{
-                id: item.cardId,
-                event_name: item.cardTitle,
-                title: item.cardTitle,
-                subtitle: item.cardSubtitle,
-                category: item.topTag,
-                prize_pool: item.prizeText,
-                day: item.day,
-              }}
-              index={idx}
-              posterSrc={item.poster}
-              topLabelOverride={item.topTag}
-              prizeLabel="CONCERT NIGHT"
-              prizeValueOverride={item.prizeText}
-              actionLabel="VIEW DETAILS"
-              onSelect={() => {
-                if (dragRef.current.totalMove < 7) {
-                  if (idx === safeActive) {
-                    setActiveShow(item);
-                  } else {
-                    spinToSlot(idx);
-                  }
-                }
-              }}
-            />
-          </div>
+      {/* Mobile: Side-by-side swipeable & arrow-controlled carousel (main-branch dimensions + Doomsday styling) */}
+      <MobileNightShowcaseCarousel onSelectShow={setActiveShow} />
+
+      {/* Desktop / Tablet: Both showcases side by side (exact main-branch 2-col layout + Doomsday event-card style) */}
+      <div className="mx-auto hidden max-w-[1380px] gap-6 px-4 sm:px-[6vw] md:grid md:grid-cols-2 lg:gap-8">
+        {LIVE_MUSICAL_SHOWCASES.map((show, idx) => (
+          <ConcertShowcaseCard
+            key={show.id}
+            show={show}
+            reversed={idx % 2 === 1}
+            onSelect={setActiveShow}
+          />
         ))}
       </div>
 
-      <div className="mt-2 flex items-center justify-center gap-4 px-4">
-        <button
-          type="button"
-          onClick={() => spinToSlot(mod(safeActive - 1, slotCount))}
-          className="doom-sound-btn px-4 py-2 text-xs"
-        >
-          ◄ Prev Act
-        </button>
-        <span className="font-mono text-xs tracking-[0.22em] text-[#9dffd6]/80 uppercase">
-          {String(safeActive + 1).padStart(2, "0")} / {String(slotCount).padStart(2, "0")}
-        </span>
-        <button
-          type="button"
-          onClick={() => spinToSlot(mod(safeActive + 1, slotCount))}
-          className="doom-sound-btn px-4 py-2 text-xs"
-        >
-          Next Act ►
-        </button>
-      </div>
-
-      {/* Pro Show Concert Detail Popup */}
+      {/* Pro Show Detail Popup (Doomsday Event-Card Styling) */}
       <AnimatePresence>
         {activeShow && (
           <motion.div
@@ -433,16 +465,16 @@ export default function LiveMusicalSection() {
                 <X className="h-4 w-4" />
               </button>
 
-              <div className="relative aspect-[16/12] w-full overflow-hidden bg-black">
+              <div className="relative aspect-[16/14] w-full overflow-hidden bg-black">
                 <img
                   src={activeShow.poster}
                   alt={activeShow.posterAlt}
                   className="h-full w-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#030f0a] via-transparent to-black/25" />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#030f0a] via-transparent to-black/25" />
               </div>
 
-              <div className="space-y-4 p-6">
+              <div className="space-y-4 p-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#00ff9c]/55 bg-[#00ff9c]/15 px-3 py-1 font-mono text-[11px] font-bold text-[#9dffd6] uppercase">
                     <Radio className="h-3 w-3 text-[#00ff9c]" />
@@ -454,7 +486,7 @@ export default function LiveMusicalSection() {
                   </span>
                 </div>
 
-                <h3 className="font-display text-xl font-bold tracking-wider text-[#eafff6] uppercase">
+                <h3 className="font-display text-xl font-black tracking-wide text-[#eafff6] uppercase">
                   {activeShow.headline}
                 </h3>
 

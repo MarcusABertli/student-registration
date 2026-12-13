@@ -1797,9 +1797,9 @@
 }
 
 /* ===== VIBRANZA scroll hero (Doomsday Cinematic + Orbit) ===== */
-.vhero-scroll { position: relative; height: 460vh; background: #000000; }
-@media (max-width: 767px) { .vhero-scroll { height: 360vh; } }
-.vhero-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; perspective: 1200px; background: #000000; }
+.vhero-scroll { position: relative; height: 940vh; background: transparent; }
+@media (max-width: 767px) { .vhero-scroll { height: 760vh; } }
+.vhero-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; perspective: 1200px; background: transparent; }
 .vhero-canvas, .vhero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: contrast(1.06) saturate(0.88); }
 .vhero-shade {
   position: absolute;

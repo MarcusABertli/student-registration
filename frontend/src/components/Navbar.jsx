@@ -115,7 +115,7 @@ export default function Navbar() {
 
   return (
     <header
-      className={`doom-header ${scrolled ? "is-scrolled" : ""} ${
+      className={`doom-header vb27-chrome-hidden ${scrolled ? "is-scrolled" : ""} ${
         pastHeroShowcase ? "is-solid" : ""
       }`}
     >

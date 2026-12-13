@@ -480,6 +480,19 @@ function collectLineSlices(textNode) {
   }));
 }
 
+function getEffectiveWaveOpacity(el) {
+  let alpha = 1;
+  let node = el;
+  while (node && node !== document.body && alpha > 0.01) {
+    const cs = window.getComputedStyle(node);
+    if (cs.visibility === "hidden" || cs.display === "none") return 0;
+    const raw = parseFloat(cs.opacity);
+    if (Number.isFinite(raw)) alpha *= Math.min(1, Math.max(0, raw));
+    node = node.parentElement;
+  }
+  return alpha;
+}
+
 function getWaveTextSignature(vw, vh) {
   const modalOpen = Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
   const fontsReady = !document.fonts || document.fonts.status === "loaded" ? "1" : "0";
@@ -490,7 +503,8 @@ function getWaveTextSignature(vw, vh) {
   let sig = `${vw}x${vh}:0:1:${nodes.length}`;
   for (let i = 0; i < nodes.length; i += 1) {
     const r = nodes[i].getBoundingClientRect();
-    sig += `|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}:${nodes[i].textContent}`;
+    const opStep = Math.round(getEffectiveWaveOpacity(nodes[i]) * 25);
+    sig += `|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)},${opStep}:${nodes[i].textContent}`;
   }
   return sig;
 }
@@ -526,21 +540,25 @@ function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr) {
   nodes.forEach((el) => {
     // Sample native DOM styles cleanly before hiding native ink with data-wave-active
     if (el.dataset.waveActive) delete el.dataset.waveActive;
-    const rect = el.getBoundingClientRect();
     const cs = window.getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    const elAlpha = getEffectiveWaveOpacity(el);
+    const isReality = el.classList.contains("doom-reality-line");
+    const isWhiteWave = el.classList.contains("doom-white-wave-wordmark");
+    const isMetallicTitle = el.classList.contains("page-metallic-title");
+    const minTopBound = isReality || isWhiteWave ? 8 : 64;
     const inView =
       rect.width > 0 &&
       rect.height > 0 &&
-      rect.bottom > 64 &&
+      rect.bottom > minTopBound &&
       rect.top < vh - 8 &&
-      parseFloat(cs.opacity) > 0.15 &&
+      elAlpha > 0.025 &&
       cs.visibility !== "hidden";
 
     if (!inView) {
       return;
     }
 
-    const isMetallicTitle = el.classList.contains("page-metallic-title");
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let paintedEl = false;
     let node;
@@ -580,17 +598,24 @@ function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr) {
         const baselineY = lr.top + lr.height * 0.5 + (ascent - descent) * 0.5;
 
         let fill;
-        if (isMetallicTitle) {
+        if (isWhiteWave) {
+          fill = "#ffffff";
+        } else if (isMetallicTitle || el.classList.contains("doom-wave-stage-wordmark")) {
           const grad = ctx.createLinearGradient(0, lr.top, 0, lr.top + lr.height);
           grad.addColorStop(0, "#ffffff");
-          grad.addColorStop(0.58, "#9dffd6");
-          grad.addColorStop(1, "#6d8c7e");
+          grad.addColorStop(0.54, "#9dffd6");
+          grad.addColorStop(1, "#00ff9c");
           fill = grad;
         } else {
           fill = resolvedColor;
         }
 
         ctx.save();
+        ctx.globalAlpha = elAlpha;
+        if (isReality) {
+          ctx.shadowColor = "rgba(0, 255, 156, 0.75)";
+          ctx.shadowBlur = 26;
+        }
         ctx.translate(lr.left, baselineY);
         if (scaleX !== 1) ctx.scale(scaleX, 1);
         ctx.fillStyle = fill;
@@ -795,9 +820,17 @@ export default function ParticleScene() {
       prevScrollY = curY;
     };
 
+    let pulseFrames = 0;
+
+    const onWavePulse = () => {
+      pulseFrames = 26;
+      pointer.lastMoveAt = performance.now();
+    };
+
     window.addEventListener("resize", resize, { passive: true });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("vb27:wave-pulse", onWavePulse);
 
     let rafId = 0;
     let prevTime = performance.now();
@@ -825,13 +858,28 @@ export default function ParticleScene() {
       pointer.flow += 0.6 * dt * ((reduced ? 0.15 : 1.0) + scrollBoost);
       pointer.warpDrift += dt * (0.45 + scrollBoost * 0.85);
 
-      pointer.current.lerp(pointer.target, 1 - Math.exp(-18 * dt));
+      if (pulseFrames > 0 && !reduced) {
+        const t = 1 - pulseFrames / 26;
+        const px = 0.14 + t * 0.72;
+        const py = 0.5 + Math.sin(t * Math.PI * 2) * 0.07;
+        pointer.last.set(px - 0.025, py - 0.01);
+        pointer.current.set(px, py);
+        pointer.target.set(px, py);
+        pointer.active = true;
+        pulseFrames -= 1;
+      } else {
+        pointer.current.lerp(pointer.target, 1 - Math.exp(-18 * dt));
+      }
+
       const moveDist = Math.hypot(
         (pointer.current.x - pointer.last.x) * aspect,
         pointer.current.y - pointer.last.y
       );
 
       let force = reduced || !pointer.active ? 0 : Math.min(18 * moveDist, 0.3);
+      if (pulseFrames > 0 && !reduced) {
+        force = 0.28;
+      }
 
       ambientTimer += dt;
       if (!reduced && now - pointer.lastMoveAt > 1700 && ambientTimer > 2.2) {
@@ -845,7 +893,7 @@ export default function ParticleScene() {
 
       const targetWarp = reduced
         ? 0
-        : Math.min(Math.abs(scrollVel) * 0.01 + moveDist * 1.4, 0.22);
+        : Math.min(Math.abs(scrollVel) * 0.01 + moveDist * 1.4 + (pulseFrames > 0 ? 0.11 : 0), 0.24);
       pointer.warp += (targetWarp - pointer.warp) * (1 - Math.exp(-10 * dt));
 
       bgSim.resize(aspect);
@@ -918,6 +966,7 @@ export default function ParticleScene() {
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("vb27:wave-pulse", onWavePulse);
       textTexture.dispose();
       bgSim.dispose();
       bgGeo.dispose();

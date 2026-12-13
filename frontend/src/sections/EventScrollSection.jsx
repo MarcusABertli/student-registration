@@ -22,7 +22,6 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
   const panelRefs = useRef([]);
   const dimRefs = useRef([]);
   const railFillRef = useRef(null);
-  const tickingRef = useRef(false);
   const reduced = prefersReducedMotion();
 
   const [active, setActive] = useState(0);
@@ -59,7 +58,7 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
 
     const lenis = getLenisInstance();
     if (lenis && !reduced) {
-      lenis.scrollTo(targetY, { duration: 1.05 });
+      lenis.scrollTo(targetY, { duration: 1.4 });
     } else {
       window.scrollTo({ top: targetY, behavior: reduced ? "auto" : "smooth" });
     }
@@ -136,27 +135,42 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
       }
     };
 
-    const update = () => {
-      tickingRef.current = false;
+    let targetProgress = 0;
+    let smoothProgress = 0;
+    let rafId = 0;
+    let needsRender = true;
+
+    const readScrollTarget = () => {
       const section = sectionRef.current;
       if (!section) return;
       const total = section.offsetHeight - window.innerHeight;
       if (total <= 0) return;
       const rect = section.getBoundingClientRect();
-      const progress = clamp(-rect.top / total);
-      applyProgress(progress);
+      targetProgress = clamp(-rect.top / total);
+      needsRender = true;
     };
 
-    const onScroll = () => {
-      if (!tickingRef.current) {
-        tickingRef.current = true;
-        requestAnimationFrame(update);
+    const tick = () => {
+      rafId = requestAnimationFrame(tick);
+      if (document.hidden) return;
+      const diff = targetProgress - smoothProgress;
+      if (Math.abs(diff) > 0.00025) {
+        smoothProgress += diff * 0.14;
+        applyProgress(smoothProgress);
+        needsRender = true;
+      } else if (needsRender) {
+        smoothProgress = targetProgress;
+        applyProgress(smoothProgress);
+        needsRender = false;
       }
     };
 
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
+    readScrollTarget();
+    smoothProgress = targetProgress;
+    applyProgress(smoothProgress);
+    rafId = requestAnimationFrame(tick);
+    window.addEventListener("scroll", readScrollTarget, { passive: true });
+    window.addEventListener("resize", readScrollTarget, { passive: true });
 
     const onGotoEvent = (e) => {
       const targetEv = e?.detail?.event;
@@ -174,8 +188,9 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
 
     window.addEventListener("vibranze:showcase-goto", onGotoEvent);
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", readScrollTarget);
+      window.removeEventListener("resize", readScrollTarget);
       window.removeEventListener("vibranze:showcase-goto", onGotoEvent);
     };
   }, [events, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -187,7 +202,7 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
       id="event-showcase"
       ref={sectionRef}
       className="relative bg-black"
-      style={{ height: reduced ? "auto" : `${Math.max(360, events.length * 62)}vh` }}
+      style={{ height: reduced ? "auto" : `${Math.max(440, events.length * 110)}vh` }}
       aria-label="VIBRANZA cinematic event showcase"
     >
       <div className={reduced ? "relative" : "sticky top-0 h-[100svh] w-full overflow-hidden"}>

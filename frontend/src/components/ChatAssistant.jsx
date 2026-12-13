@@ -56,7 +56,7 @@ export default function ChatAssistant() {
   };
 
   return (
-    <div className="fixed right-5 bottom-5 z-[120]">
+    <div className="vb27-chrome-hidden fixed right-5 bottom-5 z-[120] transition-opacity duration-300">
       <AnimatePresence>
         {open && (
           <motion.div
