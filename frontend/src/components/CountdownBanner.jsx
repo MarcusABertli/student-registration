@@ -29,17 +29,17 @@ export default function CountdownBanner({
   }, [targetIso]);
 
   return (
-    <div className="mx-auto max-w-3xl rounded-2xl border border-[#b75ff6]/40 bg-gradient-to-br from-[#12091f]/95 via-[#07040c] to-[#140e06]/90 p-7 text-center shadow-[0_0_50px_rgba(183,95,246,0.16)] sm:p-10">
-      <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-[#fbb144]/45 bg-[#fbb144]/10 px-4 py-1.5 font-tech text-[11px] font-bold tracking-[0.2em] text-[#fbb144] uppercase">
+    <div className="mx-auto max-w-3xl rounded-[4px] border border-[#00ff9c]/40 bg-gradient-to-br from-[#03140d]/92 via-[#020806]/90 to-[#041811]/92 p-7 text-center shadow-[0_0_50px_rgba(0,255,156,0.16)] backdrop-blur-md sm:p-10">
+      <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-[2px] border border-[#00ff9c]/45 bg-[#00ff9c]/10 px-4 py-1.5 font-mono text-[11px] font-bold tracking-[0.2em] text-[#00ff9c] uppercase">
         <Clock className="h-3.5 w-3.5" />
         <span>{badge}</span>
       </div>
 
-      <h2 className="font-display text-xl font-black tracking-wide text-white uppercase sm:text-3xl">
+      <h2 className="font-display text-xl font-bold tracking-wider text-[#eafff6] uppercase sm:text-3xl">
         {title}
       </h2>
 
-      <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-white/75 sm:text-sm">
+      <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-[#b8ccc3] sm:text-sm">
         {message}
       </p>
 
@@ -53,12 +53,12 @@ export default function CountdownBanner({
           ].map(({ value, label }) => (
             <div
               key={label}
-              className="rounded-xl border border-white/15 bg-black/65 px-2 py-3 backdrop-blur-sm"
+              className="rounded-[3px] border border-[#00ff9c]/25 bg-black/70 px-2 py-3 backdrop-blur-sm"
             >
-              <span className="block font-display text-2xl font-black text-[#b75ff6] sm:text-3xl">
+              <span className="block font-display text-2xl font-extrabold text-[#00ff9c] sm:text-3xl">
                 {String(value).padStart(2, "0")}
               </span>
-              <span className="mt-0.5 block font-tech text-[10px] font-bold tracking-widest text-white/60 uppercase">
+              <span className="mt-0.5 block font-mono text-[10px] font-bold tracking-widest text-[#9dffd6]/70 uppercase">
                 {label}
               </span>
             </div>

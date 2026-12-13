@@ -66,7 +66,7 @@ export default function DigitalTicket({ ticket, emailNote }) {
       </div>
 
       {/* Digital Pass Container */}
-      <div className="relative overflow-hidden rounded-2xl border border-[#b75ff6]/65 bg-gradient-to-br from-[#0e0917] via-[#07040b] to-[#130a22] p-6 shadow-[0_0_50px_rgba(183,95,246,0.24)] sm:p-8">
+      <div className="relative overflow-hidden rounded-2xl border border-[#00ff9c]/60 bg-gradient-to-br from-[#04140f] via-[#020806] to-[#061c14] p-6 shadow-[0_0_50px_rgba(0,255,156,0.2)] sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
           <div className="flex items-center gap-3">
             <img
@@ -75,7 +75,7 @@ export default function DigitalTicket({ ticket, emailNote }) {
               className="h-9 w-9 rounded-md object-contain"
             />
             <div>
-              <span className="block font-tech text-[10px] tracking-[0.2em] text-[#fbb144] uppercase">
+              <span className="block font-tech text-[10px] tracking-[0.2em] text-[#9dffd6] uppercase">
                 {FEST_CONFIG.collegeName}
               </span>
               <h3 className="font-display text-lg font-extrabold tracking-widest text-white uppercase">
@@ -92,7 +92,7 @@ export default function DigitalTicket({ ticket, emailNote }) {
         <div className="mt-6 grid items-start gap-6 md:grid-cols-[1fr_210px]">
           <div className="space-y-4">
             <div>
-              <p className="font-tech text-[11px] tracking-widest text-[#b75ff6] uppercase">
+              <p className="font-tech text-[11px] tracking-widest text-[#00ff9c] uppercase">
                 {dayLabel} • {audienceLabel} • {event.category} PASS
               </p>
               <h4 className="mt-1 font-display text-2xl font-black text-white uppercase">
@@ -135,7 +135,7 @@ export default function DigitalTicket({ ticket, emailNote }) {
                 <button
                   type="button"
                   onClick={handleCopyTicketId}
-                  className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-sm font-bold text-[#fbb144] hover:text-white"
+                  className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-sm font-bold text-[#00ff9c] hover:text-white"
                 >
                   <span>{refId}</span>
                   {copied ? (
@@ -170,7 +170,7 @@ export default function DigitalTicket({ ticket, emailNote }) {
 
             {participants.length > 0 && (
               <div className="rounded-xl border border-white/10 bg-black/35 p-3.5">
-                <span className="mb-1.5 flex items-center gap-1.5 font-tech text-[10px] font-bold tracking-wider text-[#b75ff6] uppercase">
+                <span className="mb-1.5 flex items-center gap-1.5 font-tech text-[10px] font-bold tracking-wider text-[#00ff9c] uppercase">
                   <Users className="h-3.5 w-3.5" />
                   Additional Team Members ({participants.length})
                 </span>
@@ -193,25 +193,25 @@ export default function DigitalTicket({ ticket, emailNote }) {
 
             <div className="flex flex-wrap gap-4 text-xs text-white/80">
               <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-[#b75ff6]" />
+                <Calendar className="h-3.5 w-3.5 text-[#00ff9c]" />
                 {event.date_display || event.date || dayLabel}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-[#b75ff6]" />
+                <Clock className="h-3.5 w-3.5 text-[#00ff9c]" />
                 {event.time || "TBA"}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-[#fbb144]" />
+                <MapPin className="h-3.5 w-3.5 text-[#9dffd6]" />
                 {event.venue || "Campus Arena"}
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#fbb144]">
+              <span className="inline-flex items-center gap-1.5 text-[#9dffd6]">
                 <Trophy className="h-3.5 w-3.5" />
                 Prize: {event.prize_pool || "Official Event"}
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col items-center justify-center rounded-xl border border-[#b75ff6]/40 bg-white p-3.5 text-center shadow-lg">
+          <div className="flex flex-col items-center justify-center rounded-xl border border-[#00ff9c]/40 bg-white p-3.5 text-center shadow-lg">
             {qrUrl ? (
               <img
                 src={qrUrl}
@@ -230,12 +230,12 @@ export default function DigitalTicket({ ticket, emailNote }) {
         </div>
 
         {/* Action Buttons: PDF Pass + WhatsApp Group Join */}
-        <div className="mt-6 flex flex-wrap gap-3 border-t border-white/10 pt-5">
+            <div className="mt-6 flex flex-wrap gap-3 border-t border-white/10 pt-5">
           <a
             href={pdfUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded bg-[#8b2fd6] px-5 py-2.5 font-display text-xs font-bold tracking-wider text-white uppercase shadow-[0_0_20px_rgba(139,47,214,0.45)] transition hover:bg-[#a148ec]"
+            className="doom-cta inline-flex items-center gap-2 px-5 py-2.5 text-xs"
           >
             <Download className="h-4 w-4" />
             Download Official PDF Pass
@@ -243,7 +243,7 @@ export default function DigitalTicket({ ticket, emailNote }) {
 
           <a
             href={`/ticket/${encodeURIComponent(ticket.ticket_id)}`}
-            className="inline-flex items-center gap-2 rounded border border-white/25 bg-black/50 px-5 py-2.5 font-display text-xs font-bold tracking-wider text-white uppercase transition hover:border-[#b75ff6] hover:text-[#b75ff6]"
+            className="inline-flex items-center gap-2 rounded border border-white/25 bg-black/50 px-5 py-2.5 font-display text-xs font-bold tracking-wider text-white uppercase transition hover:border-[#00ff9c] hover:text-[#00ff9c]"
           >
             <span>Open Shareable Ticket</span>
             <ExternalLink className="h-3.5 w-3.5" />

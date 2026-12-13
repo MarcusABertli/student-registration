@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Phone } from "lucide-react";
+import { Hexagon, Phone } from "lucide-react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import OrganisersSection from "../sections/OrganisersSection";
@@ -10,18 +10,25 @@ import {
   SENIOR_LEADERSHIP,
 } from "../data/organizersData";
 
-function TeamAvatar({ photo, alt, initials, borderClass = "border-[#b75ff6]", bgClass = "bg-[#140a22]", textClass = "text-white" }) {
+function TeamAvatar({
+  photo,
+  alt,
+  initials,
+  borderClass = "border-[#00ff9c]",
+  bgClass = "bg-[#04140e]",
+  textClass = "text-[#9dffd6]",
+}) {
   const [failed, setFailed] = useState(false);
   return (
     <div
-      className={`flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 font-display text-base font-bold ${borderClass} ${bgClass} ${textClass}`}
+      className={`flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 font-display text-base font-bold transition-colors duration-300 group-hover:border-[#fac738] ${borderClass} ${bgClass} ${textClass}`}
     >
       {photo && !failed ? (
         <img
           src={photo}
           alt={alt}
           onError={() => setFailed(true)}
-          className="h-full w-full object-cover object-top"
+          className="h-full w-full scale-105 object-cover object-top transition duration-300 group-hover:scale-100"
         />
       ) : (
         initials
@@ -31,28 +38,40 @@ function TeamAvatar({ photo, alt, initials, borderClass = "border-[#b75ff6]", bg
 }
 
 function OrganizerProfileCard({ person }) {
-  const isGold = person.accent === "gold";
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-white/12 bg-black/70 p-5 backdrop-blur-sm">
+    <div
+      className="cogni-card-wrapper is-yellow-pop-frame group relative flex !h-auto items-center gap-4 p-5 pl-6 backdrop-blur-md"
+    >
+      {/* Left Event-Card Dots & Stripe Accent */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-3 bottom-3 left-1.5 flex flex-col items-center justify-between"
+      >
+        <div className="flex flex-col gap-1">
+          {[0, 1, 2].map((dot) => (
+            <span key={dot} className="block h-1 w-1 bg-white/80" />
+          ))}
+        </div>
+        <div className="hud-striped-corner h-8 w-1.5 opacity-80" />
+      </div>
+
       <TeamAvatar
         photo={person.photo}
         alt={person.name}
         initials={person.initials}
-        borderClass={isGold ? "border-[#fbb144]" : "border-[#b75ff6]"}
+        borderClass="border-[#00ff9c]"
       />
       <div className="min-w-0">
-        <span
-          className={`font-tech text-[10px] font-bold tracking-widest uppercase ${
-            isGold ? "text-[#fbb144]" : "text-[#b75ff6]"
-          }`}
-        >
+        <span className="font-mono text-[10px] font-bold tracking-widest text-[#00ff9c] uppercase transition-colors duration-300 group-hover:text-[#fac738]">
           {person.role}
         </span>
-        <h3 className="font-display text-sm font-bold text-white">{person.name}</h3>
-        <p className="mt-0.5 text-xs text-white/65">{person.subtitle}</p>
+        <h3 className="font-display text-sm font-bold tracking-wide text-[#eafff6] uppercase transition-colors duration-300 group-hover:text-[#fac738]">
+          {person.name}
+        </h3>
+        <p className="mt-0.5 text-xs text-[#aebbb5]">{person.subtitle}</p>
         {person.phone && (
-          <p className="mt-1 inline-flex items-center gap-1 font-tech text-[11px] text-[#ebddf7]/80">
-            <Phone className="h-3 w-3 text-[#b75ff6]" />
+          <p className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] text-[#9dffd6]/85">
+            <Phone className="h-3 w-3 text-[#00ff9c]" />
             <span>{person.phone}</span>
           </p>
         )}
@@ -61,95 +80,129 @@ function OrganizerProfileCard({ person }) {
   );
 }
 
+function TeamSectionHeading({ label, code }) {
+  return (
+    <div className="mb-6 flex items-center gap-4">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-[#00ff9c]/55 bg-[#041810] text-[#00ff9c]">
+        <Hexagon className="h-4 w-4" />
+      </span>
+      <div>
+        <span className="block font-mono text-[10px] font-bold tracking-[0.24em] text-[#00ff9c] uppercase">
+          {code}
+        </span>
+        <h2 className="font-display text-xl font-bold tracking-wider text-[#eafff6] uppercase">
+          {label}
+        </h2>
+      </div>
+      <div className="hidden h-[1px] flex-1 bg-gradient-to-r from-[#00ff9c]/45 via-[#00ff9c]/15 to-transparent sm:block" />
+    </div>
+  );
+}
+
 export default function TeamPage() {
   return (
-    <div className="relative min-h-screen bg-transparent text-white">
+    <div className="relative min-h-screen bg-transparent text-[#eafff6]">
       <Navbar />
 
       <main className="relative z-[2] pt-28 pb-16">
         <div className="mb-8 px-4 text-center">
-          <p className="font-tech text-xs tracking-[0.28em] text-[#b75ff6] uppercase">
+          <p className="font-mono text-xs font-bold tracking-[0.28em] text-[#00ff9c] uppercase">
             {FEST_CONFIG.collegeName}
           </p>
-          <h1 className="page-metallic-title mt-2">ORGANIZERS</h1>
+          <h1 data-wave-text className="page-metallic-title mt-2">
+            ORGANIZERS
+          </h1>
         </div>
 
-        {/* Dual-direction Marquee */}
+        {/* Patrons Cascade + Interactive 3D Doomsday Committees Sphere */}
         <OrganisersSection />
 
-        {/* Structured Hierarchy Grid View */}
-        <div className="mx-auto mt-10 max-w-6xl px-4">
+        {/* Structured Hierarchy Grid View (same sizing, event-card styling) */}
+        <div className="mx-auto mt-14 max-w-6xl px-4">
           {/* Tier 1: Senior Leadership & Patrons */}
-          <h2 className="mb-6 font-display text-xl font-bold tracking-wider text-[#fbb144] uppercase">
-            SENIOR LEADERSHIP &amp; PATRONS
-          </h2>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {SENIOR_LEADERSHIP.map((person) => (
-              <OrganizerProfileCard key={person.id} person={person} />
-            ))}
-          </div>
+          <section className="mb-12">
+            <TeamSectionHeading code="TIER 01 // LEADERSHIP" label="SENIOR LEADERSHIP & PATRONS" />
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {SENIOR_LEADERSHIP.map((person) => (
+                <OrganizerProfileCard key={person.id} person={person} />
+              ))}
+            </div>
+          </section>
 
           {/* Tier 2: Overall Coordinator */}
-          <h2 className="mt-12 mb-6 font-display text-xl font-bold tracking-wider text-[#b75ff6] uppercase">
-            OVERALL COORDINATOR
-          </h2>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {OVERALL_COORDINATORS.map((person) => (
-              <OrganizerProfileCard key={person.id} person={person} />
-            ))}
-          </div>
+          <section className="mb-12">
+            <TeamSectionHeading code="TIER 02 // COORDINATION" label="OVERALL COORDINATOR" />
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {OVERALL_COORDINATORS.map((person) => (
+                <OrganizerProfileCard key={person.id} person={person} />
+              ))}
+            </div>
+          </section>
 
-          {/* Tier 4: All 22 Event Committees */}
-          <h2 className="mt-14 mb-6 font-display text-xl font-bold tracking-wider text-white uppercase">
-            EVENT COMMITTEE IN-CHARGES
-          </h2>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {FEST_COMMITTEES.map((c) => {
-              const members = c.members || [
-                { name: c.faculty, initials: c.initials, photo: c.photo },
-              ];
-              return (
-                <div
-                  key={`${c.no}-${c.committee}`}
-                  className="flex items-center gap-4 rounded-xl border border-white/12 bg-black/70 p-5 backdrop-blur-sm"
-                >
-                  {members.length > 1 ? (
-                    <div className="flex shrink-0 -space-x-3">
-                      {members.map((m) => (
-                        <TeamAvatar
-                          key={m.name}
-                          photo={m.photo}
-                          alt={m.name}
-                          initials={m.initials}
-                          borderClass="border-[#fbb144]/85"
-                          bgClass="bg-[#1a1308]"
-                          textClass="text-[#fbb144]"
-                        />
-                      ))}
+          {/* Tier 3: All 21 Event Committees */}
+          <section>
+            <TeamSectionHeading code="TIER 03 // ARENAS" label="EVENT COMMITTEE IN-CHARGES" />
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {FEST_COMMITTEES.map((c) => {
+                const members = c.members || [
+                  { name: c.faculty, initials: c.initials, photo: c.photo },
+                ];
+                return (
+                  <div
+                    key={`${c.no}-${c.committee}`}
+                    className="cogni-card-wrapper is-yellow-pop-frame group relative flex !h-auto items-center gap-4 p-5 pl-6 backdrop-blur-md"
+                  >
+                    {/* Left Event-Card Dots & Stripe Accent */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-3 bottom-3 left-1.5 flex flex-col items-center justify-between"
+                    >
+                      <div className="flex flex-col gap-1">
+                        {[0, 1, 2].map((dot) => (
+                          <span key={dot} className="block h-1 w-1 bg-white/80" />
+                        ))}
+                      </div>
+                      <div className="hud-striped-corner h-8 w-1.5 opacity-80" />
                     </div>
-                  ) : (
-                    <TeamAvatar
-                      photo={members[0].photo}
-                      alt={members[0].name}
-                      initials={members[0].initials}
-                      borderClass="border-[#fbb144]/80"
-                      bgClass="bg-[#1a1308]"
-                      textClass="text-[#fbb144]"
-                    />
-                  )}
-                  <div className="min-w-0">
-                    <span className="font-tech text-[10px] tracking-wider text-white/55 uppercase">
-                      {String(c.no).padStart(2, "0")} · {c.roleNote.replace(/^Committee \d+ · /, "")}
-                    </span>
-                    <h3 className="mt-0.5 font-display text-sm font-bold text-white uppercase">
-                      {c.committee}
-                    </h3>
-                    <p className="mt-0.5 text-xs font-medium text-[#b75ff6]">{c.faculty}</p>
+
+                    {members.length > 1 ? (
+                      <div className="flex shrink-0 -space-x-3">
+                        {members.map((m) => (
+                          <TeamAvatar
+                            key={m.name}
+                            photo={m.photo}
+                            alt={m.name}
+                            initials={m.initials}
+                            borderClass="border-[#00ff9c]/85"
+                            bgClass="bg-[#04140e]"
+                            textClass="text-[#00ff9c]"
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <TeamAvatar
+                        photo={members[0].photo}
+                        alt={members[0].name}
+                        initials={members[0].initials}
+                        borderClass="border-[#00ff9c]/80"
+                        bgClass="bg-[#04140e]"
+                        textClass="text-[#00ff9c]"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <span className="font-mono text-[10px] tracking-wider text-[#9dffd6]/65 uppercase transition-colors duration-300 group-hover:text-[#fac738]">
+                        {String(c.no).padStart(2, "0")} · {c.roleNote.replace(/^Committee \d+ · /, "")}
+                      </span>
+                      <h3 className="mt-0.5 font-display text-sm font-bold tracking-wide text-[#eafff6] uppercase transition-colors duration-300 group-hover:text-[#fac738]">
+                        {c.committee}
+                      </h3>
+                      <p className="mt-0.5 text-xs font-medium text-[#00ff9c]">{c.faculty}</p>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          </section>
         </div>
       </main>
 

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import {
-  ArrowLeft,
   Calendar,
   CheckCircle2,
   ClipboardList,
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { getEventById } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useEventHeroMedia } from "../hooks/useEventHeroMedia";
 import RegistrationForm from "./RegistrationForm";
 import DigitalTicket from "./DigitalTicket";
 import {
@@ -34,19 +35,47 @@ import {
   hasAvailablePhone,
   hasEventFee,
 } from "../data/eventsData";
+import {
+  pauseSmoothScroll,
+  prefersReducedMotion,
+  resumeSmoothScroll,
+} from "../utils/animations";
+
+gsap.registerPlugin(useGSAP);
 
 export default function EventModal({ event, onClose }) {
   const { isParticipantAuthenticated, registeredEventIds, openHeroAuthModal } = useAuth();
+  const { getEventHeroImage } = useEventHeroMedia();
   const [detailedEvent, setDetailedEvent] = useState(event);
   const [registrationResult, setRegistrationResult] = useState(null);
-  const [activeTab, setActiveTab] = useState("description");
-  const leftPanelRef = useRef(null);
-  const scrollContentRef = useRef(null);
+  const [storyTab, setStoryTab] = useState("rules");
+  const reduced = prefersReducedMotion();
+
+  const overlayRef = useRef(null);
+  const sheetRef = useRef(null);
+  const curlRef = useRef(null);
+  const rollerRef = useRef(null);
+  const scrollBodyRef = useRef(null);
+  const closingRef = useRef(false);
+
+  // Pause Lenis background scroll while comic sheet is open
+  useEffect(() => {
+    if (!event) return undefined;
+    pauseSmoothScroll();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      resumeSmoothScroll();
+    };
+  }, [event]);
 
   useEffect(() => {
     setDetailedEvent(event);
     setRegistrationResult(null);
-    setActiveTab("description");
+    setStoryTab("rules");
+    closingRef.current = false;
+
     if (!event || event.isOfflineFallback) return undefined;
     let active = true;
     const identifier = event.slug || event.id;
@@ -56,7 +85,7 @@ export default function EventModal({ event, onClose }) {
           if (active && fresh) setDetailedEvent(fresh);
         })
         .catch(() => {
-          // Keep initial event payload if single-event lookup fails
+          // Keep initial payload if single-event lookup fails
         });
     }
     return () => {
@@ -65,19 +94,108 @@ export default function EventModal({ event, onClose }) {
   }, [event]);
 
   useEffect(() => {
-    if (scrollContentRef.current) {
-      scrollContentRef.current.scrollTop = 0;
+    if (scrollBodyRef.current) {
+      scrollBodyRef.current.scrollTop = 0;
     }
-  }, [activeTab, event?.id]);
+  }, [event?.id, registrationResult]);
+
+  // GSAP Paper Unroll + Comic Panel Stagger Entrance
+  useGSAP(
+    () => {
+      if (!event || !sheetRef.current) return;
+
+      if (reduced) {
+        gsap.set(overlayRef.current, { opacity: 1 });
+        gsap.set(sheetRef.current, { clipPath: "inset(0% 0% 0% 0%)", opacity: 1, y: 0 });
+        if (curlRef.current) gsap.set(curlRef.current, { opacity: 0 });
+        return;
+      }
+
+      const tl = gsap.timeline();
+      tl.fromTo(
+        overlayRef.current,
+        { opacity: 0 },
+        { opacity: 1, duration: 0.24, ease: "power2.out" }
+      )
+        .fromTo(
+          rollerRef.current,
+          { scaleX: 0.72, opacity: 0, y: -12 },
+          { scaleX: 1, opacity: 1, y: 0, duration: 0.3, ease: "back.out(1.4)" },
+          0.04
+        )
+        .fromTo(
+          sheetRef.current,
+          { clipPath: "inset(0% 0% 100% 0%)", y: -10 },
+          { clipPath: "inset(0% 0% 0% 0%)", y: 0, duration: 0.72, ease: "power3.inOut" },
+          0.12
+        )
+        .fromTo(
+          curlRef.current,
+          { top: "0%", opacity: 0.96 },
+          { top: "98%", opacity: 0, duration: 0.74, ease: "power3.inOut" },
+          0.12
+        );
+
+      const panels = sheetRef.current.querySelectorAll(".doom-comic-reveal");
+      if (panels.length) {
+        tl.fromTo(
+          panels,
+          { opacity: 0, y: 14, scale: 0.985 },
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            duration: 0.36,
+            stagger: 0.045,
+            ease: "power2.out",
+          },
+          0.42
+        );
+      }
+    },
+    { scope: overlayRef, dependencies: [event?.id, reduced] }
+  );
+
+  const handleAnimatedClose = useCallback(() => {
+    if (closingRef.current) return;
+    if (reduced || !sheetRef.current || !overlayRef.current) {
+      onClose?.();
+      return;
+    }
+    closingRef.current = true;
+    const tl = gsap.timeline({
+      onComplete: () => {
+        closingRef.current = false;
+        onClose?.();
+      },
+    });
+    if (curlRef.current) {
+      tl.fromTo(
+        curlRef.current,
+        { top: "98%", opacity: 0 },
+        { top: "0%", opacity: 0.9, duration: 0.24, ease: "power2.in" },
+        0
+      );
+    }
+    tl.to(
+      sheetRef.current,
+      { clipPath: "inset(0% 0% 100% 0%)", duration: 0.25, ease: "power2.in" },
+      0
+    ).to(
+      overlayRef.current,
+      { opacity: 0, duration: 0.2, ease: "power2.in" },
+      0.14
+    );
+  }, [onClose, reduced]);
 
   useEffect(() => {
     if (!event) return undefined;
     const onKeyDown = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") handleAnimatedClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [event, onClose]);
+  }, [event, handleAnimatedClose]);
 
   if (!event) return null;
 
@@ -92,6 +210,7 @@ export default function EventModal({ event, onClose }) {
   const dayLabel = formatEventDayLabel(liveEvent);
   const audienceLabel = formatEventAudienceLabel(liveEvent);
   const teamBadge = formatEventTeamBadge(liveEvent);
+  const issueNo = String(liveEvent.display_order || liveEvent.id || 1).padStart(2, "0");
 
   const gamesList = (liveEvent.games || "")
     .split(",")
@@ -135,518 +254,557 @@ export default function EventModal({ event, onClose }) {
     URL.revokeObjectURL(url);
   };
 
-  const handleOpenRegister = () => {
-    if (!canRegister) return;
-    if (!isParticipantAuthenticated) {
-      openHeroAuthModal({
-        mode: "register",
-        onAuthenticated: () => setActiveTab("register"),
-      });
-      return;
-    }
-    setActiveTab("register");
-    if (leftPanelRef.current) {
-      leftPanelRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
-
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 z-[150] flex items-start justify-center overflow-y-auto bg-[#141414]/80 p-3 backdrop-blur-[6px] sm:items-center sm:p-6"
+    <div
+      ref={overlayRef}
+      onClick={handleAnimatedClose}
+      data-lenis-prevent
+      className="fixed inset-0 z-[150] flex items-start justify-center overflow-y-auto bg-[#010604]/86 p-2.5 backdrop-blur-md sm:items-center sm:p-5"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={eventTitle}
+        className="relative my-2 flex w-full max-w-[1120px] flex-col"
       >
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 18 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 12 }}
-          transition={{ duration: 0.22 }}
-          onClick={(e) => e.stopPropagation()}
-          role="dialog"
-          aria-modal="true"
-          aria-label={eventTitle}
-          className="cogni-popup-scroll relative my-3 flex w-full max-w-[1004px] flex-col overflow-y-auto max-h-[90vh] rounded-[12px] border border-white/10 bg-[#111111] shadow-[0_0_60px_rgba(183,95,246,0.22)] lg:my-4 lg:h-[min(86vh,700px)] lg:max-h-[86vh] lg:flex-row lg:items-stretch lg:overflow-hidden lg:gap-6"
+        {/* Top Metallic Doomsday Scroll Roller Bar */}
+        <div ref={rollerRef} className="doom-scroll-roller" aria-hidden="true">
+          <span className="doom-scroll-cap" />
+          <span className="font-mono text-[9px] font-bold tracking-[0.38em] text-[#9dffd6]/80 uppercase">
+            DOOMSDAY ARCHIVE // ISSUE #{issueNo} · VIBRANZA 2027
+          </span>
+          <span className="doom-scroll-cap" />
+        </div>
+
+        {/* Unrolling Comic Broadsheet Paper */}
+        <div
+          ref={sheetRef}
+          className="doom-comic-sheet relative -mt-1.5 overflow-hidden"
         >
-          <button
-            type="button"
-            aria-label="Close modal"
-            onClick={onClose}
-            className="absolute top-3.5 right-4 z-30 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white/90 transition hover:text-[#b75ff6] sm:top-4 sm:right-5"
+          {/* Traveling curled paper lip during unroll */}
+          <div ref={curlRef} className="doom-paper-curl" aria-hidden="true" />
+
+          {/* Scrollable Comic Page Body */}
+          <div
+            ref={scrollBodyRef}
+            data-lenis-prevent
+            className="doom-comic-scroll max-h-[85vh] overflow-y-auto p-3.5 sm:p-5 lg:p-6"
           >
-            <X className="h-6 w-6" />
-          </button>
-
-          {registrationResult ? (
-            <div className="w-full overflow-y-auto p-6 sm:p-8">
-              <div className="mb-4 text-center">
-                <h3
-                  className="font-display text-2xl font-black tracking-[3px] text-white uppercase sm:text-4xl"
-                  style={{
-                    textShadow:
-                      "0 0 15px rgba(183,95,246,0.5), 0 0 30px rgba(183,95,246,0.3)",
-                  }}
-                >
-                  {eventTitle}
-                </h3>
-                <div className="cogni-title-separator mt-3" />
-              </div>
-              <DigitalTicket
-                ticket={registrationResult.ticket}
-                emailNote={
-                  registrationResult.email_mode === "console"
-                    ? "Console email logged (SMTP not configured)"
-                    : registrationResult.email_sent
-                    ? "Pass emailed to inbox"
-                    : "Download PDF pass below"
-                }
-              />
-            </div>
-          ) : (
-            <div className="flex w-full flex-col lg:h-full lg:flex-row lg:items-stretch lg:gap-6">
-              {/* LEFT PANEL */}
-              <div
-                ref={leftPanelRef}
-                className="flex w-full min-h-0 flex-col p-5 pt-11 sm:p-7 sm:pb-6 lg:w-[58%] lg:p-8 lg:pb-8"
-              >
-                <div className="w-full text-center">
-                  <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    <span className="inline-block rounded border border-[#b75ff6]/45 bg-[#b75ff6]/15 px-2.5 py-0.5 font-tech text-[10px] font-bold tracking-[0.2em] text-[#ebddf7] uppercase">
-                      {dayLabel} • {meta.categoryLabel}
+            {/* COMIC MASTHEAD BANNER */}
+            <header className="doom-comic-reveal doom-comic-panel mb-4 overflow-hidden bg-[#f5eedb] p-3.5 sm:p-4">
+              <div className="doom-comic-halftone pointer-events-none absolute inset-0 opacity-35" />
+              <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
+                {/* Corner Issue Stamp Box */}
+                <div className="flex items-stretch gap-3">
+                  <div className="flex flex-col items-center justify-center border-2 border-[#07120d] bg-[#07120d] px-3 py-1.5 text-center text-[#00ff9c] shadow-[3px_3px_0_#00b473]">
+                    <span className="font-mono text-[9px] font-bold tracking-[0.22em] uppercase">
+                      ISSUE
                     </span>
-                    {audienceLabel && (
-                      <span className="inline-block rounded border border-[#fbb144]/40 bg-[#fbb144]/15 px-2.5 py-0.5 font-tech text-[10px] font-bold tracking-[0.16em] text-[#ffe39b] uppercase">
-                        {audienceLabel} Level
-                      </span>
-                    )}
-                    {teamBadge && (
-                      <span className="inline-block rounded border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 font-tech text-[10px] font-bold tracking-[0.16em] text-cyan-200 uppercase">
-                        {teamBadge}
-                      </span>
-                    )}
-                  </div>
-                  <h3
-                    className="mt-2 font-display text-2xl font-black tracking-[3px] text-white uppercase sm:text-4xl lg:text-[2.5rem]"
-                    style={{
-                      textShadow:
-                        "0 0 15px rgba(183,95,246,0.5), 0 0 30px rgba(183,95,246,0.3)",
-                    }}
-                  >
-                    {eventTitle}
-                  </h3>
-                  {liveEvent.subtitle && (
-                    <p className="mt-1.5 font-tech text-xs font-medium tracking-wider text-white/70">
-                      {liveEvent.subtitle}
-                    </p>
-                  )}
-                  <div className="cogni-title-separator mt-3" />
-                </div>
-
-                {/* Two-Side Tabs */}
-                <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row sm:items-start">
-                  <div className="flex flex-col items-center gap-2.5 sm:items-start">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("description")}
-                      className={`cursor-pointer font-tech text-sm tracking-[1px] uppercase transition sm:text-base ${
-                        activeTab === "description"
-                          ? "font-bold text-[#b75ff6]"
-                          : "font-medium text-[#b0b0b0] hover:text-white"
-                      }`}
-                    >
-                      Description
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("coordinators")}
-                      className={`cursor-pointer font-tech text-sm tracking-[1px] uppercase transition sm:text-base ${
-                        activeTab === "coordinators"
-                          ? "font-bold text-[#b75ff6]"
-                          : "font-medium text-[#b0b0b0] hover:text-white"
-                      }`}
-                    >
-                      Coordinators &amp; Rules
-                    </button>
+                    <span className="font-['Anton',sans-serif] text-2xl leading-none">
+                      #{issueNo}
+                    </span>
+                    <span className="mt-0.5 font-mono text-[8px] font-bold tracking-[0.18em] text-[#eafff6] uppercase">
+                      {dayLabel}
+                    </span>
                   </div>
 
-                  {activeTab === "register" && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("description")}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-[#b75ff6]/50 bg-[#b75ff6]/10 px-3 py-1 font-tech text-xs font-bold tracking-wider text-[#ebddf7] uppercase transition hover:bg-[#b75ff6]/25"
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                      <span>Back to Details</span>
-                    </button>
-                  )}
-                </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="border border-[#07120d] bg-[#00ff9c] px-2 py-0.5 font-mono text-[10px] font-extrabold tracking-[0.18em] text-[#04140f] uppercase">
+                        {meta.categoryLabel}
+                      </span>
+                      {audienceLabel && (
+                        <span className="border border-[#07120d] bg-white px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.16em] text-[#07120d] uppercase">
+                          {audienceLabel} Level
+                        </span>
+                      )}
+                      {teamBadge && (
+                        <span className="border border-[#07120d] bg-[#d92b14] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.16em] text-white uppercase">
+                          {teamBadge}
+                        </span>
+                      )}
+                    </div>
 
-                {/* Scrollable Body Content */}
-                <div
-                  ref={scrollContentRef}
-                  className="cogni-popup-scroll mt-4 flex-1 space-y-5 lg:min-h-0 lg:overflow-y-auto lg:pr-2.5 lg:pb-8"
-                >
-                  {activeTab === "description" && (
-                    <div className="space-y-4">
-                      <p className="text-[15px] leading-relaxed text-[#ececec]">
-                        {liveEvent.description}
+                    <h2 className="mt-1.5 font-['Anton',sans-serif] text-2xl leading-[0.96] tracking-[0.03em] text-[#07120d] uppercase sm:text-4xl">
+                      {eventTitle}
+                    </h2>
+                    {liveEvent.subtitle && (
+                      <p className="mt-1 font-tech text-xs font-bold tracking-wider text-[#1e352c] italic">
+                        {liveEvent.subtitle}
                       </p>
+                    )}
+                  </div>
+                </div>
 
-                      {isNoDirectReg && (
-                        <div className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-                          <span className="inline-flex items-center gap-1.5 font-display font-bold uppercase">
-                            <ShieldAlert className="h-4 w-4 text-amber-300" />
-                            Participation Notice
-                          </span>
-                          <p className="mt-1 text-white/85">
-                            {liveEvent.no_registration_message ||
-                              "Direct registration is not open for this competition."}
-                          </p>
+                {/* Prize Burst + Ink Close Button */}
+                <div className="ml-auto flex items-start gap-2.5">
+                  <div className="-rotate-1 border-2 border-[#07120d] bg-[#07120d] px-3 py-1.5 text-right text-[#eafff6] shadow-[3px_3px_0_#00ff9c]">
+                    <span className="block font-mono text-[9px] tracking-[0.22em] text-[#9dffd6] uppercase">
+                      PRIZE POOL
+                    </span>
+                    <span className="font-['Anton',sans-serif] text-xl leading-none text-[#00ff9c] sm:text-2xl">
+                      {liveEvent.prize_pool || "Official Event"}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[9px] tracking-wider text-[#eafff6]/80 uppercase">
+                      Fee: {feeText}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label="Close modal"
+                    onClick={handleAnimatedClose}
+                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center border-2 border-[#07120d] bg-white text-[#07120d] shadow-[3px_3px_0_#07120d] transition hover:bg-[#d92b14] hover:text-white"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            {registrationResult ? (
+              <div className="doom-comic-reveal doom-comic-panel-dark p-4 sm:p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#00ff9c]/25 pb-3">
+                  <span className="doom-comic-caption border-[#00ff9c]">
+                    FINAL PANEL // OFFICIAL PASS MINTED
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRegistrationResult(null)}
+                    className="font-mono text-[11px] font-bold tracking-widest text-[#9dffd6] uppercase underline hover:text-[#00ff9c]"
+                  >
+                    Back to Comic Issue
+                  </button>
+                </div>
+                <DigitalTicket
+                  ticket={registrationResult.ticket}
+                  emailNote={
+                    registrationResult.email_mode === "console"
+                      ? "Console email logged (SMTP not configured)"
+                      : registrationResult.email_sent
+                      ? "Pass emailed to inbox"
+                      : "Download PDF pass below"
+                  }
+                />
+              </div>
+            ) : (
+              /* MULTI-PANEL COMIC BOOK SPREAD */
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+                {/* LEFT 7 COLUMNS: COMIC STORY PANELS */}
+                <div className="space-y-4 lg:col-span-7">
+                  {/* ROW 1: PANEL 01 (SPLASH ART) + PANEL 02 (NARRATION HOOK) */}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                    <div className="doom-comic-reveal doom-comic-panel relative overflow-hidden bg-[#04140f] sm:col-span-5">
+                      <div className="relative h-52 w-full sm:h-full sm:min-h-[220px]">
+                        <img
+                          src={getEventHeroImage(liveEvent) || liveEvent.poster || meta.poster}
+                          alt={eventTitle}
+                          className="h-full w-full object-cover object-top contrast-110"
+                        />
+                        <div
+                          className="pointer-events-none absolute inset-0"
+                          style={{
+                            background:
+                              "linear-gradient(180deg, rgba(0,255,156,0.12) 0%, rgba(2,10,7,0.22) 55%, rgba(2,10,7,0.88) 100%)",
+                          }}
+                        />
+                        <span className="doom-comic-caption absolute top-2.5 left-2.5">
+                          PANEL 01 // ARTWORK
+                        </span>
+                        <div className="absolute right-2.5 bottom-2.5 left-2.5 border border-[#00ff9c]/60 bg-[#04140f]/90 px-2.5 py-1.5 text-[10px] font-bold tracking-[0.18em] text-[#00ff9c] uppercase">
+                          {meta.categoryLabel} · {dayLabel}
                         </div>
-                      )}
+                      </div>
+                    </div>
 
-                      {gamesList.length > 0 && (
-                        <div className="rounded-lg border border-cyan-400/35 bg-cyan-500/10 p-3.5">
-                          <span className="mb-2 inline-flex items-center gap-1.5 font-tech text-[11px] font-bold tracking-wider text-cyan-300 uppercase">
-                            <Gamepad2 className="h-3.5 w-3.5" />
-                            Official E-Games Titles
-                          </span>
-                          <div className="flex flex-wrap gap-2">
-                            {gamesList.map((game) => (
-                              <span
-                                key={game}
-                                className="rounded border border-cyan-400/45 bg-black/50 px-2.5 py-1 font-tech text-xs font-semibold text-cyan-100"
-                              >
-                                {game}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Key Logistics Summary Grid */}
-                      <div className="grid gap-2.5 rounded-lg border border-white/10 bg-[#181818] p-4 text-xs sm:grid-cols-2">
-                        <div className="flex items-start gap-2 text-white/85">
-                          <Calendar className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b75ff6]" />
-                          <div>
-                            <span className="block font-tech text-[10px] text-white/50 uppercase">
-                              Schedule Date
-                            </span>
-                            <span className="font-semibold">
-                              {dayLabel} ({liveEvent.date_display || liveEvent.date || "15–16 Jan 2027"})
-                            </span>
-                          </div>
+                    <div className="doom-comic-reveal doom-comic-panel flex flex-col justify-between p-3.5 sm:col-span-7">
+                      <div>
+                        <span className="doom-comic-caption mb-2.5">
+                          PANEL 02 // THE BRIEFING
+                        </span>
+                        <div className="border-l-4 border-[#07120d] bg-[#fdf9ec] p-3 text-[13.5px] leading-relaxed font-medium text-[#11241c]">
+                          {liveEvent.description}
                         </div>
 
-                        <div className="flex items-start gap-2 text-white/85">
-                          <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b75ff6]" />
-                          <div>
-                            <span className="block font-tech text-[10px] text-white/50 uppercase">
-                              Reporting Time
+                        {gamesList.length > 0 && (
+                          <div className="mt-3 border-2 border-[#07120d] bg-[#e6f7ef] p-2.5">
+                            <span className="mb-1.5 inline-flex items-center gap-1.5 font-mono text-[10px] font-extrabold tracking-wider text-[#07120d] uppercase">
+                              <Gamepad2 className="h-3.5 w-3.5 text-[#008c55]" />
+                              Official E-Games Titles
                             </span>
-                            <span className="font-semibold">{liveEvent.time || "TBA"}</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-start gap-2 text-white/85">
-                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#fbb144]" />
-                          <div>
-                            <span className="block font-tech text-[10px] text-white/50 uppercase">
-                              Venue
-                            </span>
-                            <span className="font-semibold">{liveEvent.venue || "TBA"}</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-start gap-2 text-white/85">
-                          <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-300" />
-                          <div>
-                            <span className="block font-tech text-[10px] text-white/50 uppercase">
-                              Team Size
-                            </span>
-                            <span className="font-semibold">{liveEvent.team_size || "TBA"}</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-start gap-2 text-white/85">
-                          {showRupeeSymbol ? (
-                            <IndianRupee className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
-                          ) : (
-                            <Ticket className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b75ff6]" />
-                          )}
-                          <div>
-                            <span className="block font-tech text-[10px] text-white/50 uppercase">
-                              Registration Fee
-                            </span>
-                            <span className="font-semibold">
-                              {showRupeeSymbol && liveEvent.fee_note
-                                ? `${feeText} — ${liveEvent.fee_note}`
-                                : feeText}
-                            </span>
-                          </div>
-                        </div>
-
-                        {liveEvent.eligibility && (
-                          <div className="flex items-start gap-2 text-white/85">
-                            <GraduationCap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#fbb144]" />
-                            <div>
-                              <span className="block font-tech text-[10px] text-white/50 uppercase">
-                                Eligibility
-                              </span>
-                              <span className="font-semibold">{liveEvent.eligibility}</span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {gamesList.map((game) => (
+                                <span
+                                  key={game}
+                                  className="border border-[#07120d] bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-[#07120d]"
+                                >
+                                  {game}
+                                </span>
+                              ))}
                             </div>
                           </div>
                         )}
                       </div>
 
                       {liveEvent.prize_breakdown && (
-                        <div className="rounded-lg border border-[#fbb144]/35 bg-[#fbb144]/10 px-4 py-3 text-xs text-[#ffe39b]">
-                          <span className="font-tech font-bold tracking-wider text-[#fbb144] uppercase">
-                            Prize Breakdown:{" "}
+                        <div className="mt-3 border-2 border-[#07120d] bg-[#d8fceb] px-3 py-2 text-xs font-semibold text-[#062116]">
+                          <span className="font-mono font-extrabold tracking-wider uppercase">
+                            Prize Splits:{" "}
                           </span>
                           {liveEvent.prize_breakdown}
                         </div>
                       )}
+                    </div>
+                  </div>
 
+                  {/* ROW 2: PANEL 03 (FIELD INTEL STRIP) */}
+                  <div className="doom-comic-reveal doom-comic-panel p-3.5">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="doom-comic-caption">
+                        PANEL 03 // MISSION LOGISTICS
+                      </span>
                       {liveEvent.spot_registration && (
-                        <div className="rounded-lg border border-white/10 bg-[#181818] px-4 py-3 text-xs text-white/80">
-                          <span className="font-tech font-bold tracking-wider text-[#b75ff6] uppercase">
-                            Spot Registration:{" "}
-                          </span>
-                          {liveEvent.spot_registration}
-                        </div>
-                      )}
-
-                      {highlightsList.length > 0 && (
-                        <div className="space-y-2">
-                          <h4 className="flex items-center gap-2 font-display text-xs font-bold tracking-widest text-[#b75ff6] uppercase">
-                            <Sparkles className="h-3.5 w-3.5 text-[#fbb144]" />
-                            Event Format &amp; Rounds
-                          </h4>
-                          <ul className="space-y-1.5 text-[13px] leading-relaxed text-[#ececec]">
-                            {highlightsList.map((item) => (
-                              <li key={item} className="flex items-start gap-2">
-                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#b75ff6]" />
-                                <span>{item}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
+                        <span className="border border-[#07120d] bg-[#fff4c2] px-2 py-0.5 font-mono text-[10px] font-bold text-[#07120d]">
+                          SPOT REG: {liveEvent.spot_registration}
+                        </span>
                       )}
                     </div>
-                  )}
 
-                  {activeTab === "coordinators" && (
-                    <div className="space-y-5">
-                      {ruleSections.length > 0 ? (
-                        ruleSections.map((section) => (
-                          <div
-                            key={section.heading}
-                            className="space-y-2 rounded-lg border border-white/10 bg-[#181818] p-4"
-                          >
-                            <h4 className="font-display text-xs font-bold tracking-wider text-[#b75ff6] uppercase">
-                              {section.heading}
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      <div className="border-2 border-[#07120d] bg-white p-2.5 text-xs">
+                        <span className="flex items-center gap-1 font-mono text-[9.5px] font-bold text-[#3f594e] uppercase">
+                          <Calendar className="h-3 w-3 text-[#008c55]" />
+                          Schedule Date
+                        </span>
+                        <span className="mt-0.5 block font-bold text-[#07120d]">
+                          {dayLabel} ({liveEvent.date_display || liveEvent.date || "15–16 Jan 2027"})
+                        </span>
+                      </div>
+
+                      <div className="border-2 border-[#07120d] bg-white p-2.5 text-xs">
+                        <span className="flex items-center gap-1 font-mono text-[9.5px] font-bold text-[#3f594e] uppercase">
+                          <Clock className="h-3 w-3 text-[#008c55]" />
+                          Reporting Time
+                        </span>
+                        <span className="mt-0.5 block font-bold text-[#07120d]">
+                          {liveEvent.time || "TBA"}
+                        </span>
+                      </div>
+
+                      <div className="border-2 border-[#07120d] bg-white p-2.5 text-xs">
+                        <span className="flex items-center gap-1 font-mono text-[9.5px] font-bold text-[#3f594e] uppercase">
+                          <MapPin className="h-3 w-3 text-[#d92b14]" />
+                          Venue
+                        </span>
+                        <span className="mt-0.5 block font-bold text-[#07120d]">
+                          {liveEvent.venue || "TBA"}
+                        </span>
+                      </div>
+
+                      <div className="border-2 border-[#07120d] bg-white p-2.5 text-xs">
+                        <span className="flex items-center gap-1 font-mono text-[9.5px] font-bold text-[#3f594e] uppercase">
+                          <Users className="h-3 w-3 text-[#008c55]" />
+                          Team Size
+                        </span>
+                        <span className="mt-0.5 block font-bold text-[#07120d]">
+                          {liveEvent.team_size || "TBA"}
+                        </span>
+                      </div>
+
+                      <div className="border-2 border-[#07120d] bg-white p-2.5 text-xs">
+                        <span className="flex items-center gap-1 font-mono text-[9.5px] font-bold text-[#3f594e] uppercase">
+                          {showRupeeSymbol ? (
+                            <IndianRupee className="h-3 w-3 text-[#008c55]" />
+                          ) : (
+                            <Ticket className="h-3 w-3 text-[#008c55]" />
+                          )}
+                          Entry Fee
+                        </span>
+                        <span className="mt-0.5 block font-bold text-[#07120d]">
+                          {showRupeeSymbol && liveEvent.fee_note
+                            ? `${feeText} — ${liveEvent.fee_note}`
+                            : feeText}
+                        </span>
+                      </div>
+
+                      <div className="border-2 border-[#07120d] bg-white p-2.5 text-xs">
+                        <span className="flex items-center gap-1 font-mono text-[9.5px] font-bold text-[#3f594e] uppercase">
+                          <GraduationCap className="h-3 w-3 text-[#008c55]" />
+                          Eligibility
+                        </span>
+                        <span className="mt-0.5 block font-bold text-[#07120d]">
+                          {liveEvent.eligibility || `${audienceLabel || "Open"} Participants`}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ROW 3: PANEL 04 (FORMAT, RULES & COORDINATORS COMIC STRIP) */}
+                  <div className="doom-comic-reveal doom-comic-panel p-3.5">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#07120d] pb-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setStoryTab("rules")}
+                          className={`cursor-pointer border-2 border-[#07120d] px-3 py-1 font-mono text-[11px] font-extrabold tracking-wider uppercase transition ${
+                            storyTab === "rules"
+                              ? "bg-[#07120d] text-[#00ff9c] shadow-[2px_2px_0_#00b473]"
+                              : "bg-white text-[#07120d] hover:bg-[#e8dec5]"
+                          }`}
+                        >
+                          Panel 04A · Format &amp; Rules
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setStoryTab("coordinators")}
+                          className={`cursor-pointer border-2 border-[#07120d] px-3 py-1 font-mono text-[11px] font-extrabold tracking-wider uppercase transition ${
+                            storyTab === "coordinators"
+                              ? "bg-[#07120d] text-[#00ff9c] shadow-[2px_2px_0_#00b473]"
+                              : "bg-white text-[#07120d] hover:bg-[#e8dec5]"
+                          }`}
+                        >
+                          Panel 04B · Coordinators
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleDownloadRuleSheet}
+                        className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-[#07120d] bg-[#00ff9c] px-3 py-1 font-mono text-[10px] font-extrabold tracking-[0.14em] text-[#04140f] uppercase shadow-[2px_2px_0_#07120d] transition hover:-translate-y-0.5"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Rules Sheet</span>
+                      </button>
+                    </div>
+
+                    {storyTab === "rules" ? (
+                      <div className="space-y-3">
+                        {highlightsList.length > 0 && (
+                          <div className="border-2 border-[#07120d] bg-white p-3">
+                            <h4 className="mb-2 flex items-center gap-1.5 font-mono text-[11px] font-extrabold tracking-wider text-[#07120d] uppercase">
+                              <Sparkles className="h-3.5 w-3.5 text-[#008c55]" />
+                              Event Format &amp; Rounds
                             </h4>
-                            <ul className="space-y-1.5 text-[13px] leading-relaxed text-[#ececec]">
-                              {(section.items || []).map((line) => (
-                                <li key={line} className="flex items-start gap-2">
-                                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b75ff6]" />
-                                  <span>{line}</span>
+                            <ul className="space-y-1.5 text-xs leading-relaxed text-[#142a21]">
+                              {highlightsList.map((item, idx) => (
+                                <li key={item} className="flex items-start gap-2">
+                                  <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center border border-[#07120d] bg-[#00ff9c] font-mono text-[9px] font-black text-[#07120d]">
+                                    {idx + 1}
+                                  </span>
+                                  <span>{item}</span>
                                 </li>
                               ))}
                             </ul>
                           </div>
-                        ))
-                      ) : rulesList.length > 0 ? (
-                        <div className="space-y-2 rounded-lg border border-white/10 bg-[#181818] p-4">
-                          <h4 className="font-display text-xs font-bold tracking-wider text-[#b75ff6] uppercase">
-                            Official Rules &amp; Judging Guidelines
-                          </h4>
-                          <ul className="space-y-1.5 text-[13px] leading-relaxed text-[#ececec]">
-                            {rulesList.map((rule) => (
-                              <li key={rule} className="flex items-start gap-2">
-                                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b75ff6]" />
-                                <span>{rule}</span>
-                              </li>
+                        )}
+
+                        {ruleSections.length > 0 ? (
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {ruleSections.map((section) => (
+                              <div
+                                key={section.heading}
+                                className="border-2 border-[#07120d] bg-white p-3"
+                              >
+                                <h4 className="mb-2 border-b border-[#07120d]/25 pb-1 font-mono text-[11px] font-extrabold tracking-wider text-[#07120d] uppercase">
+                                  {section.heading}
+                                </h4>
+                                <ul className="space-y-1.5 text-xs leading-relaxed text-[#162b22]">
+                                  {(section.items || []).map((line) => (
+                                    <li key={line} className="flex items-start gap-1.5">
+                                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#008c55]" />
+                                      <span>{line}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
                             ))}
-                          </ul>
-                        </div>
-                      ) : (
-                        <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 p-4 text-xs text-amber-200">
-                          Additional rules will be announced at the venue by coordinators.
-                        </div>
-                      )}
+                          </div>
+                        ) : rulesList.length > 0 ? (
+                          <div className="border-2 border-[#07120d] bg-white p-3">
+                            <h4 className="mb-2 font-mono text-[11px] font-extrabold tracking-wider text-[#07120d] uppercase">
+                              Official Rules &amp; Judging Guidelines
+                            </h4>
+                            <ul className="space-y-1.5 text-xs leading-relaxed text-[#162b22]">
+                              {rulesList.map((rule) => (
+                                <li key={rule} className="flex items-start gap-1.5">
+                                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#008c55]" />
+                                  <span>{rule}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : (
+                          <div className="border-2 border-[#07120d] bg-[#fff4c2] p-3 text-xs font-semibold text-[#07120d]">
+                            Additional round-specific rules will be announced at the venue by coordinators.
+                          </div>
+                        )}
 
-                      {requirementsList.length > 0 && (
-                        <div className="space-y-2 rounded-lg border border-white/10 bg-[#181818] p-4">
-                          <h4 className="flex items-center gap-1.5 font-display text-xs font-bold tracking-wider text-[#fbb144] uppercase">
-                            <ClipboardList className="h-3.5 w-3.5" />
-                            Registration Requirements
-                          </h4>
-                          <ul className="space-y-1.5 text-xs text-[#ececec]">
-                            {requirementsList.map((req) => (
-                              <li key={req} className="flex items-start gap-2">
-                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#fbb144]" />
-                                <span>{req}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {(facultyCoordinators.length > 0 || studentCoordinators.length > 0) && (
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          {facultyCoordinators.length > 0 && (
-                            <div className="rounded-lg border border-white/10 bg-[#181818] p-4">
-                              <span className="mb-2.5 flex items-center gap-1.5 font-tech text-[11px] font-bold tracking-wider text-[#b75ff6] uppercase">
-                                <ShieldCheck className="h-3.5 w-3.5" />
-                                Faculty Coordinators
-                              </span>
-                              <ul className="space-y-2.5 text-xs text-white/85">
-                                {facultyCoordinators.map((c, idx) => (
-                                  <li key={`${c.name}-${idx}`} className="flex flex-col">
-                                    <span className="font-semibold text-white">{c.name}</span>
-                                    {c.role && (
-                                      <span className="text-[11px] text-white/55">{c.role}</span>
-                                    )}
-                                    {c.phone && (
-                                      <span className="mt-0.5 inline-flex items-center gap-1.5 font-tech text-xs text-[#ebddf7]">
-                                        <Phone className="h-3 w-3 text-[#b75ff6]" />
-                                        {c.phone}
-                                      </span>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-
-                          {studentCoordinators.length > 0 && (
-                            <div className="rounded-lg border border-white/10 bg-[#181818] p-4">
-                              <span className="mb-2.5 flex items-center gap-1.5 font-tech text-[11px] font-bold tracking-wider text-[#fbb144] uppercase">
-                                <UserCheck className="h-3.5 w-3.5" />
-                                Student Coordinators
-                              </span>
-                              <ul className="space-y-2.5 text-xs text-white/85">
-                                {studentCoordinators.map((c, idx) => (
-                                  <li key={`${c.name}-${idx}`} className="flex flex-col">
-                                    <span className="font-semibold text-white">{c.name}</span>
-                                    {c.role && (
-                                      <span className="text-[11px] text-white/55">{c.role}</span>
-                                    )}
-                                    {c.phone && (
-                                      <span className="mt-0.5 inline-flex items-center gap-1.5 font-tech text-xs text-[#ffe39b]">
-                                        <Phone className="h-3 w-3 text-[#fbb144]" />
-                                        {c.phone}
-                                      </span>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {activeTab === "register" && (
-                    <div className="hud-registration-shell">
-                      <div className="hud-registration-card p-4 sm:p-5">
-                        <div className="hud-registration-frame-accent" aria-hidden="true" />
-                        <div className="relative z-10">
-                          <RegistrationForm
-                            event={liveEvent}
-                            onSuccess={(data) => setRegistrationResult(data)}
-                          />
-                        </div>
+                        {requirementsList.length > 0 && (
+                          <div className="border-2 border-[#07120d] bg-[#eefaf4] p-3">
+                            <h4 className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-extrabold tracking-wider text-[#07120d] uppercase">
+                              <ClipboardList className="h-3.5 w-3.5 text-[#008c55]" />
+                              Registration Requirements
+                            </h4>
+                            <ul className="space-y-1 text-xs text-[#162b22]">
+                              {requirementsList.map((req) => (
+                                <li key={req} className="flex items-start gap-2">
+                                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-[#07120d]" />
+                                  <span>{req}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* RIGHT PANEL */}
-              <div className="flex w-full min-h-0 flex-col justify-between p-5 pt-0 pb-6 sm:p-7 sm:pt-0 sm:pb-7 lg:w-[42%] lg:pt-10 lg:pr-8 lg:pb-8 lg:pl-0">
-                <img
-                  src={liveEvent.poster || meta.poster}
-                  alt={eventTitle}
-                  className="mb-4 block h-[160px] w-full rounded-[8px] border border-white/10 object-cover lg:hidden"
-                />
-
-                <div className="hidden min-h-0 flex-1 items-center overflow-hidden lg:flex">
-                  <img
-                    src={liveEvent.poster || meta.poster}
-                    alt={eventTitle}
-                    style={{
-                      WebkitMaskImage:
-                        "linear-gradient(to right, transparent 0%, black 22%, black 100%), linear-gradient(to top, transparent 0%, black 22%, black 100%)",
-                      WebkitMaskComposite: "source-in",
-                      maskImage:
-                        "linear-gradient(to right, transparent 0%, black 22%, black 100%), linear-gradient(to top, transparent 0%, black 22%, black 100%)",
-                      maskComposite: "intersect",
-                    }}
-                    className="h-full max-h-[255px] w-full object-cover object-center"
-                  />
-                </div>
-
-                <div className="mt-2 shrink-0 rounded-[5px] border border-[#b75ff6] bg-[rgba(171,171,171,0.09)] px-6 py-5 sm:px-7 lg:mt-5">
-                  <div className="mb-4 flex flex-col items-end text-right">
-                    <p className="font-tech text-[13px] tracking-[1px] text-[#cccccc] uppercase">
-                      PRIZE WORTH
-                    </p>
-                    <p className="mt-1 font-display text-[30px] font-black leading-none text-[#b75ff6]">
-                      {liveEvent.prize_pool || "Official Event"}
-                    </p>
-                    <p className="mt-2 font-tech text-[11px] tracking-wider text-[#cccccc]/80 uppercase">
-                      Fee: {feeText}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {isNoDirectReg ? (
-                      <button
-                        type="button"
-                        disabled
-                        className="flex h-11 w-full cursor-not-allowed items-center justify-center rounded-[3px] border border-amber-400/40 bg-amber-500/10 font-display text-xs leading-none font-bold tracking-[0.14em] text-amber-200 uppercase"
-                      >
-                        <span>NO DIRECT REGISTRATION</span>
-                      </button>
-                    ) : isAlreadyRegistered ? (
-                      <button
-                        type="button"
-                        onClick={handleOpenRegister}
-                        className="flex h-11 w-full items-center justify-center rounded-[3px] border border-emerald-400/60 bg-emerald-500/20 font-display text-xs leading-none font-bold tracking-[0.14em] text-emerald-200 uppercase"
-                      >
-                        <span>ALREADY REGISTERED ✓</span>
-                      </button>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={handleOpenRegister}
-                        className="flex h-11 w-full cursor-pointer items-center justify-center rounded-[3px] border border-[#540c88] bg-[rgba(97,97,97,0.15)] font-display text-sm leading-none font-bold tracking-[0.16em] text-white uppercase transition hover:border-[#b75ff6] hover:bg-[#540c88]/35 sm:text-[15px]"
-                      >
-                        <span>{isParticipantAuthenticated ? "REGISTER" : "VERIFY & REGISTER"}</span>
-                      </button>
-                    )}
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {facultyCoordinators.length > 0 && (
+                          <div className="border-2 border-[#07120d] bg-white p-3">
+                            <span className="mb-2.5 flex items-center gap-1.5 font-mono text-[11px] font-extrabold tracking-wider text-[#07120d] uppercase">
+                              <ShieldCheck className="h-3.5 w-3.5 text-[#008c55]" />
+                              Faculty Coordinators
+                            </span>
+                            <ul className="space-y-2.5 text-xs text-[#142a21]">
+                              {facultyCoordinators.map((c, idx) => (
+                                <li key={`${c.name}-${idx}`} className="border-l-2 border-[#00b473] pl-2">
+                                  <span className="block font-bold text-[#07120d]">{c.name}</span>
+                                  {c.role && (
+                                    <span className="block text-[11px] text-[#456055]">{c.role}</span>
+                                  )}
+                                  {c.phone && (
+                                    <span className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#065f3e]">
+                                      <Phone className="h-3 w-3" />
+                                      {c.phone}
+                                    </span>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
 
-                    <button
-                      type="button"
-                      onClick={handleDownloadRuleSheet}
-                      className="flex h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[3px] bg-[#540c88] font-display text-sm leading-none font-bold tracking-[0.16em] text-white uppercase transition hover:bg-[#6e15b0] sm:text-[15px]"
-                    >
-                      <Download className="h-4 w-4 shrink-0 -translate-y-px" />
-                      <span>RULES SHEET</span>
-                    </button>
+                        {studentCoordinators.length > 0 && (
+                          <div className="border-2 border-[#07120d] bg-white p-3">
+                            <span className="mb-2.5 flex items-center gap-1.5 font-mono text-[11px] font-extrabold tracking-wider text-[#07120d] uppercase">
+                              <UserCheck className="h-3.5 w-3.5 text-[#d92b14]" />
+                              Student Coordinators
+                            </span>
+                            <ul className="space-y-2.5 text-xs text-[#142a21]">
+                              {studentCoordinators.map((c, idx) => (
+                                <li key={`${c.name}-${idx}`} className="border-l-2 border-[#d92b14] pl-2">
+                                  <span className="block font-bold text-[#07120d]">{c.name}</span>
+                                  {c.role && (
+                                    <span className="block text-[11px] text-[#456055]">{c.role}</span>
+                                  )}
+                                  {c.phone && (
+                                    <span className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#9a1b0c]">
+                                      <Phone className="h-3 w-3" />
+                                      {c.phone}
+                                    </span>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {facultyCoordinators.length === 0 && studentCoordinators.length === 0 && (
+                          <div className="border-2 border-[#07120d] bg-white p-3 text-xs text-[#162b22] sm:col-span-2">
+                            Coordinator desk contacts will be updated soon. Download the Rules Sheet for campus helpdesk numbers.
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
+
+                {/* RIGHT 5 COLUMNS: CLIMACTIC DOOMSDAY REGISTRATION TERMINAL PANEL */}
+                <aside className="doom-comic-reveal doom-comic-panel-dark p-4 sm:p-5 lg:sticky lg:top-0 lg:col-span-5">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#00ff9c]/25 pb-3">
+                    <span className="doom-comic-caption border-[#00ff9c]">
+                      PANEL 05 // REGISTRATION
+                    </span>
+                    <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-[#9dffd6] uppercase">
+                      {isNoDirectReg
+                        ? "SELECTED ONLY"
+                        : isAlreadyRegistered
+                        ? "ENLISTED ✓"
+                        : canRegister
+                        ? "OPEN NOW"
+                        : "CLOSED"}
+                    </span>
+                  </div>
+
+                  {isNoDirectReg ? (
+                    <div className="space-y-3 rounded-lg border border-amber-400/45 bg-amber-500/10 p-4 text-xs text-amber-100">
+                      <div className="flex items-center gap-2 font-mono font-bold tracking-wider text-amber-300 uppercase">
+                        <ShieldAlert className="h-4 w-4 shrink-0" />
+                        <span>Preliminary Selection Only</span>
+                      </div>
+                      <p className="leading-relaxed text-amber-100/85">
+                        {liveEvent.no_registration_message ||
+                          "Direct online registration is not open for this competition. Only preliminary-round qualifiers participate."}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleDownloadRuleSheet}
+                        className="doom-sound-btn w-full justify-center py-2.5 text-[11px]"
+                      >
+                        Download Official Rules Sheet
+                      </button>
+                    </div>
+                  ) : isAlreadyRegistered ? (
+                    <div className="space-y-3 rounded-lg border border-[#00ff9c]/50 bg-[#00ff9c]/10 p-5 text-center">
+                      <CheckCircle2 className="mx-auto h-9 w-9 text-[#00ff9c]" />
+                      <h3 className="font-['Anton',sans-serif] text-xl tracking-wider text-[#eafff6] uppercase">
+                        Already Registered ✓
+                      </h3>
+                      <p className="text-xs leading-relaxed text-[#9dffd6]/85">
+                        Your verified participant pass is already active for{" "}
+                        <strong>{eventTitle}</strong>. Use Ticket Verify in the header anytime to
+                        download your PDF pass.
+                      </p>
+                    </div>
+                  ) : !isParticipantAuthenticated ? (
+                    <div className="space-y-4 rounded-lg border border-[#00ff9c]/35 bg-[#03120c] p-5 text-center">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#00ff9c]/50 bg-[#00ff9c]/10 text-[#00ff9c]">
+                        <ShieldCheck className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <h3 className="font-['Anton',sans-serif] text-2xl tracking-[0.04em] text-[#eafff6] uppercase">
+                          Enlist For This Mission
+                        </h3>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#aebbb5]">
+                          Verify your School / College participant account once with Email or Google.
+                          Your profile attaches automatically to register here immediately.
+                        </p>
+                      </div>
+                      <div className="rounded border border-[#00ff9c]/20 bg-black/50 p-3 text-left font-mono text-[11px] text-[#9dffd6]/90">
+                        <div>EVENT : {eventTitle}</div>
+                        <div>FORMAT: {teamBadge}</div>
+                        <div>FEE   : {feeText}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openHeroAuthModal({ mode: "register" })}
+                        className="doom-cta w-full py-3 text-xs"
+                      >
+                        Verify Account &amp; Register
+                      </button>
+                    </div>
+                  ) : (
+                    <RegistrationForm
+                      event={liveEvent}
+                      onSuccess={(data) => setRegistrationResult(data)}
+                    />
+                  )}
+                </aside>
               </div>
-            </div>
-          )}
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -1,0 +1,314 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { fetchPublicGallery, resolveBackendAssetUrl } from "../api/client";
+import { FEST_CONFIG } from "../utils/festConfig";
+import { prefersReducedMotion } from "../utils/animations";
+import { useEventHeroMedia } from "../hooks/useEventHeroMedia";
+
+const GALLERY_PHOTO_FRAMES = [
+  {
+    key: "gal-campus-main",
+    category: "CAMPUS",
+    title: "CHRIST COLLEGE VIZHINJAM",
+    caption: "Host campus of VIBRANZA 2027 in Thiruvananthapuram, Kerala.",
+    image: "/images/campus/christ-college-main.jpg",
+  },
+  {
+    key: "gal-day1-dj",
+    category: "PRO SHOW // DAY 01",
+    title: "DJ SIBIN LIVE NIGHT",
+    caption: "Day 01 headline electronic showcase on 15 January 2027.",
+    image: "/images/fest/dj-sibin.webp",
+  },
+  {
+    key: "gal-day2-musical",
+    category: "MEGA MUSICAL // DAY 02",
+    title: "THEKKINKADU BAND & JASSI GIFT",
+    caption: "Day 02 grand live musical finale with Attam Kalasamithy.",
+    image: "/images/fest/mega-musical-day2.webp",
+  },
+  {
+    key: "gal-cultural",
+    category: "STAGE & CULTURAL",
+    title: "DANCE DHAMMAKKA & FASHION FIESTA",
+    caption: "Choreography, spotlight stage performances, and ramp showdowns.",
+    image: "/images/fest/event-cultural.webp",
+  },
+  {
+    key: "gal-tech",
+    category: "TECH ARENA",
+    title: "WEBXCELERATE AI & TECHVORTEX",
+    caption: "Inter-school and inter-collegiate AI & engineering challenges.",
+    image: "/images/fest/event-robotics.webp",
+  },
+];
+
+// Frame 6 onward: looping Doomsday motion clips from avengers-doomsday-xi.vercel.app
+const DOOMSDAY_GIF_FRAMES = [
+  {
+    key: "gal-gif-6",
+    category: "DOOMSDAY MOTION // 06",
+    title: "DOOMSDAY AWAKENS",
+    caption: "Cinematic multiverse atmosphere — Day 01 & Day 02 arenas.",
+    video: "https://avengers-doomsday-xi.vercel.app/videos/char-doom.mp4",
+    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-doom-poster.jpg",
+    image: "/images/fest/event-sports.webp",
+  },
+  {
+    key: "gal-gif-7",
+    category: "DOOMSDAY MOTION // 07",
+    title: "SPOTLIGHT ARENA",
+    caption: "High-intensity stage battles across Christ College campus.",
+    video: "https://avengers-doomsday-xi.vercel.app/videos/char-blackpanther.mp4",
+    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-blackpanther-poster.jpg",
+    image: "/images/campus/christ-college-portico.jpg",
+  },
+  {
+    key: "gal-gif-8",
+    category: "DOOMSDAY MOTION // 08",
+    title: "TECH & STRATEGY",
+    caption: "Precision coding, management & quizzing championships.",
+    video: "https://avengers-doomsday-xi.vercel.app/videos/char-cyclops.mp4",
+    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-cyclops-poster.jpg",
+    image: "/images/fest/event-arts.webp",
+  },
+  {
+    key: "gal-gif-9",
+    category: "DOOMSDAY MOTION // 09",
+    title: "CREATIVE VISIONS",
+    caption: "Photography, film edits, fashion & visual storytelling.",
+    video: "https://avengers-doomsday-xi.vercel.app/videos/char-mystique.mp4",
+    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-mystique-poster.jpg",
+    image: "/images/campus/christ-college-sign.jpg",
+  },
+  {
+    key: "gal-gif-10",
+    category: "DOOMSDAY MOTION // 10",
+    title: "NIGHT FINALE",
+    caption: "DJ Sibin & Live Mega Musical experience.",
+    video: "https://avengers-doomsday-xi.vercel.app/videos/char-gambit.mp4",
+    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-gambit-poster.jpg",
+    image: "/images/fest/dj-sibin.webp",
+  },
+];
+
+/**
+ * Horizontal Doomsday Reel Archive serving as our VIBRANZA Fest Gallery
+ * (final section above Footer). Frames 1–5 display gallery photos;
+ * Frame 6 onward displays looping Doomsday motion clips.
+ */
+export default function DoomsdayReelSection() {
+  const sectionRef = useRef(null);
+  const trackRef = useRef(null);
+  const fillRef = useRef(null);
+  const tickingRef = useRef(false);
+  const reduced = prefersReducedMotion();
+  const [apiImages, setApiImages] = useState([]);
+  const { photos } = useEventHeroMedia();
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicGallery()
+      .then((res) => {
+        if (!active) return;
+        const imgs = Array.isArray(res?.images) ? res.images : [];
+        setApiImages(imgs);
+      })
+      .catch(() => {
+        // Keep bundled fallback gallery frames when API is offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const frames = useMemo(() => {
+    const validApi = apiImages
+      .filter((item) => item?.image_url || item?.image)
+      .map((item, idx) => ({
+        key: `api-gal-${item.id || idx}`,
+        category: item.category || (item.day ? `DAY 0${item.day}` : "GALLERY"),
+        title: item.title || item.caption || `VIBRANZA MOMENT ${String(idx + 1).padStart(2, "0")}`,
+        caption: item.caption || `${FEST_CONFIG.collegeShort} · VIBRANZA 2027`,
+        image: resolveBackendAssetUrl(item.image_url || item.image),
+      }));
+
+    // Frames 01–05: Gallery photos (swap legacy fest event placeholders with Hero artwork)
+    const fallbackFive = GALLBACK_FILL(validApi.length).map((item, i) => {
+      if (item.image && String(item.image).includes("/images/fest/event-") && photos.length) {
+        return { ...item, image: photos[i % photos.length] };
+      }
+      return item;
+    });
+    const firstFivePhotos = [...validApi.slice(0, 5), ...fallbackFive].slice(0, 5);
+
+    // Frame 06 onward: replace images with looping Doomsday motion clips
+    const fromSixOnward = DOOMSDAY_GIF_FRAMES.map((gifItem, i) => {
+      const apiMeta = validApi[5 + i];
+      const safeImage =
+        gifItem.image && String(gifItem.image).includes("/images/fest/event-") && photos.length
+          ? photos[(5 + i) % photos.length]
+          : gifItem.image;
+      return {
+        ...gifItem,
+        image: safeImage,
+        title: apiMeta?.title || gifItem.title,
+        caption: apiMeta?.caption || gifItem.caption,
+      };
+    });
+
+    return [...firstFivePhotos, ...fromSixOnward];
+  }, [apiImages, photos]);
+
+  useEffect(() => {
+    if (reduced || !frames.length) return undefined;
+
+    const update = () => {
+      tickingRef.current = false;
+      const section = sectionRef.current;
+      const track = trackRef.current;
+      if (!section || !track) return;
+      const rect = section.getBoundingClientRect();
+      const total = section.offsetHeight - window.innerHeight;
+      if (total <= 0) return;
+      const progress = Math.min(1, Math.max(0, -rect.top / total));
+      const maxShift = Math.max(0, track.scrollWidth - window.innerWidth + window.innerWidth * 0.16);
+      track.style.transform = `translate3d(${(-progress * maxShift).toFixed(1)}px, 0, 0)`;
+      if (fillRef.current) {
+        fillRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
+      }
+    };
+
+    const onScroll = () => {
+      if (!tickingRef.current) {
+        tickingRef.current = true;
+        requestAnimationFrame(update);
+      }
+    };
+
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [frames.length, reduced]);
+
+  return (
+    <section
+      id="gallery-archive"
+      ref={sectionRef}
+      className="relative border-t border-[#00ff9c]/15 bg-transparent"
+      style={{ height: reduced ? "auto" : `${frames.length * 52}vh` }}
+      aria-label="VIBRANZA fest gallery archive"
+    >
+      <div
+        className={
+          reduced
+            ? "relative py-16"
+            : "sticky top-0 flex h-[100svh] items-center overflow-hidden"
+        }
+      >
+        <div className="pointer-events-none absolute top-[10vh] left-[6vw] z-[4]">
+          <span className="block font-mono text-xs tracking-[0.48em] text-[#00ff9c] uppercase">
+            VIBRANZA // VISUAL ARCHIVE
+          </span>
+          <h2 data-wave-text className="mt-1.5 font-display text-2xl font-bold tracking-wider text-[#eafff6] uppercase sm:text-4xl">
+            FEST GALLERY
+          </h2>
+        </div>
+
+        <div className="absolute top-[10.5vh] right-[6vw] z-[5]">
+          <Link to="/gallery" className="doom-cta">
+            Full Gallery →
+          </Link>
+        </div>
+
+        <div
+          ref={trackRef}
+          className={`flex items-center gap-[5vw] px-[14vw] will-change-transform ${
+            reduced ? "overflow-x-auto py-16" : ""
+          }`}
+        >
+          {frames.map((frame, idx) => (
+            <Link
+              key={frame.key}
+              to="/gallery"
+              className="group block w-[82vw] shrink-0 text-left md:w-[60vw]"
+            >
+              <div className="doom-reel-screen">
+                {frame.image && (
+                  <img
+                    src={frame.image}
+                    alt={frame.title}
+                    loading="lazy"
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                )}
+                {frame.video && (
+                  <video
+                    src={frame.video}
+                    poster={frame.poster}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    disablePictureInPicture
+                    preload="auto"
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                )}
+                <span
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      "linear-gradient(rgba(0,0,0,0.08) 45%, rgba(0,8,5,0.88) 100%), radial-gradient(120% 100% at 50% 46%, rgba(0,0,0,0) 58%, rgba(0,0,0,0.48) 100%)",
+                  }}
+                />
+                <span className="doom-reel-bracket tl" />
+                <span className="doom-reel-bracket tr" />
+                <span className="doom-reel-bracket bl" />
+                <span className="doom-reel-bracket br" />
+
+                <div className="absolute top-4 left-12 z-[3] flex items-center gap-2 font-mono text-[11px] tracking-[0.3em] text-[#9dffd6] uppercase">
+                  <span className="h-2 w-2 rounded-full bg-[#00ff9c] shadow-[0_0_12px_2px_rgba(0,255,156,0.7)]" />
+                  <span>FRAME {String(idx + 1).padStart(2, "0")}</span>
+                </div>
+                <span className="absolute top-4 right-12 z-[3] font-mono text-[11px] tracking-[0.22em] text-[#d2f0e4]/70 uppercase">
+                  {frame.category}
+                </span>
+
+                <div className="absolute right-8 bottom-6 left-8 z-[3] md:right-14 md:bottom-8 md:left-14">
+                  <div className="mb-1.5 font-mono text-[10px] tracking-[0.38em] text-[#00ff9c]/85 uppercase">
+                    {FEST_CONFIG.collegeShort} · GALLERY
+                  </div>
+                  <div className="font-display text-[clamp(1.4rem,2.8vw,2.4rem)] leading-tight font-bold tracking-wider text-[#eafff6] uppercase drop-shadow-[0_0_24px_rgba(0,255,156,0.34)]">
+                    {frame.title}
+                  </div>
+                  <div className="mt-1.5 font-mono text-[clamp(11px,1vw,13px)] tracking-[0.14em] text-[#d6ece2]/75">
+                    {frame.caption}
+                  </div>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+
+        {!reduced && (
+          <div className="pointer-events-none absolute right-[6vw] bottom-[7vh] left-[6vw] z-[4] h-[2px] overflow-hidden bg-[#9effd6]/12">
+            <div
+              ref={fillRef}
+              className="h-full w-full origin-left bg-gradient-to-r from-[#00b473] via-[#00ff9c] to-[#9dffd6] shadow-[0_0_16px_1px_rgba(0,255,156,0.5)]"
+              style={{ transform: "scaleX(0)" }}
+            />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function GALLBACK_FILL(apiCount) {
+  return GALLERY_PHOTO_FRAMES.slice(Math.min(apiCount, 5));
+}

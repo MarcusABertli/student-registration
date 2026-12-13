@@ -588,10 +588,23 @@ function compareEventsByOrder(a, b) {
 
 export function groupOfficialEvents(events = []) {
   const sorted = [...events].sort(compareEventsByOrder);
+  const norm = (val) => String(val || "").toLowerCase().replace(/-/g, "_").trim();
   return {
-    interSchool: sorted.filter((ev) => ev.program_group === "inter_school" || (ev.day === 1 && !ev.program_group)),
-    interCollegiate: sorted.filter((ev) => ev.program_group === "inter_collegiate" || (ev.day === 2 && !ev.program_group)),
-    otherCompetitions: sorted.filter((ev) => ev.program_group === "other_competitions"),
-    creativeCompetitions: sorted.filter((ev) => ev.program_group === "creative_competitions"),
+    interSchool: sorted.filter((ev) => {
+      const g = norm(ev.program_group);
+      return g === "inter_school" || (Number(ev.day) === 1 && !g);
+    }),
+    interCollegiate: sorted.filter((ev) => {
+      const g = norm(ev.program_group);
+      return g === "inter_collegiate" || (Number(ev.day) === 2 && !g);
+    }),
+    otherCompetitions: sorted.filter((ev) => {
+      const g = norm(ev.program_group);
+      return g === "other_competitions" || g === "other";
+    }),
+    creativeCompetitions: sorted.filter((ev) => {
+      const g = norm(ev.program_group);
+      return g === "creative_competitions" || g === "creative";
+    }),
   };
 }

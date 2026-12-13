@@ -61,20 +61,22 @@ export default function SchedulePage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-transparent text-white">
+    <div className="relative min-h-screen bg-transparent text-[#eafff6]">
       <Navbar />
 
       <main className="relative z-[2] pt-28 pb-16">
         <div className="mb-10 px-4 text-center">
-          <p className="font-tech text-xs tracking-[0.28em] text-[#b75ff6] uppercase">
+          <p className="font-mono text-xs font-bold tracking-[0.28em] text-[#00ff9c] uppercase">
             {FEST_CONFIG.locationFull}
           </p>
-          <h1 className="page-metallic-title mt-2">SCHEDULE</h1>
+          <h1 data-wave-text className="page-metallic-title mt-2">
+            SCHEDULE
+          </h1>
         </div>
 
         {loading ? (
           <div className="flex h-64 items-center justify-center">
-            <Loader2 className="h-8 w-8 animate-spin text-[#b75ff6]" />
+            <Loader2 className="h-8 w-8 animate-spin text-[#00ff9c]" />
           </div>
         ) : !isScheduleVisible ? (
           <div className="px-4">
@@ -86,7 +88,7 @@ export default function SchedulePage() {
             >
               <Link
                 to="/events"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#8b2fd6] px-6 py-3 font-display text-xs font-bold tracking-widest text-white uppercase shadow-[0_0_24px_rgba(139,47,214,0.45)] hover:bg-[#a148ec]"
+                className="doom-cta inline-flex items-center gap-2 px-6 py-3 text-xs"
               >
                 <span>Explore &amp; Register for Events</span>
                 <ArrowRight className="h-4 w-4" />
@@ -117,17 +119,17 @@ export default function SchedulePage() {
                     key={num}
                     type="button"
                     onClick={() => setDay(num)}
-                    className={`rounded-xl border px-5 py-4 text-left transition ${
+                    className={`rounded-[4px] border px-5 py-4 text-left backdrop-blur-md transition ${
                       active
-                        ? "border-[#b75ff6] bg-[#8b2fd6]/25 shadow-[0_0_24px_rgba(183,95,246,0.35)]"
-                        : "border-white/15 bg-black/65 hover:border-white/40"
+                        ? "border-[#00ff9c] bg-[#041d14]/90 shadow-[0_0_24px_rgba(0,255,156,0.28)]"
+                        : "border-[#00ff9c]/20 bg-[#030f0a]/80 hover:border-[#00ff9c]/55"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-2 font-display text-sm font-bold text-[#b75ff6]">
+                    <span className="inline-flex items-center gap-2 font-['Chakra_Petch',sans-serif] text-sm font-bold text-[#00ff9c]">
                       <Icon className="h-4 w-4" />
                       {label}
                     </span>
-                    <span className="mt-1 block font-sans text-xs text-white/75">{sub}</span>
+                    <span className="mt-1 block font-sans text-xs text-[#c7ddd4]">{sub}</span>
                   </button>
                 );
               })}
@@ -135,12 +137,12 @@ export default function SchedulePage() {
 
             {!dayAllowed ? (
               <div className="mx-auto max-w-2xl px-4">
-                <div className="rounded-2xl border border-white/15 bg-black/70 p-8 text-center">
-                  <Lock className="mx-auto mb-3 h-7 w-7 text-[#fbb144]" />
-                  <h2 className="font-display text-lg font-bold text-white uppercase">
+                <div className="rounded-[4px] border border-[#00ff9c]/25 bg-[#030f0a]/85 p-8 text-center backdrop-blur-md">
+                  <Lock className="mx-auto mb-3 h-7 w-7 text-[#00ff9c]" />
+                  <h2 className="font-display text-xl font-bold tracking-wide text-[#eafff6] uppercase sm:text-2xl">
                     Day 0{day} Schedule Opens on 1{day === 1 ? "5" : "6"} January 2027 IST
                   </h2>
-                  <p className="mt-2 text-xs text-white/70">
+                  <p className="mt-2 text-xs text-[#aebbb5]">
                     The Day 02 timetable becomes active automatically on Day 02 or via Admin override.
                   </p>
                 </div>
@@ -154,31 +156,31 @@ export default function SchedulePage() {
                 className="mx-auto max-w-4xl space-y-4 px-4"
               >
                 {activeSlots.length === 0 ? (
-                  <div className="rounded-xl border border-white/10 bg-black/65 p-8 text-center text-xs text-white/65">
+                  <div className="rounded-[4px] border border-[#00ff9c]/20 bg-[#030f0a]/80 p-8 text-center font-mono text-xs text-[#9dffd6]/65">
                     No active schedule slots published for Day 0{day} yet.
                   </div>
                 ) : (
                   activeSlots.map((slot) => (
                     <div
                       key={slot.id}
-                      className="flex flex-col justify-between gap-4 rounded-xl border border-white/12 bg-black/75 p-5 backdrop-blur-sm transition hover:border-[#b75ff6]/65 sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-4 rounded-[4px] border border-[#00ff9c]/22 bg-[#030f0a]/85 p-5 backdrop-blur-md transition hover:border-[#00ff9c] sm:flex-row sm:items-center"
                     >
                       <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2 font-tech text-[11px] font-bold uppercase">
-                          <span className="inline-flex items-center gap-1 rounded bg-[#b75ff6]/20 px-2.5 py-0.5 text-[#ebddf7]">
-                            <Clock className="h-3 w-3 text-[#b75ff6]" />
+                        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold uppercase">
+                          <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#00ff9c]/35 bg-[#00ff9c]/15 px-2.5 py-0.5 text-[#9dffd6]">
+                            <Clock className="h-3 w-3 text-[#00ff9c]" />
                             {slot.time_label}
                           </span>
-                          <span className="text-[#fbb144]">{slot.category}</span>
+                          <span className="text-[#00ff9c]">{slot.category}</span>
                         </div>
-                        <h3 className="font-display text-lg font-bold text-white uppercase">
+                        <h3 className="font-display text-base font-bold tracking-wide text-[#eafff6] uppercase sm:text-lg">
                           {slot.title}
                         </h3>
                         {slot.description && (
-                          <p className="text-xs text-white/70">{slot.description}</p>
+                          <p className="text-xs text-[#b8ccc3]">{slot.description}</p>
                         )}
-                        <p className="inline-flex items-center gap-1.5 pt-0.5 font-tech text-[11px] text-white/60">
-                          <MapPin className="h-3 w-3 text-[#fbb144]" />
+                        <p className="inline-flex items-center gap-1.5 pt-0.5 font-mono text-[11px] text-[#9dffd6]/75">
+                          <MapPin className="h-3 w-3 text-[#00ff9c]" />
                           {slot.venue}
                         </p>
                       </div>
@@ -187,7 +189,7 @@ export default function SchedulePage() {
                         <button
                           type="button"
                           onClick={() => handleOpenSlotEvent(slot)}
-                          className="shrink-0 rounded border border-[#b75ff6]/60 bg-[#b75ff6]/15 px-4 py-2 font-display text-xs font-bold tracking-wider text-white transition hover:bg-[#b75ff6] hover:text-black"
+                          className="doom-cta shrink-0 px-4 py-2 text-xs"
                         >
                           Know more
                         </button>

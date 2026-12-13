@@ -118,13 +118,13 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
   // Enforce Verified Participant Session (never ask logged-in user to re-type profile!)
   if (!isParticipantAuthenticated || !participant) {
     return (
-      <div className="space-y-4 rounded-xl border border-[#b75ff6]/45 bg-[#120b1c]/90 p-5 text-center">
-        <ShieldCheck className="mx-auto h-10 w-10 text-[#fbb144]" />
+      <div className="space-y-4 rounded-xl border border-[#00ff9c]/45 bg-[#04140f]/95 p-5 text-center">
+        <ShieldCheck className="mx-auto h-10 w-10 text-[#00ff9c]" />
         <div>
           <h4 className="font-display text-base font-bold text-white uppercase">
             Verify Your Participant Account First
           </h4>
-          <p className="mt-1.5 text-xs leading-relaxed text-white/75">
+          <p className="mt-1.5 text-xs leading-relaxed text-[#eafff6]/75">
             Sign in once with your School / College profile (Email or Google). Your details
             will be attached automatically to every competition you join—no re-typing needed.
           </p>
@@ -132,7 +132,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
         <button
           type="button"
           onClick={() => openHeroAuthModal({ mode: "register" })}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8b2fd6] px-6 py-2.5 font-display text-xs font-bold tracking-widest text-white uppercase shadow-[0_0_24px_rgba(139,47,214,0.45)] hover:bg-[#a148ec]"
+          className="doom-cta inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs"
         >
           <span>Register / Verify Participant Profile</span>
         </button>
@@ -351,7 +351,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
                 }}
                 className={`rounded-lg border py-2 font-display text-xs font-bold uppercase transition ${
                   participationType === opt.value
-                    ? "border-[#b75ff6] bg-[#8b2fd6]/30 text-white"
+                    ? "border-[#00ff9c] bg-[#00ff9c]/20 text-[#00ff9c]"
                     : "border-white/15 bg-black/50 text-white/70 hover:text-white"
                 }`}
               >
@@ -366,7 +366,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
       {(regMode === "TEAM" || (regMode === "DUAL" && participationType === "TEAM")) && (
         <div className="space-y-3 rounded-xl border border-white/12 bg-black/45 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-tech text-xs font-bold tracking-wider text-[#fbb144] uppercase">
+            <span className="inline-flex items-center gap-1.5 font-tech text-xs font-bold tracking-wider text-[#00ff9c] uppercase">
               <Users className="h-4 w-4" />
               Team Entry Details
             </span>
@@ -387,7 +387,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
                   placeholder="Enter official team name"
-                  className="w-full rounded-lg border border-white/15 bg-black/70 px-3 py-2 text-xs text-white outline-none focus:border-[#b75ff6]"
+                  className="w-full rounded-lg border border-white/15 bg-black/70 px-3 py-2 text-xs text-white outline-none focus:border-[#00ff9c]"
                 />
               </div>
             )}
@@ -403,7 +403,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
                   value={altContact}
                   onChange={(e) => setAltContact(e.target.value)}
                   placeholder="Emergency / Vice-Captain phone"
-                  className="w-full rounded-lg border border-white/15 bg-black/70 px-3 py-2 text-xs text-white outline-none focus:border-[#b75ff6]"
+                  className="w-full rounded-lg border border-white/15 bg-black/70 px-3 py-2 text-xs text-white outline-none focus:border-[#00ff9c]"
                 />
               </div>
             )}
@@ -416,7 +416,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
                 <select
                   value={teamSize}
                   onChange={(e) => setTeamSize(Number(e.target.value))}
-                  className="w-full rounded-lg border border-white/15 bg-black/70 px-3 py-2 text-xs text-white outline-none focus:border-[#b75ff6]"
+                  className="w-full rounded-lg border border-white/15 bg-black/70 px-3 py-2 text-xs text-white outline-none focus:border-[#00ff9c]"
                 >
                   {Array.from(
                     { length: Math.max(maxTeam - minTeam + 1, 1) },
@@ -434,7 +434,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
           {/* Teammates 2..N */}
           {additionalCount > 0 && (
             <div className="space-y-2.5 pt-1">
-              <p className="font-tech text-[10px] font-bold tracking-wider text-[#ebddf7]/80 uppercase">
+              <p className="font-tech text-[10px] font-bold tracking-wider text-[#9dffd6]/85 uppercase">
                 Additional Teammates ({additionalCount}) — Member #1 is {participant.full_name}
               </p>
               {members.slice(0, additionalCount).map((m, idx) => (
@@ -448,7 +448,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
                     value={m.name}
                     onChange={(e) => handleMemberChange(idx, "name", e.target.value)}
                     placeholder={`Participant #${idx + 2} Full Name *`}
-                    className={`rounded border border-white/15 bg-black px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#b75ff6] ${
+                    className={`rounded border border-white/15 bg-black px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#00ff9c] ${
                       fc.per_participant_details ? "" : "sm:col-span-3"
                     }`}
                   />
@@ -462,7 +462,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
                           handleMemberChange(idx, "class_course_dept", e.target.value)
                         }
                         placeholder={isCollegeContext ? "Course / Dept *" : "Class *"}
-                        className="rounded border border-white/15 bg-black px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#b75ff6]"
+                        className="rounded border border-white/15 bg-black px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#00ff9c]"
                       />
                       {isCollegeContext && fc.show_semester && (
                         <input
@@ -471,7 +471,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
                           value={m.semester}
                           onChange={(e) => handleMemberChange(idx, "semester", e.target.value)}
                           placeholder="Semester *"
-                          className="rounded border border-white/15 bg-black px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#b75ff6]"
+                          className="rounded border border-white/15 bg-black px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#00ff9c]"
                         />
                       )}
                     </>
@@ -485,14 +485,14 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
 
       {/* Payment QR + Screenshot Upload + Transaction ID */}
       {showPaymentSection && (
-        <div className="space-y-3 rounded-xl border border-[#fbb144]/35 bg-[#120d06]/70 p-4">
+        <div className="space-y-3 rounded-xl border border-[#00ff9c]/40 bg-[#04140e]/80 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-tech text-xs font-bold tracking-wider text-[#fbb144] uppercase">
+            <span className="inline-flex items-center gap-1.5 font-tech text-xs font-bold tracking-wider text-[#00ff9c] uppercase">
               <QrCode className="h-4 w-4" />
               UPI Payment &amp; Verification
             </span>
             {fc.payment_required ? (
-              <span className="rounded bg-[#fbb144]/15 px-2 py-0.5 font-tech text-[10px] font-bold text-[#ffe39b]">
+              <span className="rounded bg-[#00ff9c]/15 px-2 py-0.5 font-tech text-[10px] font-bold text-[#9dffd6]">
                 REQUIRED
               </span>
             ) : (
@@ -516,18 +516,18 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
                   Scan to Pay with any UPI App
                 </p>
                 <p className="text-xs text-white/80">
-                  Payee: <strong className="text-[#fbb144]">{upiName}</strong>
+                  Payee: <strong className="text-[#9dffd6]">{upiName}</strong>
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                  <code className="rounded border border-white/15 bg-black px-2 py-1 text-xs text-emerald-300">
+                  <code className="rounded border border-white/15 bg-black px-2 py-1 text-xs text-[#00ff9c]">
                     {upiId}
                   </code>
                   <button
                     type="button"
                     onClick={handleCopyUpi}
-                    className="inline-flex items-center gap-1 rounded border border-white/20 px-2 py-1 text-[10px] text-white/80 hover:border-[#fbb144]"
+                    className="inline-flex items-center gap-1 rounded border border-white/20 px-2 py-1 text-[10px] text-white/80 hover:border-[#00ff9c]"
                   >
-                    {copiedUpi ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
+                    {copiedUpi ? <Check className="h-3 w-3 text-[#00ff9c]" /> : <Copy className="h-3 w-3" />}
                     {copiedUpi ? "Copied" : "Copy UPI"}
                   </button>
                 </div>
@@ -540,8 +540,8 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
               <label className="mb-1 block font-tech text-[10px] font-bold tracking-wider text-white/75 uppercase">
                 Upload Payment Screenshot {fc.payment_required ? "*" : "(Optional)"}
               </label>
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-white/25 bg-black/60 px-3 py-2 text-xs text-white/80 hover:border-[#b75ff6]">
-                <FileUp className="h-4 w-4 shrink-0 text-[#b75ff6]" />
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-white/25 bg-black/60 px-3 py-2 text-xs text-white/80 hover:border-[#00ff9c]">
+                <FileUp className="h-4 w-4 shrink-0 text-[#00ff9c]" />
                 <span className="truncate">
                   {paymentScreenshot ? paymentScreenshot.name : "Choose PNG / JPG / PDF"}
                 </span>
@@ -564,7 +564,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
                 value={transactionId}
                 onChange={(e) => setTransactionId(e.target.value)}
                 placeholder="e.g., 432198765432"
-                className="w-full rounded-lg border border-white/15 bg-black/70 px-3 py-2 text-xs text-white outline-none focus:border-[#b75ff6]"
+                className="w-full rounded-lg border border-white/15 bg-black/70 px-3 py-2 text-xs text-white outline-none focus:border-[#00ff9c]"
               />
             </div>
           </div>
@@ -577,8 +577,8 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
           <label className="mb-1 block font-tech text-[10px] font-bold tracking-wider text-white/75 uppercase">
             {fc.id_upload_label || "Upload Student ID Card"} *
           </label>
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-white/25 bg-black/60 px-3.5 py-2.5 text-xs text-white/80 hover:border-[#b75ff6]">
-            <FileUp className="h-4 w-4 shrink-0 text-[#fbb144]" />
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-white/25 bg-black/60 px-3.5 py-2.5 text-xs text-white/80 hover:border-[#00ff9c]">
+            <FileUp className="h-4 w-4 shrink-0 text-[#00ff9c]" />
             <span className="truncate">
               {idCardFiles.length > 0
                 ? `${idCardFiles.length} file(s): ${idCardFiles.map((f) => f.name).join(", ")}`
@@ -604,7 +604,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
             type="checkbox"
             checked={acceptedRules}
             onChange={(e) => setAcceptedRules(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded accent-[#b75ff6]"
+            className="mt-0.5 h-4 w-4 rounded accent-[#00ff9c]"
           />
           <span className="leading-relaxed">
             {fc.declaration_text ||
@@ -616,7 +616,7 @@ export default function RegistrationForm({ event, onSuccess, prefillEmail = "" }
       <button
         type="submit"
         disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#8b2fd6] py-3 font-display text-xs font-bold tracking-[0.18em] text-white uppercase shadow-[0_0_24px_rgba(139,47,214,0.45)] transition hover:bg-[#9f46ea] disabled:opacity-60"
+        className="doom-cta flex w-full items-center justify-center gap-2 py-3 text-xs disabled:opacity-60"
       >
         {loading ? (
           <>

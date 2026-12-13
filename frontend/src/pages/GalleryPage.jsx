@@ -89,15 +89,17 @@ export default function GalleryPage() {
       : null;
 
   return (
-    <div className="relative min-h-screen bg-transparent text-white">
+    <div className="relative min-h-screen bg-transparent text-[#eafff6]">
       <Navbar />
 
       <main className="relative z-[2] pt-28 pb-16">
         <div className="mb-10 px-4 text-center">
-          <p className="font-tech text-xs tracking-[0.28em] text-[#ebddf7]/80 uppercase">
+          <p className="font-mono text-xs font-bold tracking-[0.28em] text-[#00ff9c] uppercase">
             VIBRANZA // 27 AT A GLANCE
           </p>
-          <h1 className="page-metallic-title mt-2">GALLERY</h1>
+          <h1 data-wave-text className="page-metallic-title mt-2">
+            GALLERY
+          </h1>
         </div>
 
         {loading ? (
@@ -105,19 +107,19 @@ export default function GalleryPage() {
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <div
                 key={i}
-                className="h-[290px] animate-pulse rounded-xl border border-white/10 bg-[#0d0814]"
+                className="h-[290px] animate-pulse rounded-[4px] border border-[#00ff9c]/20 bg-[#03100b]"
               />
             ))}
           </div>
         ) : error ? (
           <div className="mx-auto max-w-xl px-4 text-center">
-            <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-6 text-xs text-amber-200">
+            <div className="rounded border border-amber-400/40 bg-amber-500/10 p-6 font-mono text-xs text-amber-200">
               {error}
             </div>
           </div>
         ) : (
           <>
-            <div className="mb-12 flex flex-wrap justify-center gap-4 px-4">
+            <div className="mb-12 flex flex-wrap justify-center gap-4 border-b border-[#00ff9c]/15 px-4 pb-3">
               {visibleTabs.map((tab) => (
                 <button
                   key={tab}
@@ -126,10 +128,10 @@ export default function GalleryPage() {
                     setFilter(tab);
                     setLightboxIdx(null);
                   }}
-                  className={`border-b-2 px-4 py-1.5 font-display text-xs font-bold tracking-widest uppercase transition ${
+                  className={`border-b-2 px-4 py-1.5 font-['Chakra_Petch',sans-serif] text-xs font-bold tracking-[0.18em] uppercase transition ${
                     filter === tab
-                      ? "border-[#b75ff6] text-[#b75ff6]"
-                      : "border-transparent text-white/75 hover:text-white"
+                      ? "border-[#00ff9c] text-[#00ff9c]"
+                      : "border-transparent text-[#9dffd6]/65 hover:text-[#eafff6]"
                   }`}
                 >
                   {tab}
@@ -146,12 +148,12 @@ export default function GalleryPage() {
 
             {filteredImages.length === 0 ? (
               <div className="mx-auto mb-14 max-w-lg px-4 text-center">
-                <div className="rounded-2xl border border-white/12 bg-black/65 p-10 backdrop-blur-sm">
-                  <ImageIcon className="mx-auto h-10 w-10 text-white/35" />
-                  <h2 className="mt-3 font-display text-lg font-bold text-white uppercase">
+                <div className="rounded-[4px] border border-[#00ff9c]/25 bg-[#030f0a]/85 p-10 backdrop-blur-md">
+                  <ImageIcon className="mx-auto h-10 w-10 text-[#00ff9c]/45" />
+                  <h2 className="mt-3 font-display text-xl font-bold tracking-wide text-white uppercase sm:text-2xl">
                     No Photos Found
                   </h2>
-                  <p className="mt-1.5 text-xs text-white/60">
+                  <p className="mt-1.5 text-xs text-[#aebbb5]">
                     No published photographs found under {filter} yet.
                   </p>
                 </div>
@@ -164,7 +166,7 @@ export default function GalleryPage() {
                       key={item.id}
                       type="button"
                       onClick={() => setLightboxIdx(idx)}
-                      className="group relative overflow-hidden rounded-xl border border-white/10 bg-black text-left shadow-[0_10px_24px_rgba(0,0,0,0.45)] transition hover:border-[#b75ff6]/65"
+                      className="group relative overflow-hidden rounded-[4px] border border-[#00ff9c]/25 bg-[#020b07] text-left shadow-[0_10px_24px_rgba(0,0,0,0.45)] transition hover:border-[#00ff9c] hover:shadow-[0_0_26px_rgba(0,255,156,0.2)]"
                     >
                       <img
                         src={resolveBackendAssetUrl(item.image_url)}
@@ -172,9 +174,9 @@ export default function GalleryPage() {
                         loading="lazy"
                         className="h-[290px] w-full object-cover transition duration-500 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#020805]/95 via-black/25 to-transparent" />
                       <div className="absolute right-4 bottom-4 left-4">
-                        <span className="font-tech text-[10px] tracking-widest text-[#b75ff6] uppercase">
+                        <span className="font-mono text-[10px] font-bold tracking-widest text-[#00ff9c] uppercase">
                           {item.day === 1
                             ? "Day 01 • "
                             : item.day === 2
@@ -182,11 +184,11 @@ export default function GalleryPage() {
                             : ""}
                           {item.category}
                         </span>
-                        <h3 className="mt-0.5 font-display text-sm font-bold text-white uppercase">
+                        <h3 className="mt-0.5 font-display text-lg font-bold tracking-wide text-[#eafff6] uppercase">
                           {item.title}
                         </h3>
                         {item.caption && (
-                          <p className="mt-0.5 text-xs text-white/70">{item.caption}</p>
+                          <p className="mt-0.5 text-xs text-[#b8ccc3]">{item.caption}</p>
                         )}
                       </div>
                     </button>
@@ -209,13 +211,13 @@ export default function GalleryPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-[#b75ff6]/50 bg-[#0b0710]"
+            className="relative max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-[4px] border border-[#00ff9c]/55 bg-[#030f0a] shadow-[0_0_50px_rgba(0,255,156,0.22)]"
           >
             <button
               type="button"
               aria-label="Close image preview"
               onClick={closeLightbox}
-              className="absolute top-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/80 text-white hover:text-[#b75ff6]"
+              className="absolute top-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#00ff9c]/40 bg-black/80 text-white hover:border-[#00ff9c] hover:text-[#00ff9c]"
             >
               <X className="h-5 w-5" />
             </button>
@@ -226,7 +228,7 @@ export default function GalleryPage() {
                   type="button"
                   aria-label="Previous photograph"
                   onClick={showPrev}
-                  className="absolute top-1/2 left-3 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white transition hover:border-[#b75ff6] hover:text-[#b75ff6]"
+                  className="absolute top-1/2 left-3 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#00ff9c]/40 bg-black/75 text-white transition hover:border-[#00ff9c] hover:text-[#00ff9c]"
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
@@ -234,7 +236,7 @@ export default function GalleryPage() {
                   type="button"
                   aria-label="Next photograph"
                   onClick={showNext}
-                  className="absolute top-1/2 right-3 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white transition hover:border-[#b75ff6] hover:text-[#b75ff6]"
+                  className="absolute top-1/2 right-3 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#00ff9c]/40 bg-black/75 text-white transition hover:border-[#00ff9c] hover:text-[#00ff9c]"
                 >
                   <ChevronRight className="h-5 w-5" />
                 </button>
@@ -246,22 +248,22 @@ export default function GalleryPage() {
               alt={activePhoto.title}
               className="max-h-[72vh] w-full bg-black object-contain"
             />
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#00ff9c]/20 p-4">
               <div>
-                <span className="font-tech text-[10px] tracking-widest text-[#b75ff6] uppercase">
+                <span className="font-mono text-[10px] font-bold tracking-widest text-[#00ff9c] uppercase">
                   {activePhoto.day ? `Day 0${activePhoto.day} • ` : ""}
                   {activePhoto.category}
                 </span>
-                <h2 className="font-display text-lg font-bold text-white uppercase">
+                <h2 className="font-display text-lg font-bold tracking-wide text-[#eafff6] uppercase sm:text-xl">
                   {activePhoto.title}
                 </h2>
                 {(activePhoto.caption || activePhoto.description) && (
-                  <p className="mt-1 text-xs text-white/75">
+                  <p className="mt-1 text-xs text-[#b8ccc3]">
                     {activePhoto.caption || activePhoto.description}
                   </p>
                 )}
               </div>
-              <span className="font-tech text-xs text-white/55">
+              <span className="font-mono text-xs text-[#9dffd6]/70">
                 {lightboxIdx + 1} / {filteredImages.length}
               </span>
             </div>

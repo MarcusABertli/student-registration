@@ -387,7 +387,7 @@ export default function ParticipantAuthPanel({
               onContinueAction?.();
               navigate("/events");
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8b2fd6] px-6 py-3 font-display text-xs font-bold tracking-widest text-white uppercase hover:bg-[#a148ec]"
+            className="doom-cta inline-flex items-center justify-center gap-2 px-6 py-3 text-xs"
           >
             <span>EXPLORE EVENTS</span>
             <ArrowRight className="h-4 w-4" />
@@ -410,10 +410,10 @@ export default function ParticipantAuthPanel({
     <div>
       {showHeader && (
         <div className="mb-5">
-          <p className="font-tech text-[11px] font-bold tracking-[0.22em] text-[#fbb144] uppercase">
+          <p className="font-mono text-[11px] font-bold tracking-[0.22em] text-[#00ff9c] uppercase">
             VIBRANZA // 2027 PARTICIPANT ACCOUNT
           </p>
-          <h2 className="mt-1 font-display text-xl font-black text-white uppercase sm:text-2xl">
+          <h2 className="mt-1 font-display text-xl font-bold tracking-wide text-white uppercase sm:text-2xl">
             {mode === "register" ? "Participant Registration" : "Participant Sign In"}
           </h2>
           <p className="mt-1 text-xs text-white/70">
@@ -423,7 +423,7 @@ export default function ParticipantAuthPanel({
       )}
 
       {step === "form" && (
-        <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-black/55 p-1">
+        <div className="mb-5 grid grid-cols-2 gap-2 rounded-[3px] border border-[#00ff9c]/25 bg-black/55 p-1">
           <button
             type="button"
             onClick={() => {
@@ -432,8 +432,8 @@ export default function ParticipantAuthPanel({
               setOtpSent(false);
               setError("");
             }}
-            className={`rounded-lg py-2 font-display text-xs font-bold tracking-wider uppercase transition ${
-              mode === "register" ? "bg-[#8b2fd6] text-white" : "text-white/65 hover:text-white"
+            className={`rounded-[2px] py-2 font-display text-xs font-bold tracking-wider uppercase transition ${
+              mode === "register" ? "bg-[#00ff9c] text-[#02120b]" : "text-white/65 hover:text-white"
             }`}
           >
             New Registration
@@ -445,8 +445,8 @@ export default function ParticipantAuthPanel({
               setOtpSent(false);
               setError("");
             }}
-            className={`rounded-lg py-2 font-display text-xs font-bold tracking-wider uppercase transition ${
-              mode === "login" ? "bg-[#8b2fd6] text-white" : "text-white/65 hover:text-white"
+            className={`rounded-[2px] py-2 font-display text-xs font-bold tracking-wider uppercase transition ${
+              mode === "login" ? "bg-[#00ff9c] text-[#02120b]" : "text-white/65 hover:text-white"
             }`}
           >
             Existing Account
@@ -472,7 +472,7 @@ export default function ParticipantAuthPanel({
             type="button"
             disabled={loading}
             onClick={handleCheckFirebaseVerified}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#8b2fd6] py-3 font-display text-xs font-bold tracking-widest text-white uppercase hover:bg-[#a148ec]"
+            className="doom-cta flex w-full items-center justify-center gap-2 py-3 text-xs"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
             <span>I Verified My Email — Continue</span>
@@ -488,7 +488,7 @@ export default function ParticipantAuthPanel({
             <button
               type="button"
               onClick={resendFirebaseVerification}
-              className="text-[#fbb144] hover:underline"
+              className="text-[#00ff9c] hover:underline"
             >
               Resend Verification Email
             </button>
@@ -496,20 +496,20 @@ export default function ParticipantAuthPanel({
         </div>
       ) : allowTeacherLogin && mode === "login" && loginAccountType === "teacher" ? (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-black/50 p-1">
+          <div className="grid grid-cols-2 gap-2 rounded-[3px] border border-[#00ff9c]/25 bg-black/50 p-1">
             <button
               type="button"
               onClick={() => {
                 setLoginAccountType("participant");
                 setError("");
               }}
-              className="rounded-lg py-2 font-tech text-[11px] font-bold tracking-wider text-white/70 uppercase transition hover:text-white"
+              className="rounded-[2px] py-2 font-tech text-[11px] font-bold tracking-wider text-white/70 uppercase transition hover:text-white"
             >
               Student / Participant
             </button>
             <button
               type="button"
-              className="rounded-lg bg-[#fbb144]/20 border border-[#fbb144]/60 py-2 font-tech text-[11px] font-bold tracking-wider text-[#ffe39b] uppercase"
+              className="rounded-[2px] border border-[#00ff9c]/60 bg-[#00ff9c]/15 py-2 font-tech text-[11px] font-bold tracking-wider text-[#9dffd6] uppercase"
             >
               Teacher / Coordinator
             </button>
@@ -527,7 +527,7 @@ export default function ParticipantAuthPanel({
                 value={staffIdentifier}
                 onChange={(e) => setStaffIdentifier(e.target.value)}
                 placeholder="Enter username or email"
-                className="w-full rounded-lg border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#fbb144]"
+                className="w-full rounded-[3px] border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#00ff9c]"
               />
             </div>
 
@@ -543,7 +543,7 @@ export default function ParticipantAuthPanel({
                   value={staffPassword}
                   onChange={(e) => setStaffPassword(e.target.value)}
                   placeholder="Enter password"
-                  className="w-full rounded-lg border border-white/15 bg-black/70 px-3.5 py-2.5 pr-10 text-sm text-white outline-none focus:border-[#fbb144]"
+                  className="w-full rounded-[3px] border border-white/15 bg-black/70 px-3.5 py-2.5 pr-10 text-sm text-white outline-none focus:border-[#00ff9c]"
                 />
                 <button
                   type="button"
@@ -586,10 +586,10 @@ export default function ParticipantAuthPanel({
           className="space-y-4"
         >
           {allowTeacherLogin && mode === "login" && (
-            <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-black/50 p-1">
+            <div className="grid grid-cols-2 gap-2 rounded-[3px] border border-[#00ff9c]/25 bg-black/50 p-1">
               <button
                 type="button"
-                className="rounded-lg border border-[#b75ff6]/60 bg-[#b75ff6]/20 py-2 font-tech text-[11px] font-bold tracking-wider text-white uppercase"
+                className="rounded-[2px] border border-[#00ff9c]/60 bg-[#00ff9c]/15 py-2 font-tech text-[11px] font-bold tracking-wider text-[#9dffd6] uppercase"
               >
                 Student / Participant
               </button>
@@ -599,7 +599,7 @@ export default function ParticipantAuthPanel({
                   setLoginAccountType("teacher");
                   setError("");
                 }}
-                className="rounded-lg py-2 font-tech text-[11px] font-bold tracking-wider text-white/70 uppercase transition hover:text-white"
+                className="rounded-[2px] py-2 font-tech text-[11px] font-bold tracking-wider text-white/70 uppercase transition hover:text-white"
               >
                 Teacher / Coordinator
               </button>
@@ -629,13 +629,13 @@ export default function ParticipantAuthPanel({
                             semester: value === "SCHOOL" ? "" : f.semester,
                           }))
                         }
-                        className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 font-display text-xs font-bold uppercase transition ${
+                        className={`flex items-center justify-center gap-2 rounded-[3px] border py-2.5 font-display text-xs font-bold uppercase transition ${
                           selected
-                            ? "border-[#b75ff6] bg-[#8b2fd6]/30 text-white shadow-[0_0_20px_rgba(183,95,246,0.25)]"
-                            : "border-white/15 bg-black/50 text-white/70 hover:border-white/35"
+                            ? "border-[#00ff9c] bg-[#00ff9c]/18 text-[#eafff6] shadow-[0_0_20px_rgba(0,255,156,0.22)]"
+                            : "border-white/15 bg-black/50 text-white/70 hover:border-[#00ff9c]/40"
                         }`}
                       >
-                        <Icon className="h-4 w-4 text-[#fbb144]" />
+                        <Icon className="h-4 w-4 text-[#00ff9c]" />
                         <span>{label}</span>
                       </button>
                     );
@@ -654,7 +654,7 @@ export default function ParticipantAuthPanel({
                     value={form.full_name}
                     onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
                     placeholder="Enter your full name"
-                    className="w-full rounded-lg border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#b75ff6]"
+                    className="w-full rounded-[3px] border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#00ff9c]"
                   />
                 </div>
 
@@ -670,7 +670,7 @@ export default function ParticipantAuthPanel({
                       setForm((f) => ({ ...f, whatsapp_number: e.target.value }))
                     }
                     placeholder="10-digit WhatsApp number"
-                    className="w-full rounded-lg border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#b75ff6]"
+                    className="w-full rounded-[3px] border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#00ff9c]"
                   />
                 </div>
               </div>
@@ -695,7 +695,7 @@ export default function ParticipantAuthPanel({
                       ? "e.g., Christ Nagar Senior Secondary School"
                       : "e.g., Christ College, Vizhinjam"
                   }
-                  className="w-full rounded-lg border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#b75ff6]"
+                  className="w-full rounded-[3px] border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#00ff9c]"
                 />
               </div>
 
@@ -712,13 +712,13 @@ export default function ParticipantAuthPanel({
                       setForm((f) => ({ ...f, class_course_dept: e.target.value }))
                     }
                     placeholder={isSchool ? "e.g., Class 11 / Plus Two" : "e.g., BSc Computer Science / BBA"}
-                    className="w-full rounded-lg border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#b75ff6]"
+                    className="w-full rounded-[3px] border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#00ff9c]"
                   />
                 </div>
 
                 {!isSchool && (
                   <div>
-                    <label className="mb-1 block font-tech text-[11px] font-bold tracking-wider text-[#fbb144] uppercase">
+                    <label className="mb-1 block font-tech text-[11px] font-bold tracking-wider text-[#00ff9c] uppercase">
                       Semester *
                     </label>
                     <input
@@ -727,7 +727,7 @@ export default function ParticipantAuthPanel({
                       value={form.semester}
                       onChange={(e) => setForm((f) => ({ ...f, semester: e.target.value }))}
                       placeholder="e.g., S2 / S4 / S6"
-                      className="w-full rounded-lg border border-[#fbb144]/40 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#fbb144]"
+                      className="w-full rounded-[3px] border border-[#00ff9c]/40 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#00ff9c]"
                     />
                   </div>
                 )}
@@ -735,8 +735,8 @@ export default function ParticipantAuthPanel({
             </>
           )}
 
-          <div className="rounded-xl border border-white/12 bg-black/50 p-3.5">
-            <p className="mb-2.5 font-tech text-[10px] font-bold tracking-[0.18em] text-[#ebddf7]/80 uppercase">
+          <div className="rounded-[4px] border border-[#00ff9c]/25 bg-black/50 p-3.5">
+            <p className="mb-2.5 font-mono text-[10px] font-bold tracking-[0.18em] text-[#9dffd6]/85 uppercase">
               Select Authentication Method
             </p>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -746,13 +746,13 @@ export default function ParticipantAuthPanel({
                   setAuthMethod("otp");
                   setError("");
                 }}
-                className={`flex items-center justify-center gap-2 rounded-lg border py-2.5 px-3 text-xs font-bold uppercase transition ${
+                className={`flex items-center justify-center gap-2 rounded-[3px] border py-2.5 px-3 text-xs font-bold uppercase transition ${
                   authMethod === "otp"
-                    ? "border-[#b75ff6] bg-[#b75ff6]/20 text-white shadow-[0_0_16px_rgba(183,95,246,0.22)]"
-                    : "border-white/15 bg-white/[0.03] text-white/75 hover:border-white/35 hover:text-white"
+                    ? "border-[#00ff9c] bg-[#00ff9c]/18 text-[#eafff6] shadow-[0_0_16px_rgba(0,255,156,0.22)]"
+                    : "border-white/15 bg-white/[0.03] text-white/75 hover:border-[#00ff9c]/40 hover:text-white"
                 }`}
               >
-                <Mail className="h-4 w-4 text-[#fbb144]" />
+                <Mail className="h-4 w-4 text-[#00ff9c]" />
                 <span>Sign with Email</span>
               </button>
 
@@ -796,17 +796,17 @@ export default function ParticipantAuthPanel({
                           value={form.email}
                           onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                           placeholder="you@example.com"
-                          className="w-full rounded-lg border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#b75ff6]"
+                          className="w-full rounded-[3px] border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#00ff9c]"
                         />
                         <button
                           type="button"
                           disabled={loading || (otpSent && cooldown > 0)}
                           onClick={() => handleRequestOtp()}
-                          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#b75ff6]/60 bg-[#b75ff6]/15 px-3.5 py-2.5 font-tech text-[11px] font-bold tracking-wider text-white uppercase transition hover:bg-[#b75ff6]/30 disabled:opacity-50"
+                          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[3px] border border-[#00ff9c]/60 bg-[#00ff9c]/15 px-3.5 py-2.5 font-tech text-[11px] font-bold tracking-wider text-[#9dffd6] uppercase transition hover:bg-[#00ff9c]/30 disabled:opacity-50"
                         >
                           {otpSent ? (
                             <>
-                              <RefreshCw className="h-3.5 w-3.5 text-[#fbb144]" />
+                              <RefreshCw className="h-3.5 w-3.5 text-[#00ff9c]" />
                               <span>{cooldown > 0 ? `${cooldown}s` : "Resend OTP"}</span>
                             </>
                           ) : (
@@ -817,7 +817,7 @@ export default function ParticipantAuthPanel({
                     </div>
 
                     <div>
-                      <label className="mb-1 block font-tech text-[11px] font-bold tracking-wider text-[#fbb144] uppercase">
+                      <label className="mb-1 block font-tech text-[11px] font-bold tracking-wider text-[#00ff9c] uppercase">
                         Email OTP Code *
                       </label>
                       <input
@@ -827,7 +827,7 @@ export default function ParticipantAuthPanel({
                         value={otpCode}
                         onChange={(e) => setOtpCode(e.target.value)}
                         placeholder="Enter 6-digit OTP"
-                        className="w-full rounded-lg border border-[#b75ff6]/50 bg-black/80 px-3.5 py-2.5 text-center font-mono text-lg tracking-[0.35em] text-[#fbb144] outline-none focus:border-[#b75ff6]"
+                        className="w-full rounded-[3px] border border-[#00ff9c]/50 bg-black/80 px-3.5 py-2.5 text-center font-mono text-lg tracking-[0.35em] text-[#00ff9c] outline-none focus:border-[#00ff9c]"
                       />
                       <p className="mt-1 text-[11px] text-white/55">
                         {otpSent
@@ -862,7 +862,7 @@ export default function ParticipantAuthPanel({
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#8b2fd6] py-3 font-display text-xs font-bold tracking-[0.18em] text-white uppercase transition hover:bg-[#9f46ea] disabled:opacity-50"
+              className="doom-cta flex w-full items-center justify-center gap-2 py-3 text-xs disabled:opacity-50"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

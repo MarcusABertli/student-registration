@@ -61,32 +61,32 @@ export default function DayWinnersSection({ day = 1 }) {
 
   return (
     <section className="mx-auto mt-10 mb-8 max-w-[1380px] px-4 sm:px-[6vw]">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#00ff9c]/25 pb-3">
         <div>
-          <span className="font-tech text-[11px] font-bold tracking-[0.2em] text-[#b75ff6] uppercase">
+          <span className="font-mono text-[11px] font-bold tracking-[0.2em] text-[#00ff9c] uppercase">
             DAY 0{day} • AWARDS PODIUM
           </span>
-          <h2 className="mt-0.5 font-display text-xl font-extrabold tracking-wide text-white uppercase sm:text-2xl">
+          <h2 className="mt-0.5 font-display text-xl font-bold tracking-wider text-[#eafff6] uppercase sm:text-2xl">
             DAY 0{day} INDIVIDUAL WINNERS
           </h2>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#b75ff6]/40 bg-[#b75ff6]/15 px-3 py-1 font-tech text-[11px] font-bold text-[#ebddf7] uppercase">
-          <Trophy className="h-3.5 w-3.5 text-[#fbb144]" />
+        <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#00ff9c]/45 bg-[#00ff9c]/12 px-3 py-1 font-mono text-[11px] font-bold text-[#9dffd6] uppercase">
+          <Trophy className="h-3.5 w-3.5 text-[#00ff9c]" />
           <span>{eventsWithWinners.length} Events</span>
         </span>
       </div>
 
       {loading ? (
-        <div className="flex h-28 items-center justify-center rounded-xl border border-white/10 bg-black/50">
-          <Loader2 className="h-5 w-5 animate-spin text-[#b75ff6]" />
+        <div className="flex h-28 items-center justify-center rounded-[4px] border border-[#00ff9c]/20 bg-[#030f0a]/75">
+          <Loader2 className="h-5 w-5 animate-spin text-[#00ff9c]" />
         </div>
       ) : eventsWithWinners.length === 0 ? (
-        <div className="rounded-xl border border-white/15 bg-black/75 p-6 text-center backdrop-blur-md">
-          <Trophy className="mx-auto h-7 w-7 text-[#b75ff6]/65" />
-          <h3 className="mt-2 font-display text-sm font-bold text-white uppercase">
+        <div className="rounded-[4px] border border-[#00ff9c]/25 bg-[#030f0a]/85 p-6 text-center backdrop-blur-md">
+          <Trophy className="mx-auto h-7 w-7 text-[#00ff9c]/70" />
+          <h3 className="mt-2 font-display text-base font-bold tracking-wide text-white uppercase sm:text-lg">
             Day 0{day} Winners Not Yet Published
           </h3>
-          <p className="mt-1 text-xs text-white/65">
+          <p className="mt-1 text-xs text-[#aebbb5]">
             Individual event 1st, 2nd, and 3rd place winners will appear here once published.
           </p>
         </div>
@@ -95,18 +95,18 @@ export default function DayWinnersSection({ day = 1 }) {
           {eventsWithWinners.map((ev) => (
             <div
               key={ev.event_id}
-              className="rounded-xl border border-white/12 bg-[#09060e]/90 p-4 backdrop-blur-md"
+              className="rounded-[4px] border border-[#00ff9c]/22 bg-[#030f0a]/88 p-4 backdrop-blur-md"
             >
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#00ff9c]/15 pb-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="rounded border border-[#b75ff6]/45 bg-[#b75ff6]/15 px-2 py-0.5 font-tech text-[10px] font-bold tracking-wider text-[#ebddf7] uppercase">
+                  <span className="rounded-[2px] border border-[#00ff9c]/45 bg-[#00ff9c]/15 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#9dffd6] uppercase">
                     {ev.event_category}
                   </span>
-                  <h3 className="font-display text-sm font-black text-white uppercase sm:text-base">
+                  <h3 className="font-display text-sm font-bold tracking-wide text-[#eafff6] uppercase sm:text-base">
                     {ev.event_name}
                   </h3>
                 </div>
-                <span className="font-tech text-[10px] font-bold text-[#fbb144] uppercase">
+                <span className="font-mono text-[10px] font-bold text-[#00ff9c] uppercase">
                   Day 0{ev.day}
                 </span>
               </div>

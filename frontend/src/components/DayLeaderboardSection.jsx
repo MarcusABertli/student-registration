@@ -48,7 +48,7 @@ function TeamMatchCard({ match }) {
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="rounded-3xl border border-white/12 bg-[#141519]/95 p-5 shadow-[0_14px_34px_rgba(0,0,0,0.55)] backdrop-blur-md transition hover:border-[#fbb144]/45"
+      className="rounded-[4px] border border-[#00ff9c]/25 bg-[#030f0a]/90 p-5 shadow-[0_14px_34px_rgba(0,0,0,0.55)] backdrop-blur-md transition hover:border-[#00ff9c]/65"
     >
       {/* Top Match Meta Row */}
       <div className="mb-4 flex items-center justify-between gap-2 text-xs text-white/60">
@@ -90,7 +90,7 @@ function TeamMatchCard({ match }) {
               Live
             </span>
           ) : isUpcoming ? (
-            <span className="text-[11px] font-semibold text-[#fbb144]">
+            <span className="text-[11px] font-semibold text-[#9dffd6]">
               Upcoming
             </span>
           ) : (
@@ -114,7 +114,7 @@ function TeamMatchCard({ match }) {
                 className="h-full w-full object-cover"
               />
             ) : (
-              <span className="font-display text-xs font-extrabold text-[#fbb144]">
+              <span className="font-display text-xs font-extrabold text-[#00ff9c]">
                 {getInitials(match.team_b_name)}
               </span>
             )}
@@ -174,32 +174,32 @@ export default function DayLeaderboardSection({ day = 1 }) {
 
   return (
     <section className="mx-auto mt-14 max-w-[1380px] px-4 sm:px-[6vw]">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#00ff9c]/25 pb-4">
         <div>
-          <span className="font-tech text-xs font-bold tracking-[0.2em] text-[#fbb144] uppercase">
+          <span className="font-mono text-xs font-bold tracking-[0.2em] text-[#00ff9c] uppercase">
             DAY 0{day} • TEAM SCOREBOARD
           </span>
-          <h2 className="mt-1 font-display text-2xl font-extrabold tracking-wide text-white uppercase sm:text-3xl">
+          <h2 className="mt-1 font-display text-xl font-bold tracking-wider text-[#eafff6] uppercase sm:text-2xl">
             DAY 0{day} TEAM SCOREBOARD &amp; STANDINGS
           </h2>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#fbb144]/40 bg-[#fbb144]/10 px-3.5 py-1.5 font-tech text-xs font-bold text-[#fbb144] uppercase">
-          <Trophy className="h-3.5 w-3.5" />
+        <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#00ff9c]/40 bg-[#00ff9c]/10 px-3.5 py-1.5 font-mono text-xs font-bold text-[#9dffd6] uppercase">
+          <Trophy className="h-3.5 w-3.5 text-[#00ff9c]" />
           <span>{standings.length} Teams</span>
         </span>
       </div>
 
       {loading ? (
-        <div className="flex h-40 items-center justify-center rounded-2xl border border-white/10 bg-black/50">
-          <Loader2 className="h-6 w-6 animate-spin text-[#fbb144]" />
+        <div className="flex h-40 items-center justify-center rounded-[4px] border border-[#00ff9c]/20 bg-[#030f0a]/75">
+          <Loader2 className="h-6 w-6 animate-spin text-[#00ff9c]" />
         </div>
       ) : !board.published || (standings.length === 0 && matches.length === 0) ? (
-        <div className="rounded-2xl border border-white/15 bg-black/75 p-8 text-center backdrop-blur-md">
-          <Trophy className="mx-auto h-9 w-9 text-[#fbb144]/65" />
-          <h3 className="mt-3 font-display text-lg font-bold text-white uppercase">
+        <div className="rounded-[4px] border border-[#00ff9c]/25 bg-[#030f0a]/85 p-8 text-center backdrop-blur-md">
+          <Trophy className="mx-auto h-9 w-9 text-[#00ff9c]/65" />
+          <h3 className="mt-3 font-display text-lg font-bold tracking-wide text-white uppercase">
             Day 0{day} Scoreboard Not Yet Published
           </h3>
-          <p className="mt-1 text-xs text-white/65">
+          <p className="mt-1 text-xs text-[#aebbb5]">
             Live team match scores and rankings will appear here once declared by Fest Administration.
           </p>
         </div>
@@ -280,11 +280,11 @@ export default function DayLeaderboardSection({ day = 1 }) {
 
           {/* Team-Wise Standings Table */}
           {standings.length > 0 && (
-            <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#09060e]/95 shadow-[0_12px_36px_rgba(0,0,0,0.55)] backdrop-blur-md">
-              <div className="flex items-center justify-between border-b border-white/10 bg-black/60 px-5 py-3.5">
+            <div className="overflow-hidden rounded-[4px] border border-[#00ff9c]/25 bg-[#030f0a]/92 shadow-[0_12px_36px_rgba(0,0,0,0.55)] backdrop-blur-md">
+              <div className="flex items-center justify-between border-b border-[#00ff9c]/20 bg-black/60 px-5 py-3.5">
                 <div className="flex items-center gap-2">
-                  <Shield className="h-4 w-4 text-[#fbb144]" />
-                  <span className="font-display text-xs font-bold tracking-wider text-white uppercase sm:text-sm">
+                  <Shield className="h-4 w-4 text-[#00ff9c]" />
+                  <span className="font-['Chakra_Petch',sans-serif] text-xs font-bold tracking-wider text-white uppercase sm:text-sm">
                     Day 0{day} Team League Standings
                   </span>
                 </div>
@@ -293,7 +293,7 @@ export default function DayLeaderboardSection({ day = 1 }) {
                 </span>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="no-scrollbar overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-white/10 bg-white/[0.03] font-tech text-[11px] font-bold tracking-widest text-white/60 uppercase">
                     <tr>
@@ -342,7 +342,7 @@ export default function DayLeaderboardSection({ day = 1 }) {
                             {team.wins}
                           </td>
                           <td className="px-5 py-3.5 text-right font-display text-base font-black tabular-nums">
-                            <span className={topStyle ? topStyle.text : "text-[#b75ff6]"}>
+                            <span className={topStyle ? topStyle.text : "text-[#00ff9c]"}>
                               {team.points}
                             </span>
                           </td>

@@ -6,6 +6,12 @@ import ScrollProgress from "./components/ScrollProgress";
 import ChatAssistant from "./components/ChatAssistant";
 import HeroAuthModal from "./components/HeroAuthModal";
 import { AuthProvider } from "./context/AuthContext";
+import { MusicProvider } from "./context/MusicContext";
+import {
+  getLenisInstance,
+  initSmoothWheelScroll,
+  prefersReducedMotion,
+} from "./utils/animations";
 import HomePage from "./pages/HomePage";
 
 const EventsPage = lazy(() => import("./pages/EventsPage"));
@@ -26,20 +32,32 @@ function AppShell() {
   const isDashboard = location.pathname.startsWith("/teacher/dashboard");
 
   useEffect(() => {
+    if (isDashboard || prefersReducedMotion()) return undefined;
+    return initSmoothWheelScroll();
+  }, [isDashboard]);
+
+  useEffect(() => {
+    const lenis = getLenisInstance();
     if (location.hash) {
       const target = document.querySelector(location.hash);
       if (target) {
-        setTimeout(() => target.scrollIntoView({ behavior: "smooth" }), 60);
+        setTimeout(() => {
+          if (lenis) lenis.scrollTo(target);
+          else target.scrollIntoView({ behavior: "smooth" });
+        }, 60);
         return;
       }
     }
-    window.scrollTo(0, 0);
+    if (lenis) lenis.scrollTo(0, { immediate: true });
+    else window.scrollTo(0, 0);
   }, [location.pathname, location.hash]);
 
   return (
     <>
       {!isDashboard && <ScrollProgress />}
-      {!isDashboard && <ParticleScene showMorphModels={isHome} />}
+      {!isDashboard && <ParticleScene />}
+      {!isDashboard && <div className="doom-vignette" aria-hidden="true" />}
+      {!isDashboard && <div className="doom-film-grain" aria-hidden="true" />}
       <HeroAuthModal />
       <Suspense fallback={<div className="min-h-screen bg-black" />}>
         <Routes>
@@ -79,7 +97,9 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
         <AuthProvider>
-          <AppShell />
+          <MusicProvider>
+            <AppShell />
+          </MusicProvider>
         </AuthProvider>
       </BrowserRouter>
     </MotionConfig>

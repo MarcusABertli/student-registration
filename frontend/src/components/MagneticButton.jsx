@@ -27,13 +27,13 @@ export default function MagneticButton({
 
   const styles = {
     primary:
-      "bg-[#8b2fd6] text-white font-bold hover:bg-[#9d45e6] shadow-[0_0_20px_rgba(139,47,214,0.45)]",
+      "bg-[#00ff9c] text-[#02120b] font-bold hover:bg-[#9dffd6] shadow-[0_0_22px_rgba(0,255,156,0.35)]",
     secondary:
-      "bg-transparent text-white border border-[#b75ff6]/60 hover:bg-[#b75ff6]/15 hover:shadow-[0_0_20px_rgba(183,95,246,0.4)]",
+      "bg-transparent text-white border border-[#00ff9c]/60 hover:bg-[#00ff9c]/15 hover:shadow-[0_0_20px_rgba(0,255,156,0.32)]",
     gold:
-      "bg-gradient-to-br from-[#fbb144] to-[#dfc9a7] text-black font-bold hover:brightness-105",
+      "bg-gradient-to-br from-[#00ff9c] to-[#9dffd6] text-[#02120b] font-bold hover:brightness-105",
     ghost:
-      "bg-white/5 text-white border border-white/15 hover:border-[#b75ff6]/60 hover:bg-white/10",
+      "bg-white/5 text-white border border-white/15 hover:border-[#00ff9c]/60 hover:bg-white/10",
   };
 
   return (

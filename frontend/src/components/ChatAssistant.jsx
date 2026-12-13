@@ -64,17 +64,17 @@ export default function ChatAssistant() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.85, y: 16 }}
             transition={{ duration: 0.2 }}
-            className="mb-3 flex h-[340px] w-[310px] flex-col overflow-hidden rounded-xl border border-[#b75ff6]/50 bg-[#12091b]/95 shadow-[0_12px_40px_rgba(183,95,246,0.3)] backdrop-blur-xl"
+            className="mb-3 flex h-[340px] w-[310px] flex-col overflow-hidden rounded-[4px] border border-[#00ff9c]/50 bg-[#030f0a]/95 shadow-[0_12px_40px_rgba(0,255,156,0.22)] backdrop-blur-xl"
           >
-            <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-[#b75ff6]/20 to-transparent px-4 py-2.5">
-              <span className="font-display text-xs font-bold tracking-wider text-white">
+            <div className="flex items-center justify-between border-b border-[#00ff9c]/20 bg-gradient-to-r from-[#00ff9c]/18 to-transparent px-4 py-2.5">
+              <span className="font-['Chakra_Petch',sans-serif] text-xs font-bold tracking-wider text-[#eafff6]">
                 VIBRANZA GUIDE
               </span>
               <button
                 type="button"
                 aria-label="Close fest assistant"
                 onClick={() => setOpen(false)}
-                className="text-white/70 transition hover:text-white"
+                className="text-white/70 transition hover:text-[#00ff9c]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -84,10 +84,10 @@ export default function ChatAssistant() {
               {messages.map((msg, i) => (
                 <div
                   key={i}
-                  className={`rounded-lg px-3 py-2 leading-relaxed ${
+                  className={`rounded-[3px] px-3 py-2 leading-relaxed ${
                     msg.role === "ai"
-                      ? "bg-white/10 text-[#ebddf7]"
-                      : "ml-auto max-w-[82%] bg-[#8b2fd6] text-white"
+                      ? "border border-[#00ff9c]/15 bg-white/5 text-[#c7ddd4]"
+                      : "ml-auto max-w-[82%] bg-[#00ff9c] font-semibold text-[#02120b]"
                   }`}
                 >
                   {msg.text}
@@ -96,19 +96,19 @@ export default function ChatAssistant() {
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <Link
                   to="/events"
-                  className="rounded border border-[#b75ff6]/40 px-2 py-1 text-[10px] font-semibold text-[#b75ff6] hover:bg-[#b75ff6]/15"
+                  className="rounded-[2px] border border-[#00ff9c]/40 px-2 py-1 text-[10px] font-semibold text-[#00ff9c] hover:bg-[#00ff9c]/15"
                 >
                   All Events
                 </Link>
                 <Link
                   to="/pro-shows"
-                  className="rounded border border-[#b75ff6]/40 px-2 py-1 text-[10px] font-semibold text-[#b75ff6] hover:bg-[#b75ff6]/15"
+                  className="rounded-[2px] border border-[#00ff9c]/40 px-2 py-1 text-[10px] font-semibold text-[#00ff9c] hover:bg-[#00ff9c]/15"
                 >
                   Live Musical Shows
                 </Link>
                 <Link
                   to="/register"
-                  className="rounded border border-[#b75ff6]/40 px-2 py-1 text-[10px] font-semibold text-[#b75ff6] hover:bg-[#b75ff6]/15"
+                  className="rounded-[2px] border border-[#00ff9c]/40 px-2 py-1 text-[10px] font-semibold text-[#00ff9c] hover:bg-[#00ff9c]/15"
                 >
                   Register
                 </Link>
@@ -117,7 +117,7 @@ export default function ChatAssistant() {
 
             <form
               onSubmit={handleSend}
-              className="flex items-center gap-2 border-t border-white/10 bg-black/40 px-3 py-2"
+              className="flex items-center gap-2 border-t border-[#00ff9c]/20 bg-black/45 px-3 py-2"
             >
               <input
                 type="text"
@@ -129,7 +129,7 @@ export default function ChatAssistant() {
               <button
                 type="submit"
                 aria-label="Send message"
-                className="flex h-7 w-7 items-center justify-center rounded bg-[#b75ff6] text-black transition hover:bg-[#ebddf7]"
+                className="flex h-7 w-7 items-center justify-center rounded-[2px] bg-[#00ff9c] text-[#02120b] transition hover:bg-[#9dffd6]"
               >
                 <Send className="h-3.5 w-3.5" />
               </button>
@@ -142,7 +142,7 @@ export default function ChatAssistant() {
         type="button"
         aria-label="Toggle VIBRANZA fest assistant"
         onClick={() => setOpen((prev) => !prev)}
-        className="relative flex h-14 w-14 items-center justify-center rounded-full border border-[#b75ff6]/70 bg-black/80 text-[#b75ff6] shadow-[0_0_24px_rgba(183,95,246,0.45)] backdrop-blur-md transition hover:scale-105 hover:bg-[#b75ff6] hover:text-black"
+        className="relative flex h-14 w-14 items-center justify-center rounded-full border border-[#00ff9c]/70 bg-[#020d08]/90 text-[#00ff9c] shadow-[0_0_24px_rgba(0,255,156,0.38)] backdrop-blur-md transition hover:scale-105 hover:bg-[#00ff9c] hover:text-[#02120b]"
       >
         <Bot className="h-6 w-6" />
       </button>

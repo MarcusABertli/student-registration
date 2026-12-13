@@ -1,862 +1,951 @@
 import { useEffect, useRef } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { prefersReducedMotion } from "../utils/animations";
+import * as THREE from "three";
+import { getLenisInstance, prefersReducedMotion } from "../utils/animations";
 
-gsap.registerPlugin(ScrollTrigger);
+const SIM_VS = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
 
-function isEarthLand(lon, lat) {
-  const nAmerica = Math.exp(-(((lon + 1.75) / 0.55) ** 2 + ((lat - 0.72) / 0.36) ** 2));
-  const sAmerica = Math.exp(-(((lon + 1.05) / 0.28) ** 2 + ((lat + 0.32) / 0.44) ** 2));
-  const europe = Math.exp(-(((lon - 0.28) / 0.35) ** 2 + ((lat - 0.88) / 0.22) ** 2));
-  const africa = Math.exp(-(((lon - 0.35) / 0.36) ** 2 + ((lat - 0.06) / 0.45) ** 2));
-  const asia = Math.exp(-(((lon - 1.55) / 0.82) ** 2 + ((lat - 0.65) / 0.38) ** 2));
-  const india = Math.exp(-(((lon - 1.36) / 0.16) ** 2 + ((lat - 0.34) / 0.2) ** 2));
-  const australia = Math.exp(-(((lon - 2.35) / 0.32) ** 2 + ((lat + 0.44) / 0.22) ** 2));
-  const val = Math.max(nAmerica, sAmerica, europe, africa, asia, india, australia);
-  const coastlineNoise =
-    0.08 * Math.sin(lon * 9.0 + lat * 7.0) + 0.05 * Math.cos(lon * 15.0 - lat * 11.0);
-  return val + coastlineNoise > 0.38;
-}
+const SIM_FS = `
+  precision highp float;
 
-function sampleLogoFromImage(imgUrl, count) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      const size = 280;
-      const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx) {
-        resolve(null);
-        return;
-      }
-      ctx.drawImage(img, 0, 0, size, size);
-      const data = ctx.getImageData(0, 0, size, size).data;
+  uniform sampler2D uState;
+  uniform vec2 uTexel;
+  uniform vec2 uA;
+  uniform vec2 uB;
+  uniform float uForce;
+  uniform float uRadius;
+  uniform float uAspect;
+  uniform float uEncode;
 
-      const candidates = [];
-      for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-          const idx = (y * size + x) * 4;
-          const r = data[idx];
-          const g = data[idx + 1];
-          const b = data[idx + 2];
-          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-          if (lum > 34) {
-            candidates.push({
-              nx: (x / size - 0.5) * 35.0,
-              ny: (0.5 - y / size) * 35.0,
-              r: r / 255,
-              g: g / 255,
-              b: b / 255,
-              lum: lum / 255,
-            });
-          }
-        }
-      }
+  varying vec2 vUv;
 
-      if (candidates.length === 0) {
-        resolve(null);
-        return;
-      }
-
-      const positions = new Float32Array(count * 3);
-      const colors = new Float32Array(count * 3);
-
-      for (let i = 0; i < count; i++) {
-        // Favor brighter golden/chrome strokes for high silhouette crispness
-        let picked = candidates[Math.floor(Math.random() * candidates.length)];
-        if (picked.lum < 0.48 && Math.random() < 0.65) {
-          picked = candidates[Math.floor(Math.random() * candidates.length)];
-        }
-        const i3 = i * 3;
-        positions[i3] = picked.nx + (Math.random() - 0.5) * 0.09;
-        positions[i3 + 1] = picked.ny + (Math.random() - 0.5) * 0.09;
-        positions[i3 + 2] = (Math.random() - 0.5) * 0.72;
-
-        // Preserve authentic gold/chrome logo colors with subtle lavender spark edges
-        const isWarmGold = picked.r > picked.b + 0.14;
-        if (isWarmGold) {
-          colors[i3] = Math.min(1.0, picked.r * 1.05);
-          colors[i3 + 1] = Math.min(1.0, picked.g * 0.96);
-          colors[i3 + 2] = Math.min(1.0, picked.b * 0.9 + 0.04);
-        } else {
-          // Silver/chrome strokes get subtle Cognizance lavender tint
-          colors[i3] = Math.min(1.0, picked.r * 0.92 + 0.12);
-          colors[i3 + 1] = Math.min(1.0, picked.g * 0.86 + 0.05);
-          colors[i3 + 2] = Math.min(1.0, picked.b * 1.0 + 0.18);
-        }
-      }
-
-      resolve({ positions, colors });
-    };
-    img.onerror = () => resolve(null);
-    img.src = imgUrl;
-  });
-}
-
-function generateMorphPointCloud(count, logoSample) {
-  const startPositions = new Float32Array(count * 3);
-  const midPositions = new Float32Array(count * 3);
-  const logoColors = new Float32Array(count * 3);
-  const endPositions = new Float32Array(count * 3);
-  const normals = new Float32Array(count * 3);
-  const sizes = new Float32Array(count);
-  const randoms = new Float32Array(count);
-
-  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-
-  for (let i = 0; i < count; i++) {
-    const i3 = i * 3;
-    const u = Math.random();
-    const v = Math.random();
-    randoms[i] = Math.random();
-    sizes[i] = Math.random() * 1.45 + 0.52;
-
-    // ---------------------------------------------------------
-    // STATE 0: ROCKET / LAUNCH CRAFT (Hero right side)
-    // ---------------------------------------------------------
-    let rx = 0, ry = 0, rz = 0;
-    let nx = 0, ny = 0, nz = 1;
-    const part = Math.random();
-
-    if (part < 0.48) {
-      const t = Math.pow(u, 0.88);
-      const h = t * 26 - 12;
-      let radius = 4.9;
-      if (h > 4.2) {
-        const coneT = (h - 4.2) / 9.8;
-        radius = 4.9 * Math.pow(Math.max(0, 1.0 - coneT), 0.72);
-      } else if (h < -8.0) {
-        const tailT = (-8.0 - h) / 4.0;
-        radius = 4.9 * (1.0 - 0.35 * tailT);
-      }
-      const theta = v * Math.PI * 2;
-      const jitter = (Math.random() - 0.5) * 0.45;
-      rx = (radius + jitter) * Math.cos(theta);
-      rz = (radius + jitter) * Math.sin(theta);
-      ry = h;
-      nx = Math.cos(theta);
-      ny = h > 4.2 ? 0.35 : 0.0;
-      nz = Math.sin(theta);
-    } else if (part < 0.68) {
-      // Porthole window with balanced stochastic gold/purple/white ring
-      const theta = v * Math.PI * 2;
-      const isOuterRing = u > 0.58;
-      const rad = isOuterRing
-        ? 2.75 + (Math.random() - 0.5) * 0.55
-        : Math.sqrt(u / 0.58) * 2.35;
-      rx = Math.cos(theta) * rad;
-      ry = Math.sin(theta) * rad + 1.4;
-      rz = 4.8 + (Math.random() - 0.5) * 0.55;
-      nx = Math.cos(theta) * (isOuterRing ? 0.85 : -0.35);
-      ny = Math.sin(theta) * 0.45;
-      nz = 0.65;
-    } else if (part < 0.88) {
-      const finIdx = Math.floor(Math.random() * 3);
-      const baseAngle = (finIdx / 3) * Math.PI * 2 + 0.4;
-      const rOut = 4.5 + u * 5.2;
-      const finY = -12.5 + v * (7.6 - u * 4.0);
-      const thickness = (Math.random() - 0.5) * 0.55;
-      rx = Math.cos(baseAngle) * rOut - Math.sin(baseAngle) * thickness;
-      rz = Math.sin(baseAngle) * rOut + Math.cos(baseAngle) * thickness;
-      ry = finY;
-      nx = Math.cos(baseAngle);
-      ny = -0.35;
-      nz = Math.sin(baseAngle);
-    } else {
-      const theta = v * Math.PI * 2;
-      const depth = Math.pow(u, 1.35) * 6.5;
-      const spread = 1.6 + depth * 0.42;
-      rx = Math.cos(theta) * spread * (0.4 + 0.6 * Math.random());
-      rz = Math.sin(theta) * spread * (0.4 + 0.6 * Math.random());
-      ry = -12.2 - depth;
-      nx = -0.5;
-      ny = -0.7;
-      nz = 0.3;
-    }
-
-    const nLen = Math.hypot(nx, ny, nz) || 1;
-    normals[i3] = nx / nLen;
-    normals[i3 + 1] = ny / nLen;
-    normals[i3 + 2] = nz / nLen;
-
-    startPositions[i3] = rx * 1.44;
-    startPositions[i3 + 1] = ry * 1.44;
-    startPositions[i3 + 2] = rz * 1.44;
-
-    // ---------------------------------------------------------
-    // STATE 1: UPLOADED VIBRANZA EVENT LOGO (About section right)
-    // ---------------------------------------------------------
-    if (logoSample) {
-      midPositions[i3] = logoSample.positions[i3];
-      midPositions[i3 + 1] = logoSample.positions[i3 + 1];
-      midPositions[i3 + 2] = logoSample.positions[i3 + 2];
-      logoColors[i3] = logoSample.colors[i3];
-      logoColors[i3 + 1] = logoSample.colors[i3 + 1];
-      logoColors[i3 + 2] = logoSample.colors[i3 + 2];
-    } else {
-      const arm = Math.random() > 0.5 ? 1 : -1;
-      const t = Math.random();
-      midPositions[i3] = arm * t * 12.5 + (Math.random() - 0.5) * 1.6;
-      midPositions[i3 + 1] = -11.5 + t * 23.0;
-      midPositions[i3 + 2] = (Math.random() - 0.5) * 2.4;
-      logoColors[i3] = 0.95;
-      logoColors[i3 + 1] = 0.68;
-      logoColors[i3 + 2] = 0.25;
-    }
-
-    // ---------------------------------------------------------
-    // STATE 2: ROTATING 3D CONTINENTAL EARTH GLOBE
-    // ---------------------------------------------------------
-    const radius = 16.5;
-    let placed = false;
-    let ex = 0, ey = 0, ez = 0;
-
-    if (i % 5 !== 0) {
-      for (let attempt = 0; attempt < 22; attempt++) {
-        const rLon = (Math.random() - 0.5) * Math.PI * 2;
-        const rLat = Math.asin(2 * Math.random() - 1);
-        if (isEarthLand(rLon, rLat)) {
-          const r = radius + (Math.random() - 0.5) * 0.55;
-          ex = r * Math.cos(rLat) * Math.cos(rLon);
-          ey = r * Math.sin(rLat);
-          ez = r * Math.cos(rLat) * Math.sin(rLon);
-          placed = true;
-          break;
-        }
-      }
-    }
-    if (!placed) {
-      const idx = i + 0.5;
-      const y = 1 - (idx / count) * 2;
-      const rSlice = Math.sqrt(Math.max(0, 1 - y * y));
-      const theta = goldenAngle * idx;
-      ex = Math.cos(theta) * rSlice * radius;
-      ey = y * radius;
-      ez = Math.sin(theta) * rSlice * radius;
-    }
-
-    endPositions[i3] = ex;
-    endPositions[i3 + 1] = ey;
-    endPositions[i3 + 2] = ez;
+  float decodeCh(float c) {
+    return uEncode > 0.5 ? (c - 0.5) * 4.0 : c;
   }
 
+  vec4 sampleState(vec2 uv) {
+    vec4 v = texture2D(uState, clamp(uv, 0.0, 1.0));
+    if (uEncode > 0.5) {
+      return vec4(decodeCh(v.r), decodeCh(v.g), 0.0, 1.0);
+    }
+    return v;
+  }
+
+  void main() {
+    vec4 s = sampleState(vUv);
+    float n =
+      sampleState(vUv + vec2(uTexel.x, 0.0)).r +
+      sampleState(vUv - vec2(uTexel.x, 0.0)).r +
+      sampleState(vUv + vec2(0.0, uTexel.y)).r +
+      sampleState(vUv - vec2(0.0, uTexel.y)).r;
+
+    float next = (n * 0.5 - s.g) * 0.976;
+
+    vec2 k = vec2(uAspect, 1.0);
+    vec2 pa = (vUv - uA) * k;
+    vec2 ba = (uB - uA) * k;
+    float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+    float d = length(pa - ba * t);
+    next += uForce * (1.0 - smoothstep(0.0, uRadius, d));
+    next = clamp(next, -2.0, 2.0);
+
+    if (uEncode > 0.5) {
+      gl_FragColor = vec4(next * 0.25 + 0.5, s.r * 0.25 + 0.5, 0.0, 1.0);
+    } else {
+      gl_FragColor = vec4(next, s.r, 0.0, 1.0);
+    }
+  }
+`;
+
+const WAVE_VS = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+// Avengers: Doomsday obsidian-emerald chrome mercury & plasma wave shader
+const WAVE_FS_SHARED = `
+  float mHash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  float mNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = mHash(i);
+    float b = mHash(i + vec2(1.0, 0.0));
+    float c = mHash(i + vec2(0.0, 1.0));
+    float d = mHash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  }
+
+  const mat2 M_ROT = mat2(1.6, 1.2, -1.2, 1.6);
+
+  float mFbm2(vec2 p) {
+    float v = 0.5 * mNoise(p);
+    p = M_ROT * p;
+    v += 0.25 * mNoise(p);
+    return v;
+  }
+
+  float mFbm3(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 3; i++) {
+      v += a * mNoise(p);
+      p = M_ROT * p;
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  vec2 mWarp(vec2 p, float t) {
+    return vec2(
+      mFbm2(p + vec2(0.0, 0.0) + t * vec2(0.31, 0.17)),
+      mFbm2(p + vec2(5.2, 1.3) - t * vec2(0.23, 0.29))
+    );
+  }
+
+  float mHeight(vec2 p, vec2 w, float t) {
+    return mFbm3(p + 1.9 * w + vec2(t * 0.11, -t * 0.07));
+  }
+
+  // Doomsday obsidian titanium + toxic emerald highlight reflection environment
+  vec3 mDoomEnv(vec3 r) {
+    float sky = smoothstep(-0.6, 1.0, r.y);
+    float env = mix(0.015, 0.14, sky * sky);
+    float stripH = exp(-pow((r.y - 0.45) * 9.0, 2.0)) * smoothstep(1.0, 0.1, abs(r.x + 0.1));
+    float stripV = exp(-pow((r.x - 0.62) * 11.0, 2.0)) * smoothstep(0.9, -0.2, r.y);
+    env += stripH * 0.95 + stripV * 0.48;
+    vec3 L = normalize(vec3(-0.45, 0.65, 0.62));
+    env += pow(max(dot(r, L), 0.0), 90.0) * 2.1;
+    vec3 titaniumTint = mix(vec3(0.04, 0.22, 0.14), vec3(0.55, 1.0, 0.78), clamp(env, 0.0, 1.0));
+    return vec3(env) * titaniumTint + vec3(0.004, 0.022, 0.014);
+  }
+
+  // Doomsday emerald -> mint -> solar lime-gold plasma thin-film dispersion
+  vec3 mDoomIridescence(float phase) {
+    vec3 c1 = vec3(0.0, 1.0, 0.61);    // #00ff9c plasma emerald
+    vec3 c2 = vec3(0.62, 1.0, 0.84);   // #9dffd6 Doom mint
+    vec3 c3 = vec3(0.98, 0.78, 0.22);  // #fac738 Cognizance gold glint
+    float s = 0.5 + 0.5 * cos(6.28318 * phase);
+    float s2 = 0.5 + 0.5 * sin(6.28318 * (phase * 0.85 + 0.22));
+    return mix(mix(c1, c2, s), c3, s2 * 0.35);
+  }
+
+  vec3 doomsdayMercury(vec2 p, float t, vec3 extra, vec2 disp, float sheen) {
+    vec2 w = mWarp(p, t);
+    float e = 0.004;
+    float h = mHeight(p, w, t) + extra.x;
+    float hx = mHeight(p + vec2(e, 0.0), w, t) + extra.y;
+    float hy = mHeight(p + vec2(0.0, e), w, t) + extra.z;
+
+    vec3 n = normalize(vec3((h - hx) / e * 0.65, (h - hy) / e * 0.65, 1.0));
+    vec3 v = vec3(0.0, 0.0, -1.0);
+    vec3 nR = normalize(n + vec3(disp, 0.0));
+    vec3 nB = normalize(n - vec3(disp, 0.0));
+
+    vec3 col = vec3(
+      mDoomEnv(reflect(v, nR)).r,
+      mDoomEnv(reflect(v, n)).g,
+      mDoomEnv(reflect(v, nB)).b
+    );
+
+    float film = clamp(abs(sheen) * 0.92 + 0.14, 0.0, 1.0);
+    col = mix(col, col * mDoomIridescence(sheen * 1.45 + h) * 1.75, film);
+
+    float fresnel = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
+    col += vec3(0.06, 0.38, 0.22) * fresnel;
+    col *= mix(0.55, 1.08, smoothstep(0.2, 0.72, h));
+    return col;
+  }
+`;
+
+const WAVE_BG_FS = `
+  precision highp float;
+
+  uniform float uTime;
+  uniform float uAspect;
+  uniform sampler2D uRipple;
+  uniform float uRippleAmp;
+  uniform float uEncode;
+  uniform float uDispersion;
+  uniform float uSheen;
+  uniform float uWarp;
+  uniform float uWarpDrift;
+
+  varying vec2 vUv;
+
+  ${WAVE_FS_SHARED}
+
+  float readRipple(vec2 uv) {
+    float v = texture2D(uRipple, clamp(uv, 0.0, 1.0)).r;
+    return uEncode > 0.5 ? (v - 0.5) * 4.0 : v;
+  }
+
+  void main() {
+    vec2 scale = vec2(uAspect, 1.0) * 0.8;
+    vec2 p = (vUv - 0.5) * scale;
+
+    vec2 duv = vec2(0.004) / scale;
+    vec3 raw = vec3(
+      readRipple(vUv),
+      readRipple(vUv + vec2(duv.x, 0.0)),
+      readRipple(vUv + vec2(0.0, duv.y))
+    );
+
+    vec2 flow = vUv * vec2(5.0, 12.0);
+    vec2 warp = (vec2(
+      mNoise(flow + uWarpDrift),
+      mNoise(flow + vec2(17.3, 4.1) - uWarpDrift)
+    ) - 0.5) * uWarp;
+
+    p += warp * 0.16 * scale;
+
+    vec2 slope = vec2(raw.x - raw.y, raw.x - raw.z);
+    vec3 col = doomsdayMercury(
+      p,
+      uTime,
+      raw * uRippleAmp,
+      slope * uDispersion + warp * 0.14,
+      raw.x * uSheen + length(warp) * 0.09
+    );
+
+    float vig = smoothstep(1.3, 0.3, length((vUv - 0.5) * vec2(uAspect * 0.8, 1.0)));
+    col *= mix(0.45, 1.0, vig);
+    col *= mix(0.52, 1.0, smoothstep(0.0, 0.42, vUv.y));
+    col = col / (1.0 + col * 0.35);
+
+    col += (mHash(gl_FragCoord.xy + fract(uTime) * 91.0) - 0.5) / 255.0;
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+// Foreground overlay pass: renders ONLY refracted [data-wave-text] letterforms (zero background wave sheen over images)
+const WAVE_TEXT_FS = `
+  precision highp float;
+
+  uniform float uAspect;
+  uniform sampler2D uRipple;
+  uniform float uEncode;
+  uniform sampler2D uText;
+  uniform float uTextOpacity;
+  uniform float uTextRefract;
+  uniform float uWarp;
+  uniform float uWarpDrift;
+
+  varying vec2 vUv;
+
+  float mHash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  float mNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    return mix(
+      mix(mHash(i), mHash(i + vec2(1.0, 0.0)), u.x),
+      mix(mHash(i + vec2(0.0, 1.0)), mHash(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
+  float readRipple(vec2 uv) {
+    float v = texture2D(uRipple, clamp(uv, 0.0, 1.0)).r;
+    return uEncode > 0.5 ? (v - 0.5) * 4.0 : v;
+  }
+
+  void main() {
+    vec2 scale = vec2(uAspect, 1.0) * 0.8;
+    vec2 duv = vec2(0.004) / scale;
+    vec3 raw = vec3(
+      readRipple(vUv),
+      readRipple(vUv + vec2(duv.x, 0.0)),
+      readRipple(vUv + vec2(0.0, duv.y))
+    );
+
+    vec2 flow = vUv * vec2(5.0, 12.0);
+    vec2 warp = (vec2(
+      mNoise(flow + uWarpDrift),
+      mNoise(flow + vec2(17.3, 4.1) - uWarpDrift)
+    ) - 0.5) * uWarp;
+
+    vec2 slope = vec2(raw.x - raw.y, raw.x - raw.z);
+    vec2 bend = slope * uTextRefract;
+    vec2 melt = warp * 0.036;
+
+    vec4 sr = texture2D(uText, clamp(vUv + bend * 1.65 + melt, 0.0, 1.0));
+    vec4 sg = texture2D(uText, clamp(vUv + bend + melt * 0.72, 0.0, 1.0));
+    vec4 sb = texture2D(uText, clamp(vUv + bend * 0.45 + melt * 0.5, 0.0, 1.0));
+
+    float r = sr.a;
+    float g = sg.a;
+    float b = sb.a;
+    float textA = max(r, max(g, b)) * uTextOpacity;
+    if (textA < 0.004) {
+      gl_FragColor = vec4(0.0);
+      return;
+    }
+
+    vec3 baseCol = vec3(sr.r, sg.g, sb.b);
+    float disp = clamp(abs(r - b) * 1.4 + length(slope) * 4.2, 0.0, 0.72);
+    vec3 prismCol = mix(baseCol, vec3(0.0, 1.0, 0.61), disp);
+    vec3 outCol = prismCol * vec3(r, g, b) * uTextOpacity;
+
+    gl_FragColor = vec4(outCol, textA);
+  }
+`;
+
+function canRenderHalfFloat(renderer) {
+  const gl = renderer.getContext();
+  if (!gl) return false;
+  gl.getExtension("EXT_color_buffer_float");
+  gl.getExtension("EXT_color_buffer_half_float");
+
+  const testTarget = new THREE.WebGLRenderTarget(2, 2, {
+    type: THREE.HalfFloatType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    depthBuffer: false,
+    stencilBuffer: false,
+  });
+
+  const prev = renderer.getRenderTarget();
+  renderer.setRenderTarget(testTarget);
+  const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  renderer.setRenderTarget(prev);
+  testTarget.dispose();
+  return complete;
+}
+
+function createRippleSimulator(renderer, useHalfFloat) {
+  const width = 320;
+  const type = useHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType;
+  const encode = useHalfFloat ? 0.0 : 1.0;
+
+  const makeTarget = (w, h) =>
+    new THREE.WebGLRenderTarget(w, h, {
+      type,
+      format: THREE.RGBAFormat,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      depthBuffer: false,
+      stencilBuffer: false,
+    });
+
+  const clearNeutral = (rt) => {
+    const prevTarget = renderer.getRenderTarget();
+    const prevColor = new THREE.Color();
+    renderer.getClearColor(prevColor);
+    const prevAlpha = renderer.getClearAlpha();
+    renderer.setRenderTarget(rt);
+    if (useHalfFloat) {
+      renderer.setClearColor(0x000000, 1);
+    } else {
+      renderer.setClearColor(new THREE.Color(0.5, 0.5, 0), 1);
+    }
+    renderer.clear();
+    renderer.setRenderTarget(prevTarget);
+    renderer.setClearColor(prevColor, prevAlpha);
+  };
+
+  let targets = [makeTarget(1, 1), makeTarget(1, 1)];
+  clearNeutral(targets[0]);
+  clearNeutral(targets[1]);
+
+  const simScene = new THREE.Scene();
+  const simCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const simMaterial = new THREE.ShaderMaterial({
+    vertexShader: SIM_VS,
+    fragmentShader: SIM_FS,
+    uniforms: {
+      uState: { value: null },
+      uTexel: { value: new THREE.Vector2(1 / width, 1 / width) },
+      uA: { value: new THREE.Vector2(0.5, 0.5) },
+      uB: { value: new THREE.Vector2(0.5, 0.5) },
+      uForce: { value: 0 },
+      uRadius: { value: 0.022 },
+      uAspect: { value: 1 },
+      uEncode: { value: encode },
+    },
+    depthTest: false,
+    depthWrite: false,
+  });
+  const quadGeo = new THREE.PlaneGeometry(2, 2);
+  simScene.add(new THREE.Mesh(quadGeo, simMaterial));
+
+  let aspect = 0;
+
   return {
-    startPositions,
-    midPositions,
-    logoColors,
-    endPositions,
-    normals,
-    sizes,
-    randoms,
+    get texture() {
+      return targets[0].texture;
+    },
+    resize(nextAspect) {
+      if (Math.abs(nextAspect - aspect) < 0.01) return;
+      aspect = nextAspect;
+      const height = Math.max(64, Math.round(width / Math.max(0.25, nextAspect)));
+      targets.forEach((t) => t.dispose());
+      targets = [makeTarget(width, height), makeTarget(width, height)];
+      clearNeutral(targets[0]);
+      clearNeutral(targets[1]);
+      simMaterial.uniforms.uTexel.value.set(1 / width, 1 / height);
+      simMaterial.uniforms.uAspect.value = nextAspect;
+    },
+    step(a, b, force) {
+      simMaterial.uniforms.uState.value = targets[0].texture;
+      simMaterial.uniforms.uA.value.copy(a);
+      simMaterial.uniforms.uB.value.copy(b);
+      simMaterial.uniforms.uForce.value = force;
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(targets[1]);
+      renderer.render(simScene, simCamera);
+      renderer.setRenderTarget(prev);
+      const tmp = targets[0];
+      targets[0] = targets[1];
+      targets[1] = tmp;
+    },
+    dispose() {
+      targets.forEach((t) => t.dispose());
+      quadGeo.dispose();
+      simMaterial.dispose();
+    },
   };
 }
 
-function generateStarfield(count) {
-  const positions = new Float32Array(count * 3);
-  const sizes = new Float32Array(count);
-  const colors = new Float32Array(count * 3);
-  const randoms = new Float32Array(count);
+function collectLineSlices(textNode) {
+  const raw = textNode.nodeValue;
+  if (!raw || !raw.trim()) return [];
 
-  for (let i = 0; i < count; i++) {
-    const i3 = i * 3;
-    positions[i3] = (Math.random() - 0.5) * 120;
-    positions[i3 + 1] = (Math.random() - 0.5) * 78;
-    positions[i3 + 2] = (Math.random() - 0.5) * 52 - 6;
-    sizes[i] = Math.random() * 2.2 + 0.8;
-    randoms[i] = Math.random();
+  const tokens = [];
+  const wordRegex = /\S+/g;
+  const wordRange = document.createRange();
+  let match;
 
-    if (Math.random() > 0.42) {
-      colors[i3] = 0.52;
-      colors[i3 + 1] = 0.25;
-      colors[i3 + 2] = 0.74;
+  while ((match = wordRegex.exec(raw)) !== null) {
+    wordRange.setStart(textNode, match.index);
+    wordRange.setEnd(textNode, match.index + match[0].length);
+    const rect = wordRange.getBoundingClientRect();
+    if (!rect.width && !rect.height) continue;
+    tokens.push({ word: match[0], rect });
+  }
+  if (!tokens.length) return [];
+
+  const lines = [];
+  let cur = null;
+  for (let i = 0; i < tokens.length; i += 1) {
+    const t = tokens[i];
+    if (!cur || Math.abs(t.rect.top - cur.top) > Math.max(t.rect.height, cur.height) * 0.45) {
+      if (cur) lines.push(cur);
+      cur = {
+        words: [t.word],
+        left: t.rect.left,
+        top: t.rect.top,
+        right: t.rect.right,
+        bottom: t.rect.bottom,
+        height: t.rect.height,
+      };
     } else {
-      colors[i3] = 1.0;
-      colors[i3 + 1] = 1.0;
-      colors[i3 + 2] = 1.0;
+      cur.words.push(t.word);
+      cur.left = Math.min(cur.left, t.rect.left);
+      cur.right = Math.max(cur.right, t.rect.right);
+      cur.top = Math.min(cur.top, t.rect.top);
+      cur.bottom = Math.max(cur.bottom, t.rect.bottom);
+      cur.height = Math.max(cur.height, t.rect.height);
     }
   }
+  if (cur) lines.push(cur);
 
-  return { positions, sizes, colors, randoms };
+  return lines.map((line) => ({
+    text: line.words.join(" "),
+    rect: {
+      left: line.left,
+      top: line.top,
+      width: Math.max(1, line.right - line.left),
+      height: Math.max(1, line.bottom - line.top),
+    },
+  }));
 }
 
-function createPerspectiveMatrix(fovDeg, aspect, near, far) {
-  const f = 1.0 / Math.tan((fovDeg * Math.PI) / 360);
-  const nf = 1 / (near - far);
-  return new Float32Array([
-    f / aspect, 0, 0, 0,
-    0, f, 0, 0,
-    0, 0, (far + near) * nf, -1,
-    0, 0, 2 * far * near * nf, 0,
-  ]);
+function getWaveTextSignature(vw, vh) {
+  const modalOpen = Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
+  const fontsReady = !document.fonts || document.fonts.status === "loaded" ? "1" : "0";
+  const nodes = document.querySelectorAll("[data-wave-text]");
+  if (!nodes.length || modalOpen || fontsReady === "0") {
+    return `${vw}x${vh}:${modalOpen ? 1 : 0}:${fontsReady}:0`;
+  }
+  let sig = `${vw}x${vh}:0:1:${nodes.length}`;
+  for (let i = 0; i < nodes.length; i += 1) {
+    const r = nodes[i].getBoundingClientRect();
+    sig += `|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}:${nodes[i].textContent}`;
+  }
+  return sig;
 }
 
-function compileShader(gl, type, source) {
-  const shader = gl.createShader(type);
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-}
-
-function createProgram(gl, vsSource, fsSource) {
-  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSource);
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource);
-  if (!vs || !fs) return null;
-  const program = gl.createProgram();
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  if (!program || !gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    gl.deleteProgram(program);
-    return null;
-  }
-  return program;
-}
-
-const MORPH_VS = `
-  attribute vec3 position;
-  attribute vec3 aTarget;
-  attribute vec3 aLogoColor;
-  attribute vec3 aTarget2;
-  attribute vec3 normal;
-  attribute float aSize;
-  attribute float aRandom;
-
-  uniform mat4 uProjection;
-  uniform float uProgress;
-  uniform float uTime;
-  uniform vec2 uMouse;
-  uniform vec2 uTilt;
-  uniform float uIsMobile;
-  uniform float uDpr;
-
-  varying vec3 vColor;
-  varying float vAlpha;
-
-  mat3 rotateY(float angle) {
-    float s = sin(angle);
-    float c = cos(angle);
-    return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
+function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr) {
+  if (!ctx) return false;
+  const targetW = Math.max(1, Math.round(vw * dpr));
+  const targetH = Math.max(1, Math.round(vh * dpr));
+  if (textCanvas.width !== targetW || textCanvas.height !== targetH) {
+    textCanvas.width = targetW;
+    textCanvas.height = targetH;
   }
 
-  mat3 rotateX(float angle) {
-    float s = sin(angle);
-    float c = cos(angle);
-    return mat3(1.0, 0.0, 0.0, 0.0, c, -s, 0.0, s, c);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, targetW, targetH);
+
+  const modalOpen = Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
+  const fontsReady = !document.fonts || document.fonts.status === "loaded";
+  const nodes = document.querySelectorAll("[data-wave-text]");
+  if (!nodes.length || modalOpen || !fontsReady) {
+    nodes.forEach((el) => {
+      if (el.dataset.waveActive) delete el.dataset.waveActive;
+    });
+    return false;
   }
 
-  mat3 rotateZ(float angle) {
-    float s = sin(angle);
-    float c = cos(angle);
-    return mat3(c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0);
-  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
 
-  void main() {
-    // 1. Rocket pointed UP-RIGHT diagonally (large scale hero centerpiece)
-    mat3 rocketTilt = rotateZ(0.62 + cos(uTime * 0.15) * 0.04) * rotateY(-0.42 + sin(uTime * 0.2) * 0.08);
-    vec3 posA = rocketTilt * position;
-    vec3 vNorm = rocketTilt * normal;
-    posA += vec3(mix(14.5, 0.0, uIsMobile), 0.2, 0.0);
+  let paintedAny = false;
 
-    float phase0 = posA.x * 0.02 + posA.z * 0.015;
-    posA.y += sin(uTime * 0.37 + phase0) * 0.95 + sin(uTime * 0.61 + phase0 * 1.7) * 0.55;
-    posA.x += sin(uTime * 0.29 + phase0 * 1.3) * 0.35;
+  nodes.forEach((el) => {
+    // Sample native DOM styles cleanly before hiding native ink with data-wave-active
+    if (el.dataset.waveActive) delete el.dataset.waveActive;
+    const rect = el.getBoundingClientRect();
+    const cs = window.getComputedStyle(el);
+    const inView =
+      rect.width > 0 &&
+      rect.height > 0 &&
+      rect.bottom > 64 &&
+      rect.top < vh - 8 &&
+      parseFloat(cs.opacity) > 0.15 &&
+      cs.visibility !== "hidden";
 
-    // 2. Uploaded VIBRANZA Event Logo (large & crisp in About section right)
-    vec3 posB = aTarget + vec3(mix(14.2, 0.0, uIsMobile), -0.6, 0.0);
-    float phase1 = posB.x * 0.02 + posB.z * 0.015;
-    posB.y += sin(uTime * 0.37 + phase1) * 0.42 + sin(uTime * 0.61 + phase1 * 1.7) * 0.22;
-
-    // 3. Rotating Earth Globe (Workshops / Sponsors / FAQs center)
-    vec3 posC = rotateY(uTime * 0.12) * aTarget2;
-    float phase2 = posC.x * 0.02 + posC.z * 0.015;
-    posC.y += sin(uTime * 0.37 + phase2) * 0.8;
-
-    // 3-Stage Smooth Hermite Morph + Graceful Helical Swirl
-    vec3 targetPos;
-    float colorT;
-    if (uProgress <= 1.0) {
-      float t = clamp(uProgress, 0.0, 1.0);
-      float st = t * t * (3.0 - 2.0 * t);
-      float burst = sin(st * 3.14159);
-      float rndOff = (aRandom - 0.5) * 2.0;
-      vec3 lerped = mix(posA, posB, st);
-      lerped = rotateY(burst * rndOff * 0.24) * lerped;
-      targetPos = lerped + vNorm * burst * rndOff * 10.5;
-      colorT = st;
-    } else {
-      float t = clamp(uProgress - 1.0, 0.0, 1.0);
-      float st = t * t * (3.0 - 2.0 * t);
-      float burst = sin(st * 3.14159);
-      float rndOff = (aRandom - 0.5) * 2.0;
-      vec3 safeDir = length(posC) > 0.001 ? normalize(posC) : vec3(0.0, 1.0, 0.0);
-      vec3 lerped = mix(posB, posC, st);
-      lerped = rotateY(burst * rndOff * 0.28) * lerped;
-      targetPos = lerped + safeDir * burst * rndOff * 11.5;
-      colorT = 1.0 + st;
+    if (!inView) {
+      return;
     }
 
-    float logoSharpness = 1.0 - smoothstep(0.0, 0.35, abs(uProgress - 1.0));
-    float driftAmp = mix(0.16, 0.05, logoSharpness);
-    float rndPhase = aRandom * 6.28318;
-    targetPos += vec3(
-      sin(uTime * 0.5 + rndPhase),
-      cos(uTime * 0.4 + rndPhase * 1.5),
-      sin(uTime * 0.3 + rndPhase * 0.5)
-    ) * driftAmp;
+    const isMetallicTitle = el.classList.contains("page-metallic-title");
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let paintedEl = false;
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue || !node.nodeValue.trim()) continue;
+      const parentEl = node.parentElement;
+      const parentCs = parentEl ? window.getComputedStyle(parentEl) : cs;
+      const fontStyle = parentCs.fontStyle || "normal";
+      const fontWeight = parentCs.fontWeight || "700";
+      const fontSize = parentCs.fontSize || "48px";
+      const fontFamily = parentCs.fontFamily || '"Orbitron", sans-serif';
+      const upper = parentCs.textTransform === "uppercase";
+      const rawColor = parentCs.color;
+      const resolvedColor =
+        rawColor && rawColor !== "rgba(0, 0, 0, 0)" && rawColor !== "transparent"
+          ? rawColor
+          : "#eafff6";
 
-    // Mouse repulsion bubble
-    float mouseDist = distance(targetPos.xy, uMouse);
-    float radius = 14.0;
-    if (uIsMobile == 0.0 && mouseDist < radius) {
-      float strength = pow(1.0 - (mouseDist / radius), 2.0);
-      vec2 dir = length(targetPos.xy - uMouse) > 0.001 ? normalize(targetPos.xy - uMouse) : vec2(1.0, 0.0);
-      targetPos.xy += dir * sin(strength * 3.14159) * 2.1 * strength;
+      ctx.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
+      if ("letterSpacing" in ctx) {
+        ctx.letterSpacing = parentCs.letterSpacing === "normal" ? "0px" : parentCs.letterSpacing;
+      }
+
+      const slices = collectLineSlices(node);
+      for (let i = 0; i < slices.length; i += 1) {
+        const { text, rect: lr } = slices[i];
+        const drawText = upper ? text.toUpperCase() : text;
+        if (!drawText) continue;
+
+        const metrics = ctx.measureText(drawText);
+        const scaleX =
+          metrics.width > 1 && Math.abs(metrics.width - lr.width) > 0.5
+            ? THREE.MathUtils.clamp(lr.width / metrics.width, 0.85, 1.15)
+            : 1;
+        const ascent = metrics.actualBoundingBoxAscent || parseFloat(fontSize) * 0.72;
+        const descent = metrics.actualBoundingBoxDescent || 0;
+        const baselineY = lr.top + lr.height * 0.5 + (ascent - descent) * 0.5;
+
+        let fill;
+        if (isMetallicTitle) {
+          const grad = ctx.createLinearGradient(0, lr.top, 0, lr.top + lr.height);
+          grad.addColorStop(0, "#ffffff");
+          grad.addColorStop(0.58, "#9dffd6");
+          grad.addColorStop(1, "#6d8c7e");
+          fill = grad;
+        } else {
+          fill = resolvedColor;
+        }
+
+        ctx.save();
+        ctx.translate(lr.left, baselineY);
+        if (scaleX !== 1) ctx.scale(scaleX, 1);
+        ctx.fillStyle = fill;
+        ctx.fillText(drawText, 0, 0);
+        ctx.restore();
+        paintedEl = true;
+        paintedAny = true;
+      }
     }
 
-    targetPos = rotateX(uTilt.y) * rotateY(uTilt.x) * targetPos;
+    if (paintedEl) {
+      el.dataset.waveActive = "1";
+    }
+  });
 
-    vec4 mvPos = vec4(targetPos.x, targetPos.y, targetPos.z - 42.0, 1.0);
-    gl_Position = uProjection * mvPos;
-    float basePt = mix(228.0, 175.0, uIsMobile) * mix(1.0, 0.72, logoSharpness);
-    gl_PointSize = (basePt / -mvPos.z) * aSize * uDpr;
+  return paintedAny;
+}
 
-    // Stochastic Rocket colors -> Sampled Logo colors -> Earth Globe colors
-    vec3 colorGold = vec3(0.95, 0.58, 0.10);
-    vec3 colorPurple = vec3(0.68, 0.37, 0.97);
-    vec3 colorWhite = vec3(0.86, 0.83, 0.96);
-
-    vec3 splitDir = normalize(vec3(1.0, 0.25, 0.0));
-    float splitT = dot(vNorm, splitDir);
-    float purpleProb = smoothstep(-0.6, 0.6, splitT);
-
-    vec3 astroColor = aRandom < purpleProb ? colorPurple : colorGold;
-    if (fract(aRandom * 13.333) > 0.94) astroColor = colorWhite;
-
-    vec3 earthColor = mix(vec3(0.45, 0.36, 0.68), vec3(0.95, 0.58, 0.10), 0.68);
-    if (aRandom > 0.72) earthColor = vec3(1.0);
-
-    vec3 finalColor = colorT <= 1.0
-      ? mix(astroColor, aLogoColor, colorT)
-      : mix(aLogoColor, earthColor, colorT - 1.0);
-
-    vColor = min(finalColor, vec3(1.0));
-    float midDissolveFade = sin(clamp(uProgress - 1.0, 0.0, 1.0) * 3.14159) * 0.24;
-    float globeFade = smoothstep(1.2, 2.0, uProgress) * 0.16;
-    vAlpha = mix(max(0.36, 0.82 - globeFade - midDissolveFade), 0.52, uIsMobile);
-  }
-`;
-
-const MORPH_FS = `
-  precision mediump float;
-  varying vec3 vColor;
-  varying float vAlpha;
-
-  void main() {
-    float r = distance(gl_PointCoord, vec2(0.5));
-    if (r > 0.5) discard;
-    float glow = pow(1.0 - (r * 2.0), 1.7);
-    gl_FragColor = vec4(vColor, glow * vAlpha);
-  }
-`;
-
-const STAR_VS = `
-  attribute vec3 position;
-  attribute float aSize;
-  attribute vec3 aColor;
-  attribute float aRandom;
-
-  uniform mat4 uProjection;
-  uniform float uTime;
-  uniform vec2 uTilt;
-  uniform float uDpr;
-
-  varying vec3 vColor;
-
-  mat3 rotateY(float angle) {
-    float s = sin(angle);
-    float c = cos(angle);
-    return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
-  }
-
-  void main() {
-    vColor = aColor;
-    vec3 pos = position;
-    float t = uTime * 0.18;
-    float rnd = aRandom * 30.0;
-    pos.x += sin(t + pos.y * 0.05 + rnd) * (1.8 + aRandom * 2.5);
-    pos.y += cos(t * 0.7 + pos.z * 0.05 + rnd) * (1.8 + aRandom * 2.5);
-    pos.z += sin(t * 0.9 + pos.x * 0.05 + rnd) * (3.5 + aRandom * 4.0);
-    pos = rotateY(uTilt.x * 0.35) * pos;
-
-    vec4 mvPos = vec4(pos.x, pos.y, pos.z - 42.0, 1.0);
-    gl_Position = uProjection * mvPos;
-    gl_PointSize = (140.0 / max(8.0, -mvPos.z)) * aSize * uDpr;
-  }
-`;
-
-const STAR_FS = `
-  precision mediump float;
-  varying vec3 vColor;
-
-  void main() {
-    float r = distance(gl_PointCoord, vec2(0.5));
-    if (r > 0.5) discard;
-    float glow = pow(1.0 - (r * 2.0), 1.55);
-    gl_FragColor = vec4(vColor * 1.1, glow * 0.9);
-  }
-`;
-
-export default function ParticleScene({ showMorphModels = true }) {
-  const canvasRef = useRef(null);
-  const progressRef = useRef(0);
+export default function ParticleScene() {
+  const bgRef = useRef(null);
+  const fgRef = useRef(null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return undefined;
+    const bgContainer = bgRef.current;
+    const fgContainer = fgRef.current;
+    if (!bgContainer || !fgContainer) return undefined;
 
-    const gl = canvas.getContext("webgl", {
-      alpha: false,
-      antialias: false,
-      powerPreference: "high-performance",
-    });
-    if (!gl) return undefined;
-
-    let cancelled = false;
     const reduced = prefersReducedMotion();
-    const isMobile = window.innerWidth < 768;
-    const dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
-
-    const morphCount = isMobile ? 4200 : 15500;
-    const starCount = isMobile ? 480 : 2100;
-
-    const starData = generateStarfield(starCount);
-    const starProg = createProgram(gl, STAR_VS, STAR_FS);
-    const morphProg = showMorphModels ? createProgram(gl, MORPH_VS, MORPH_FS) : null;
-    if (!starProg) return undefined;
-
-    function createBuffer(data) {
-      const buf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      return buf;
+    let bgRenderer;
+    try {
+      bgRenderer = new THREE.WebGLRenderer({
+        antialias: false,
+        alpha: false,
+        powerPreference: "high-performance",
+        depth: false,
+        stencil: false,
+      });
+    } catch {
+      return undefined;
     }
 
-    const starBuffers = {
-      position: createBuffer(starData.positions),
-      aSize: createBuffer(starData.sizes),
-      aColor: createBuffer(starData.colors),
-      aRandom: createBuffer(starData.randoms),
+    let fgRenderer = null;
+    try {
+      fgRenderer = new THREE.WebGLRenderer({
+        antialias: false,
+        alpha: true,
+        premultipliedAlpha: true,
+        powerPreference: "high-performance",
+        depth: false,
+        stencil: false,
+      });
+      fgRenderer.setClearColor(0x000000, 0);
+    } catch {
+      fgRenderer = null;
+    }
+
+    const baseDpr = Math.min(window.devicePixelRatio || 1, 1);
+    const textDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    bgRenderer.setPixelRatio(baseDpr);
+    bgRenderer.setClearColor(0x010503, 1);
+    bgRenderer.domElement.style.width = "100%";
+    bgRenderer.domElement.style.height = "100%";
+    bgRenderer.domElement.style.display = "block";
+    bgRenderer.domElement.setAttribute("aria-hidden", "true");
+    bgContainer.appendChild(bgRenderer.domElement);
+
+    if (fgRenderer) {
+      fgRenderer.setPixelRatio(textDpr);
+      fgRenderer.domElement.style.width = "100%";
+      fgRenderer.domElement.style.height = "100%";
+      fgRenderer.domElement.style.display = "block";
+      fgRenderer.domElement.setAttribute("aria-hidden", "true");
+      fgContainer.appendChild(fgRenderer.domElement);
+    }
+
+    const bgHalfFloatOk = canRenderHalfFloat(bgRenderer);
+    const bgSim = createRippleSimulator(bgRenderer, bgHalfFloatOk);
+    const fgHalfFloatOk = fgRenderer ? canRenderHalfFloat(fgRenderer) : false;
+    const fgSim = fgRenderer ? createRippleSimulator(fgRenderer, fgHalfFloatOk) : null;
+
+    const textCanvas = document.createElement("canvas");
+    const textCtx = textCanvas.getContext("2d");
+    const textTexture = new THREE.CanvasTexture(textCanvas);
+    textTexture.minFilter = THREE.LinearFilter;
+    textTexture.magFilter = THREE.LinearFilter;
+    textTexture.generateMipmaps = false;
+
+    const bgScene = new THREE.Scene();
+    const bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    const fgScene = new THREE.Scene();
+    const fgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    const pointer = {
+      target: new THREE.Vector2(0.5, 0.5),
+      current: new THREE.Vector2(0.5, 0.5),
+      last: new THREE.Vector2(0.5, 0.5),
+      active: false,
+      flow: 0,
+      warp: 0.0,
+      warpDrift: 0,
+      textOpacity: 0,
+      lastMoveAt: performance.now(),
     };
 
-    let morphBuffers = null;
-    let rafId;
-
-    const setupMorph = async () => {
-      const logoSample = showMorphModels
-        ? await sampleLogoFromImage("/images/vibranza-logo.webp", morphCount)
-        : null;
-      if (cancelled) return;
-      if (showMorphModels) {
-        const morphData = generateMorphPointCloud(morphCount, logoSample);
-        morphBuffers = {
-          position: createBuffer(morphData.startPositions),
-          aTarget: createBuffer(morphData.midPositions),
-          aLogoColor: createBuffer(morphData.logoColors),
-          aTarget2: createBuffer(morphData.endPositions),
-          normal: createBuffer(morphData.normals),
-          aSize: createBuffer(morphData.sizes),
-          aRandom: createBuffer(morphData.randoms),
-        };
-      }
+    const bgUniforms = {
+      uTime: { value: 0 },
+      uAspect: { value: 1 },
+      uRipple: { value: bgSim.texture },
+      uRippleAmp: { value: 0.0088 },
+      uEncode: { value: bgHalfFloatOk ? 0.0 : 1.0 },
+      uDispersion: { value: 2.4 },
+      uSheen: { value: 3.2 },
+      uWarp: { value: 0.04 },
+      uWarpDrift: { value: 0 },
     };
-    setupMorph();
 
-    let projection = createPerspectiveMatrix(60, window.innerWidth / window.innerHeight, 0.1, 200);
+    const bgGeo = new THREE.PlaneGeometry(2, 2);
+    const bgMat = new THREE.ShaderMaterial({
+      vertexShader: WAVE_VS,
+      fragmentShader: WAVE_BG_FS,
+      uniforms: bgUniforms,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const bgQuad = new THREE.Mesh(bgGeo, bgMat);
+    bgQuad.frustumCulled = false;
+    bgScene.add(bgQuad);
+
+    let fgGeo = null;
+    let fgMat = null;
+    const fgUniforms = fgSim
+      ? {
+          uAspect: { value: 1 },
+          uRipple: { value: fgSim.texture },
+          uEncode: { value: fgHalfFloatOk ? 0.0 : 1.0 },
+          uText: { value: textTexture },
+          uTextOpacity: { value: 0 },
+          uTextRefract: { value: 0.085 },
+          uWarp: { value: 0 },
+          uWarpDrift: { value: 0 },
+        }
+      : null;
+
+    if (fgRenderer && fgUniforms) {
+      fgGeo = new THREE.PlaneGeometry(2, 2);
+      fgMat = new THREE.ShaderMaterial({
+        vertexShader: WAVE_VS,
+        fragmentShader: WAVE_TEXT_FS,
+        uniforms: fgUniforms,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      });
+      const fgQuad = new THREE.Mesh(fgGeo, fgMat);
+      fgQuad.frustumCulled = false;
+      fgScene.add(fgQuad);
+      document.documentElement.dataset.crzWave = "ready";
+    }
+
+    let vw = window.innerWidth;
+    let vh = window.innerHeight;
+    let fgW = fgContainer.clientWidth || vw;
+    let fgH = fgContainer.clientHeight || vh;
+    let prevScrollY = window.scrollY;
+    let fallbackScrollVel = 0;
+
     const resize = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      projection = createPerspectiveMatrix(60, w / Math.max(1, h), 0.1, 200);
+      vw = Math.max(1, bgContainer.clientWidth || window.innerWidth);
+      vh = Math.max(1, bgContainer.clientHeight || window.innerHeight);
+      const aspect = vw / vh;
+      bgRenderer.setSize(vw, vh, false);
+      bgUniforms.uAspect.value = aspect;
+      bgSim.resize(aspect);
+
+      if (fgRenderer && fgSim && fgUniforms) {
+        fgW = Math.max(1, fgContainer.clientWidth || vw);
+        fgH = Math.max(1, fgContainer.clientHeight || vh);
+        const fgAspect = fgW / fgH;
+        fgRenderer.setSize(fgW, fgH, false);
+        fgUniforms.uAspect.value = fgAspect;
+        fgSim.resize(fgAspect);
+      }
     };
     resize();
-    window.addEventListener("resize", resize);
 
-    const mouseTarget = { x: 999, y: 999, tiltX: 0, tiltY: 0 };
-    const mouseCurrent = { x: 999, y: 999, tiltX: 0, tiltY: 0 };
-
-    const handleMouseMove = (e) => {
-      if (reduced || window.innerWidth < 768) return;
-      const nx = (e.clientX / window.innerWidth) * 2 - 1;
-      const ny = -((e.clientY / window.innerHeight) * 2 - 1);
-      const halfH = 42 * Math.tan((30 * Math.PI) / 180);
-      const halfW = halfH * (window.innerWidth / window.innerHeight);
-      mouseTarget.x = nx * halfW;
-      mouseTarget.y = ny * halfH;
-      mouseTarget.tiltX = nx * 0.13;
-      mouseTarget.tiltY = -ny * 0.11;
+    const onPointerMove = (e) => {
+      const nx = THREE.MathUtils.clamp(e.clientX / vw, 0, 1);
+      const ny = THREE.MathUtils.clamp(1 - e.clientY / vh, 0, 1);
+      pointer.target.set(nx, ny);
+      if (!pointer.active) {
+        pointer.active = true;
+        pointer.current.copy(pointer.target);
+        pointer.last.copy(pointer.target);
+      }
+      pointer.lastMoveAt = performance.now();
     };
-    window.addEventListener("mousemove", handleMouseMove, { passive: true });
 
-    let aboutEl = null;
-    let stage2StartEl = null;
-    let liveMusicalEl = null;
-    let organisersEl = null;
-    let partnersEl = null;
-
-    const resolveAnchors = () => {
-      if (!showMorphModels) return;
-      if (!aboutEl || !aboutEl.isConnected) {
-        aboutEl = document.querySelector(".about-section");
-      }
-      if (!stage2StartEl || !stage2StartEl.isConnected) {
-        stage2StartEl =
-          document.querySelector("#schedule") ||
-          document.querySelector(".performers-container") ||
-          aboutEl;
-      }
-      if (!liveMusicalEl || !liveMusicalEl.isConnected) {
-        liveMusicalEl = document.querySelector("#live-musical");
-      }
-      if (!organisersEl || !organisersEl.isConnected) {
-        organisersEl =
-          document.querySelector(".organisers-section") ||
-          document.querySelector("#team");
-      }
-      if (!partnersEl || !partnersEl.isConnected) {
-        partnersEl =
-          document.querySelector(".workshop-landing-section") ||
-          document.querySelector(".faqgrid");
-      }
+    const onScroll = () => {
+      const curY = window.scrollY;
+      fallbackScrollVel = (curY - prevScrollY) * 0.45;
+      prevScrollY = curY;
     };
-    resolveAnchors();
 
-    const computeScrollTarget = () => {
-      if (!showMorphModels) return 0;
-      resolveAnchors();
-      if (!aboutEl) return 0;
+    window.addEventListener("resize", resize, { passive: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
 
-      const vh = window.innerHeight || 900;
-      const scrollY = window.scrollY || window.pageYOffset || 0;
+    let rafId = 0;
+    let prevTime = performance.now();
+    let ambientTimer = 0;
+    let lastTextSig = "";
+    let cachedHasText = false;
+    let fgWasActive = false;
 
-      // Stage 1 (0 -> 1): Hero Rocket -> VIBRANZA Event Logo (Hero to About)
-      const aboutTop = aboutEl.getBoundingClientRect().top;
-      const s1Start = vh * 0.94;
-      const s1End = vh * 0.28;
-      const s1 = Math.max(0, Math.min(1, (s1Start - aboutTop) / Math.max(1, s1Start - s1End)));
+    const tick = (now) => {
+      rafId = requestAnimationFrame(tick);
+      if (document.hidden) {
+        prevTime = now;
+        return;
+      }
 
-      // Stage 2 (0 -> 1): Three-step smooth flow (Logo -> Immediate Dissolve -> Swirl -> Earth Globe):
-      // 2A (0.00 -> 0.36): Immediately dissolves the VIBRANZA Logo as "UNLEASH THE VIBE / EVENTS & PROGRAMS"
-      //    (#schedule) enters view (~500px span so the dissolve is clearly visible right on Events & Programs).
-      // 2B (0.36 -> 0.44): Drifts gently as dissolved cosmic swirl across BothDays & #live-musical (no Globe yet).
-      // 2C (0.44 -> 1.00): Coalesces smoothly into the 3D Earth Globe after #live-musical passes, completing
-      //    right at "LEADERSHIP & COMMITTEES / ORGANIZERS" (.organisers-section / #team).
-      let s2 = 0;
-      const globeTargetEl = organisersEl || partnersEl;
-      if (stage2StartEl && globeTargetEl) {
-        const aboutRect = aboutEl.getBoundingClientRect();
-        const startRect = stage2StartEl.getBoundingClientRect();
-        const endRect = globeTargetEl.getBoundingClientRect();
-        const startEdge = stage2StartEl === aboutEl ? startRect.bottom : startRect.top;
-        const aboutCompleteDocY = aboutRect.top + scrollY - vh * 0.28;
-        const startDocY = Math.max(aboutCompleteDocY, startEdge + scrollY - vh * 0.90);
-        const targetOffsetY = organisersEl ? vh * 0.02 : vh * 0.56;
-        const rawCompleteDocY = endRect.top + scrollY - targetOffsetY;
+      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) * 0.001));
+      prevTime = now;
 
-        if (liveMusicalEl) {
-          const liveRect = liveMusicalEl.getBoundingClientRect();
-          const liveExitDocY = Math.max(
-            startDocY + 420,
-            liveRect.bottom + scrollY - vh * 0.60
-          );
-          const dissolveEndDocY = Math.min(
-            liveExitDocY - 120,
-            startDocY + Math.min(540, Math.max(320, vh * 0.58))
-          );
-          const globeEndDocY = Math.max(liveExitDocY + 280, rawCompleteDocY);
-          const dissolveWeight = 0.36;
-          const swirlEndWeight = 0.44;
+      const aspect = vw / Math.max(1, vh);
+      const lenis = getLenisInstance();
+      const scrollVel = lenis ? lenis.velocity : fallbackScrollVel;
+      fallbackScrollVel *= Math.exp(-8 * dt);
 
-          if (scrollY <= startDocY) {
-            s2 = 0;
-          } else if (scrollY <= dissolveEndDocY) {
-            const frac = (scrollY - startDocY) / Math.max(1, dissolveEndDocY - startDocY);
-            s2 = dissolveWeight * frac;
-          } else if (scrollY <= liveExitDocY) {
-            const frac =
-              (scrollY - dissolveEndDocY) / Math.max(1, liveExitDocY - dissolveEndDocY);
-            s2 = dissolveWeight + (swirlEndWeight - dissolveWeight) * frac;
-          } else {
-            const frac = Math.min(
-              1,
-              (scrollY - liveExitDocY) / Math.max(1, globeEndDocY - liveExitDocY)
-            );
-            s2 = swirlEndWeight + (1 - swirlEndWeight) * frac;
-          }
-        } else {
-          const triggerY = vh * 0.85;
-          const endY = organisersEl ? vh * 0.02 : vh * 0.72;
-          const docDist = Math.max(240, endRect.top - startEdge);
-          const totalSpan = Math.max(240, docDist + (triggerY - endY));
-          const passed = Math.max(0, triggerY - startEdge);
-          const dissolveSpan = Math.min(780, Math.max(280, docDist * 0.42));
+      const scrollBoost = reduced ? 0 : Math.min(Math.abs(scrollVel) * 0.085, 3.0);
+      pointer.flow += 0.6 * dt * ((reduced ? 0.15 : 1.0) + scrollBoost);
+      pointer.warpDrift += dt * (0.45 + scrollBoost * 0.85);
 
-          if (passed <= dissolveSpan) {
-            s2 = 0.54 * (passed / dissolveSpan);
-          } else {
-            const restSpan = Math.max(120, totalSpan - dissolveSpan);
-            s2 = 0.54 + 0.46 * Math.min(1, (passed - dissolveSpan) / restSpan);
-          }
+      pointer.current.lerp(pointer.target, 1 - Math.exp(-18 * dt));
+      const moveDist = Math.hypot(
+        (pointer.current.x - pointer.last.x) * aspect,
+        pointer.current.y - pointer.last.y
+      );
+
+      let force = reduced || !pointer.active ? 0 : Math.min(18 * moveDist, 0.3);
+
+      ambientTimer += dt;
+      if (!reduced && now - pointer.lastMoveAt > 1700 && ambientTimer > 2.2) {
+        ambientTimer = 0;
+        const ax = 0.25 + (Math.sin(now * 0.0017) + 1) * 0.25;
+        const ay = 0.28 + (Math.cos(now * 0.0013) + 1) * 0.22;
+        pointer.last.set(ax, ay);
+        pointer.current.set(ax + 0.015, ay - 0.01);
+        force = 0.22;
+      }
+
+      const targetWarp = reduced
+        ? 0
+        : Math.min(Math.abs(scrollVel) * 0.01 + moveDist * 1.4, 0.22);
+      pointer.warp += (targetWarp - pointer.warp) * (1 - Math.exp(-10 * dt));
+
+      bgSim.resize(aspect);
+      bgSim.step(pointer.last, pointer.current, force);
+      bgUniforms.uRipple.value = bgSim.texture;
+      bgUniforms.uTime.value = pointer.flow;
+      bgUniforms.uAspect.value = aspect;
+      bgUniforms.uWarp.value = Math.max(0.035, pointer.warp);
+      bgUniforms.uWarpDrift.value = pointer.warpDrift;
+      bgRenderer.render(bgScene, bgCam);
+
+      if (fgRenderer && fgSim && fgUniforms) {
+        const curFgW = Math.max(1, fgContainer.clientWidth || vw);
+        const curFgH = Math.max(1, fgContainer.clientHeight || vh);
+        if (curFgW !== fgW || curFgH !== fgH) {
+          fgW = curFgW;
+          fgH = curFgH;
+          fgRenderer.setSize(fgW, fgH, false);
         }
-        s2 = Math.max(0, Math.min(1, s2));
+        const fgAspect = fgW / fgH;
+        const nextSig = getWaveTextSignature(fgW, fgH);
+        if (nextSig !== lastTextSig) {
+          lastTextSig = nextSig;
+          cachedHasText = paintWaveTextOverlay(textCanvas, textCtx, fgW, fgH, textDpr);
+          if (cachedHasText) textTexture.needsUpdate = true;
+        }
+        const targetTextOpacity = cachedHasText ? 1 : 0;
+        pointer.textOpacity +=
+          (targetTextOpacity - pointer.textOpacity) * (1 - Math.exp(-18 * dt));
+
+        if (cachedHasText || pointer.textOpacity > 0.005) {
+          fgSim.resize(fgAspect);
+          fgSim.step(pointer.last, pointer.current, force);
+          fgUniforms.uRipple.value = fgSim.texture;
+          fgUniforms.uAspect.value = fgAspect;
+          fgUniforms.uTextOpacity.value = pointer.textOpacity;
+          fgUniforms.uWarp.value = pointer.warp;
+          fgUniforms.uWarpDrift.value = pointer.warpDrift;
+          fgRenderer.render(fgScene, fgCam);
+          fgWasActive = true;
+        } else if (fgWasActive) {
+          fgRenderer.clear();
+          fgWasActive = false;
+        }
       }
 
-      return s1 + s2;
+      pointer.last.copy(pointer.current);
     };
 
-    const handleRefresh = () => {
-      resolveAnchors();
-      ScrollTrigger.refresh();
-    };
-    window.addEventListener("vibranze:refresh-scroll", handleRefresh);
-
-    const starAttrs = {
-      position: gl.getAttribLocation(starProg, "position"),
-      aSize: gl.getAttribLocation(starProg, "aSize"),
-      aColor: gl.getAttribLocation(starProg, "aColor"),
-      aRandom: gl.getAttribLocation(starProg, "aRandom"),
-    };
-    const starUniforms = {
-      uProjection: gl.getUniformLocation(starProg, "uProjection"),
-      uTime: gl.getUniformLocation(starProg, "uTime"),
-      uTilt: gl.getUniformLocation(starProg, "uTilt"),
-      uDpr: gl.getUniformLocation(starProg, "uDpr"),
-    };
-
-    const morphAttrs = morphProg
-      ? {
-          position: gl.getAttribLocation(morphProg, "position"),
-          aTarget: gl.getAttribLocation(morphProg, "aTarget"),
-          aLogoColor: gl.getAttribLocation(morphProg, "aLogoColor"),
-          aTarget2: gl.getAttribLocation(morphProg, "aTarget2"),
-          normal: gl.getAttribLocation(morphProg, "normal"),
-          aSize: gl.getAttribLocation(morphProg, "aSize"),
-          aRandom: gl.getAttribLocation(morphProg, "aRandom"),
-        }
-      : null;
-    const morphUniforms = morphProg
-      ? {
-          uProjection: gl.getUniformLocation(morphProg, "uProjection"),
-          uProgress: gl.getUniformLocation(morphProg, "uProgress"),
-          uTime: gl.getUniformLocation(morphProg, "uTime"),
-          uMouse: gl.getUniformLocation(morphProg, "uMouse"),
-          uTilt: gl.getUniformLocation(morphProg, "uTilt"),
-          uIsMobile: gl.getUniformLocation(morphProg, "uIsMobile"),
-          uDpr: gl.getUniformLocation(morphProg, "uDpr"),
-        }
-      : null;
-
-    function bindAttrLoc(loc, buf, size) {
-      if (loc < 0) return;
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+    if (reduced) {
+      bgRenderer.render(bgScene, bgCam);
+      if (fgRenderer && fgUniforms) {
+        const hasText = paintWaveTextOverlay(textCanvas, textCtx, fgW, fgH, textDpr);
+        if (hasText) textTexture.needsUpdate = true;
+        fgUniforms.uTextOpacity.value = hasText ? 1 : 0;
+        fgRenderer.render(fgScene, fgCam);
+      }
+    } else {
+      bgSim.step(new THREE.Vector2(0.42, 0.5), new THREE.Vector2(0.58, 0.52), 0.26);
+      fgSim?.step(new THREE.Vector2(0.42, 0.5), new THREE.Vector2(0.58, 0.52), 0.26);
+      rafId = requestAnimationFrame(tick);
     }
 
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-    gl.disable(gl.DEPTH_TEST);
-
-    const startTime = performance.now();
-    let lastNow = startTime;
-
-    const render = (now = performance.now()) => {
-      const dt = Math.min(0.25, Math.max(0.001, (now - lastNow) * 0.001));
-      lastNow = now;
-      const elapsed = reduced ? 0 : (now - startTime) * 0.001;
-
-      const target = computeScrollTarget();
-      if (reduced) {
-        progressRef.current = target;
-      } else {
-        const diff = target - progressRef.current;
-        const rate = Math.abs(diff) > 0.45 ? 11.0 : 6.8;
-        const damp = 1 - Math.exp(-dt * rate);
-        progressRef.current += diff * damp;
-        if (Math.abs(target - progressRef.current) < 0.0005) {
-          progressRef.current = target;
+    return () => {
+      cancelAnimationFrame(rafId);
+      delete document.documentElement.dataset.crzWave;
+      document.querySelectorAll("[data-wave-active]").forEach((el) => {
+        delete el.dataset.waveActive;
+      });
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("scroll", onScroll);
+      textTexture.dispose();
+      bgSim.dispose();
+      bgGeo.dispose();
+      bgMat.dispose();
+      bgRenderer.dispose();
+      if (bgRenderer.domElement.parentNode === bgContainer) {
+        bgContainer.removeChild(bgRenderer.domElement);
+      }
+      if (fgRenderer) {
+        fgSim?.dispose();
+        fgGeo?.dispose();
+        fgMat?.dispose();
+        fgRenderer.dispose();
+        if (fgRenderer.domElement.parentNode === fgContainer) {
+          fgContainer.removeChild(fgRenderer.domElement);
         }
       }
-
-      const mouseDamp = 1 - Math.exp(-dt * 8.0);
-      const tiltDamp = 1 - Math.exp(-dt * 5.0);
-      mouseCurrent.x += (mouseTarget.x - mouseCurrent.x) * mouseDamp;
-      mouseCurrent.y += (mouseTarget.y - mouseCurrent.y) * mouseDamp;
-      mouseCurrent.tiltX += (mouseTarget.tiltX - mouseCurrent.tiltX) * tiltDamp;
-      mouseCurrent.tiltY += (mouseTarget.tiltY - mouseCurrent.tiltY) * tiltDamp;
-
-      gl.clearColor(0, 0, 0, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-
-      gl.useProgram(starProg);
-      bindAttrLoc(starAttrs.position, starBuffers.position, 3);
-      bindAttrLoc(starAttrs.aSize, starBuffers.aSize, 1);
-      bindAttrLoc(starAttrs.aColor, starBuffers.aColor, 3);
-      bindAttrLoc(starAttrs.aRandom, starBuffers.aRandom, 1);
-      gl.uniformMatrix4fv(starUniforms.uProjection, false, projection);
-      gl.uniform1f(starUniforms.uTime, elapsed);
-      gl.uniform2f(starUniforms.uTilt, mouseCurrent.tiltX, mouseCurrent.tiltY);
-      gl.uniform1f(starUniforms.uDpr, dpr);
-      gl.drawArrays(gl.POINTS, 0, starCount);
-
-      if (showMorphModels && morphProg && morphBuffers && morphAttrs && morphUniforms) {
-        gl.useProgram(morphProg);
-        bindAttrLoc(morphAttrs.position, morphBuffers.position, 3);
-        bindAttrLoc(morphAttrs.aTarget, morphBuffers.aTarget, 3);
-        bindAttrLoc(morphAttrs.aLogoColor, morphBuffers.aLogoColor, 3);
-        bindAttrLoc(morphAttrs.aTarget2, morphBuffers.aTarget2, 3);
-        bindAttrLoc(morphAttrs.normal, morphBuffers.normal, 3);
-        bindAttrLoc(morphAttrs.aSize, morphBuffers.aSize, 1);
-        bindAttrLoc(morphAttrs.aRandom, morphBuffers.aRandom, 1);
-
-        gl.uniformMatrix4fv(morphUniforms.uProjection, false, projection);
-        gl.uniform1f(morphUniforms.uProgress, progressRef.current);
-        gl.uniform1f(morphUniforms.uTime, elapsed);
-        gl.uniform2f(morphUniforms.uMouse, mouseCurrent.x, mouseCurrent.y);
-        gl.uniform2f(morphUniforms.uTilt, mouseCurrent.tiltX, mouseCurrent.tiltY);
-        gl.uniform1f(morphUniforms.uIsMobile, window.innerWidth < 768 ? 1.0 : 0.0);
-        gl.uniform1f(morphUniforms.uDpr, dpr);
-        gl.drawArrays(gl.POINTS, 0, morphCount);
-      }
-
-      if (!reduced) {
-        rafId = requestAnimationFrame(render);
-      }
     };
-
-    render();
-
-    return () => {
-      cancelled = true;
-      if (rafId) cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", resize);
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("vibranze:refresh-scroll", handleRefresh);
-    };
-  }, [showMorphModels]);
+  }, []);
 
   return (
-    <div className="particle-scene-container" aria-hidden="true">
-      <canvas ref={canvasRef} />
-    </div>
+    <>
+      <div ref={bgRef} className="particle-scene-container" aria-hidden="true" />
+      <div
+        ref={fgRef}
+        className="pointer-events-none fixed inset-0 z-[7]"
+        aria-hidden="true"
+      />
+    </>
   );
 }

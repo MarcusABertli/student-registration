@@ -37,35 +37,35 @@ export default function TicketPage() {
   }, [ticketId]);
 
   return (
-    <div className="relative min-h-screen bg-transparent text-white">
+    <div className="relative min-h-screen bg-transparent text-[#eafff6]">
       <Navbar />
 
       <main className="relative z-[2] mx-auto max-w-4xl px-4 pt-28 pb-20 sm:px-6">
         <Link
           to="/"
-          className="mb-6 inline-flex items-center gap-2 rounded border border-white/20 bg-white/5 px-4 py-2 font-display text-xs font-bold tracking-wider text-white uppercase transition hover:border-[#b75ff6] hover:text-[#b75ff6]"
+          className="mb-6 inline-flex items-center gap-2 rounded-[2px] border border-[#00ff9c]/35 bg-[#03120c]/85 px-4 py-2 font-mono text-xs font-bold tracking-wider text-[#9dffd6] uppercase transition hover:border-[#00ff9c] hover:text-[#00ff9c]"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to VIBRANZE // 27
         </Link>
 
         {loading ? (
-          <div className="flex h-72 flex-col items-center justify-center gap-3 rounded-2xl border border-white/15 bg-black/75">
-            <Loader2 className="h-8 w-8 animate-spin text-[#b75ff6]" />
-            <p className="font-tech text-xs tracking-widest text-white/60 uppercase">
+          <div className="flex h-72 flex-col items-center justify-center gap-3 rounded-[4px] border border-[#00ff9c]/25 bg-[#030d09]/85 backdrop-blur-md">
+            <Loader2 className="h-8 w-8 animate-spin text-[#00ff9c]" />
+            <p className="font-mono text-xs tracking-widest text-[#9dffd6]/70 uppercase">
               Verifying Event Pass...
             </p>
           </div>
         ) : error ? (
-          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-rose-500/40 bg-black/80 p-10 text-center">
+          <div className="flex flex-col items-center justify-center gap-4 rounded-[4px] border border-rose-500/40 bg-[#070506]/90 p-10 text-center backdrop-blur-md">
             <AlertTriangle className="h-10 w-10 text-rose-400" />
-            <h1 className="font-display text-xl font-bold text-white uppercase">
+            <h1 data-wave-text className="font-display text-2xl font-bold tracking-wider text-white uppercase sm:text-3xl">
               Ticket Not Found
             </h1>
-            <p className="text-sm text-white/65">{error}</p>
+            <p className="text-sm text-[#aebbb5]">{error}</p>
             <Link
               to="/events"
-              className="rounded bg-[#8b2fd6] px-5 py-2.5 font-display text-xs font-bold text-white uppercase hover:bg-[#9d45e6]"
+              className="doom-cta px-6 py-2.5 text-xs"
             >
               Browse Events
             </Link>

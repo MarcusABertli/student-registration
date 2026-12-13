@@ -23,6 +23,7 @@ export default function HeroAuthModal() {
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
           transition={{ duration: 0.2 }}
           onClick={(e) => e.stopPropagation()}
+          data-lenis-prevent
           role="dialog"
           aria-modal="true"
           aria-label="VIBRANZA 2027 Participant Registration"
@@ -42,7 +43,7 @@ export default function HeroAuthModal() {
               type="button"
               aria-label="Close registration modal"
               onClick={closeHeroAuthModal}
-              className="absolute top-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/60 text-white/80 hover:border-[#fbb144] hover:text-[#fbb144]"
+              className="absolute top-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/60 text-white/80 hover:border-[#00ff9c] hover:text-[#00ff9c]"
             >
               <X className="h-4 w-4" />
             </button>
