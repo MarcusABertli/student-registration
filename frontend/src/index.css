@@ -409,12 +409,47 @@
     height: 340px;
   }
   .event-wheel-viewport {
+    flex: none;
+    width: 100%;
     height: 390px;
   }
   .event-wheel-slot {
     width: 240px;
     height: 340px;
     margin-top: -170px;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .events-landing-landingpage-wrapper {
+    padding: 32px 0 42px;
+  }
+  .events-landing-landingpage-wrapper .section-heading-wrapper {
+    margin-bottom: 18px;
+  }
+  .events-content-container {
+    padding: 0 3vw;
+    margin-top: 8px;
+  }
+  .event-details-side {
+    display: none;
+  }
+  .event-polygon-card {
+    width: 256px;
+    height: 336px;
+  }
+  .event-wheel-viewport {
+    height: 360px;
+  }
+  .event-wheel-slot {
+    width: 256px;
+    height: 336px;
+    margin-top: -168px;
+  }
+  .explore-events-btn {
+    margin-top: 12px;
+    width: min(276px, 82vw);
+    height: 50px;
   }
 }
 
@@ -776,4 +811,106 @@
 .register-cube-walls[data-flipped="1"] .register-cube-wall {
   background: linear-gradient(180deg, rgba(245, 158, 11, 0.42), rgba(38, 10, 6, 0.94));
   border-color: rgba(245, 158, 11, 0.42);
+}
+
+/* ===== Event Committees Centered Polygon Spinning Wheel ===== */
+.committee-wheel-viewport {
+  position: relative;
+  width: 100%;
+  height: clamp(378px, 51vh, 430px);
+  overflow: hidden;
+  perspective: 1400px;
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
+}
+
+.committee-wheel-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.committee-wheel-slot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 214px;
+  height: 296px;
+  margin-top: -148px;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.committee-polygon-card {
+  position: relative;
+  width: 214px;
+  height: 296px;
+  background: linear-gradient(160deg, rgba(10, 22, 17, 0.94), rgba(3, 8, 6, 0.98));
+  border: 1px solid rgba(157, 255, 214, 0.24);
+  clip-path: polygon(0 0, 84% 0, 100% 14%, 100% 100%, 0 100%);
+  cursor: inherit;
+  transition:
+    filter 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: -12px 12px 30px rgba(0, 0, 0, 0.85);
+}
+
+.committee-polygon-card.active {
+  border-color: rgba(0, 255, 156, 0.95);
+  filter: grayscale(0%) brightness(1.06) contrast(1.04) drop-shadow(0 0 26px rgba(0, 255, 156, 0.52));
+}
+
+.committee-polygon-card:not(.active) {
+  filter: grayscale(82%) brightness(0.56) contrast(1.08);
+}
+
+.committee-polygon-card:not(.active):hover,
+.committee-polygon-card.is-hovered {
+  border-color: rgba(0, 255, 156, 0.92);
+  filter: grayscale(0%) brightness(1.08) contrast(1.04) drop-shadow(0 0 22px rgba(0, 255, 156, 0.52));
+  transform: scale(1.05) translateY(-8px);
+}
+
+.committee-polygon-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(0 0, 84% 0, 100% 14%, 100% 100%, 0 100%);
+  background: #020805;
+}
+
+@media (max-width: 1024px) {
+  .committee-wheel-viewport {
+    height: 365px;
+  }
+  .committee-wheel-slot,
+  .committee-polygon-card {
+    width: 196px;
+    height: 272px;
+  }
+  .committee-wheel-slot {
+    margin-top: -136px;
+  }
+}
+
+@media (max-width: 639px) {
+  .committee-wheel-viewport {
+    height: 326px;
+  }
+  .committee-wheel-slot,
+  .committee-polygon-card {
+    width: 176px;
+    height: 244px;
+  }
+  .committee-wheel-slot {
+    margin-top: -122px;
+  }
+}
+
+/* ===== EventsPage Horizontal Wheel-Spin Cards ===== */
+.events-spin-card-slot {
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }

@@ -14,6 +14,7 @@ import {
   groupOfficialEvents,
 } from "../data/eventsData";
 import { FEST_CONFIG } from "../utils/festConfig";
+import { triggerWheelHaptic } from "../utils/haptics";
 
 const TABS = [
   { key: "all", label: "All Tracks" },
@@ -51,20 +52,232 @@ const TRACK_TO_TAB = {
 
 function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
   const rowRef = useRef(null);
+  const cardRefs = useRef([]);
+  const [isOverflowing, setIsOverflowing] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const dragRef = useRef({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    lastX: 0,
+    lastTime: 0,
+    totalMove: 0,
+    velocityPx: 0,
+    suppressClick: false,
+  });
+  const spinRafRef = useRef(0);
+  const lastHapticCardIdxRef = useRef(-1);
+
+  // Subtle 3D wheel taper & mobile haptic slot tick as cards spin through frame
+  const updateWheelCardTransforms = () => {
+    const el = rowRef.current;
+    if (!el) return;
+    const vw = el.clientWidth;
+    const overflowing = el.scrollWidth > vw + 8;
+    if (overflowing) {
+      const approxStep = el.clientWidth < 640 ? 298 : 318;
+      const slotIdx = Math.round(el.scrollLeft / approxStep);
+      if (
+        lastHapticCardIdxRef.current !== -1 &&
+        slotIdx !== lastHapticCardIdxRef.current &&
+        (dragRef.current.active || spinRafRef.current || dragRef.current.isTouch)
+      ) {
+        triggerWheelHaptic("tick");
+      }
+      lastHapticCardIdxRef.current = slotIdx;
+    }
+    if (!overflowing) {
+      cardRefs.current.forEach((card) => {
+        if (card) card.style.transform = "";
+      });
+      return;
+    }
+
+    const rowRect = el.getBoundingClientRect();
+    const frameCenter = rowRect.left + rowRect.width * 0.5;
+    const halfSpan = Math.max(1, rowRect.width * 0.5);
+
+    cardRefs.current.forEach((card) => {
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      const cardCenter = r.left + r.width * 0.5;
+      const norm = (cardCenter - frameCenter) / halfSpan; // -1 at left edge, +1 at right edge
+      const beyond = Math.max(0, Math.abs(norm) - 0.9);
+      if (beyond <= 0.01) {
+        card.style.transform = "";
+        return;
+      }
+      const capped = Math.min(1.1, beyond);
+      const rotY = -Math.sign(norm) * Math.min(18, capped * 18);
+      const scale = Math.max(0.9, 1 - capped * 0.08);
+      const z = -capped * 26;
+      card.style.transform = `perspective(1100px) translateZ(${z.toFixed(1)}px) rotateY(${rotY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+    });
+  };
 
   useEffect(() => {
-    if (rowRef.current) {
-      rowRef.current.scrollLeft = 0;
-    }
+    const el = rowRef.current;
+    if (!el) return undefined;
+
+    const measure = () => {
+      setIsOverflowing(el.scrollWidth > el.clientWidth + 8);
+      updateWheelCardTransforms();
+    };
+
+    el.scrollLeft = 0;
+    measure();
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", measure, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+      cancelAnimationFrame(spinRafRef.current);
+    };
   }, [events]);
 
   if (!events?.length) return null;
 
+  const stopCoast = () => {
+    if (spinRafRef.current) {
+      cancelAnimationFrame(spinRafRef.current);
+      spinRafRef.current = 0;
+    }
+  };
+
+  const startCoast = (initialVelocityPx) => {
+    stopCoast();
+    const el = rowRef.current;
+    if (!el || Math.abs(initialVelocityPx) < 40) return;
+
+    let vel = initialVelocityPx;
+    let lastTime = performance.now();
+
+    const step = (now) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
+      lastTime = now;
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      if (maxScroll <= 0) return;
+
+      const next = el.scrollLeft + vel * dt;
+      if (next <= 0 || next >= maxScroll) {
+        el.scrollLeft = Math.max(0, Math.min(maxScroll, next));
+        updateWheelCardTransforms();
+        spinRafRef.current = 0;
+        return;
+      }
+
+      el.scrollLeft = next;
+      vel *= Math.exp(-3.4 * dt);
+      updateWheelCardTransforms();
+
+      if (Math.abs(vel) > 35) {
+        spinRafRef.current = requestAnimationFrame(step);
+      } else {
+        spinRafRef.current = 0;
+      }
+    };
+
+    spinRafRef.current = requestAnimationFrame(step);
+  };
+
   const scrollRow = (dir) => {
+    stopCoast();
+    triggerWheelHaptic("tick");
     const el = rowRef.current;
     if (!el) return;
     const step = Math.max(300, Math.min(640, el.clientWidth * 0.72));
     el.scrollBy({ left: dir * step, behavior: "smooth" });
+  };
+
+  const handleTouchStart = () => {
+    if (isOverflowing) {
+      dragRef.current.isTouch = true;
+    }
+  };
+
+  const handleTouchEnd = () => {
+    window.setTimeout(() => {
+      if (!dragRef.current.active) {
+        dragRef.current.isTouch = false;
+      }
+    }, 350);
+  };
+
+  const handlePointerDown = (e) => {
+    if (!isOverflowing || e.pointerType === "touch") return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.target.closest("button, a")) return;
+
+    stopCoast();
+    dragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      lastX: e.clientX,
+      lastTime: performance.now(),
+      totalMove: 0,
+      velocityPx: 0,
+      suppressClick: false,
+    };
+    setIsDragging(true);
+    try {
+      rowRef.current?.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events
+    }
+  };
+
+  const handlePointerMove = (e) => {
+    const drag = dragRef.current;
+    const el = rowRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId || !el) return;
+
+    const now = performance.now();
+    const dx = e.clientX - drag.lastX;
+    const dt = Math.max(0.004, (now - drag.lastTime) * 0.001);
+
+    el.scrollLeft -= dx;
+    const instVel = Math.max(-3600, Math.min(3600, -dx / dt));
+    drag.velocityPx = drag.velocityPx * 0.45 + instVel * 0.55;
+    drag.lastX = e.clientX;
+    drag.lastTime = now;
+    drag.totalMove += Math.abs(dx);
+    if (drag.totalMove >= 7) {
+      drag.suppressClick = true;
+    }
+    updateWheelCardTransforms();
+  };
+
+  const finishPointerDrag = (e, cancelled = false) => {
+    const drag = dragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+    drag.active = false;
+    setIsDragging(false);
+
+    try {
+      if (rowRef.current?.hasPointerCapture(e.pointerId)) {
+        rowRef.current.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
+
+    if (cancelled || drag.totalMove < 7) {
+      drag.suppressClick = false;
+      return;
+    }
+
+    const idleMs = performance.now() - drag.lastTime;
+    if (idleMs > 90) {
+      drag.velocityPx *= Math.max(0, 1 - (idleMs - 90) / 140);
+    }
+    startCoast(drag.velocityPx);
+    window.setTimeout(() => {
+      dragRef.current.suppressClick = false;
+    }, 60);
   };
 
   return (
@@ -90,6 +303,11 @@ function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
         <div className="hidden h-[1px] flex-1 bg-gradient-to-r from-[#00ff9c]/45 via-[#00ff9c]/15 to-transparent sm:block" />
 
         <div className="ml-auto flex items-center gap-2">
+          {isOverflowing && (
+            <span className="mr-2 hidden rounded-[2px] border border-[#00ff9c]/30 bg-[#00ff9c]/10 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.18em] text-[#9dffd6] uppercase sm:inline">
+              HOLD &amp; SPIN WHEEL
+            </span>
+          )}
           <span className="mr-2 hidden font-mono text-[10px] tracking-[0.22em] text-[#9dffd6]/70 uppercase md:inline">
             {events.length} {events.length === 1 ? "EVENT" : "EVENTS"}
           </span>
@@ -112,15 +330,38 @@ function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
         </div>
       </div>
 
-      {/* Horizontal Scrollable Track with Hidden Scrollbar */}
+      {/* Horizontal Spinning Wheel Track (activates inertial sideways drag-spin when cards extend beyond frame) */}
       <div
         ref={rowRef}
-        className="no-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3"
+        onScroll={updateWheelCardTransforms}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(e) => finishPointerDrag(e, false)}
+        onPointerCancel={(e) => finishPointerDrag(e, true)}
+        onClickCapture={(e) => {
+          if (dragRef.current.suppressClick) {
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        }}
+        className={`no-scrollbar flex gap-5 overflow-x-auto pb-4 select-none ${
+          isOverflowing
+            ? isDragging
+              ? "cursor-grabbing"
+              : "cursor-grab"
+            : "snap-x snap-mandatory"
+        }`}
       >
         {events.map((ev, idx) => (
           <div
             key={`${ev.day}-${ev.event_name}-${ev.id}`}
-            className="w-[278px] shrink-0 snap-start sm:w-[298px]"
+            ref={(el) => {
+              cardRefs.current[idx] = el;
+            }}
+            className="events-spin-card-slot w-[278px] shrink-0 snap-start sm:w-[298px]"
           >
             <HudEventCard event={ev} index={idx} onSelect={onSelect} />
           </div>
@@ -404,7 +645,7 @@ export default function EventsPage() {
                     day: 0,
                   }}
                   index={idx}
-                  posterSrc={photos.length ? photos[idx % photos.length] : ""}
+                  posterSrc={item.poster || (photos.length ? photos[idx % photos.length] : "")}
                   topLabelOverride="FUN ZONE"
                   prizeLabel="ARENA ACCESS"
                   prizeValueOverride="OPEN WALK-IN"

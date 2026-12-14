@@ -45,64 +45,63 @@ student-registration/
 │       ├── views_dashboard.py        # Scoped Staff Dashboard stats, CRUD, filtering & CSV/XLSX exports
 │       ├── urls.py                   # /api/* URL routing
 │       ├── tests.py                  # Automated Django API, auth, visibility & export tests
-│       ├── migrations/               # Django migrations (0001 through 0013)
+│       ├── migrations/               # Django migrations (0001 through 0016)
 │       └── management/commands/
 │           ├── seed_results.py       # Seeds Day 1 & Day 2 team matches, standings & winners
-│           ├── seed_events.py        # Legacy/base competition seed data
-│           └── seed_vibranza_events.py # Pre-0011 event/staff migration helper
+│           └── seed_events.py        # Official VIBRANZA 2027 competition seed catalog
 └── frontend/
     ├── .env.example                  # Sample Vite API & Firebase client env vars
-    ├── index.html                    # Loads Orbitron, Manrope, Space Grotesk, Oxanium fonts
+    ├── index.html                    # Loads Orbitron, Anton, Chakra Petch, JetBrains Mono fonts
     ├── package.json                  # Frontend scripts & dependencies
     ├── vite.config.js                # Vite chunks & local /api + /media dev proxy -> 127.0.0.1:8000
     ├── public/images/
-    │   ├── ccv-logo.jpg / ccv-badge.png / vibranza-logo.webp
     │   ├── campus/                   # Christ College campus photographs
-    │   ├── fest/                     # Event posters, DJ/musical artwork, footer-robot.png, payment-qr.jpg
+    │   ├── fest/                     # Event posters, DJ/musical artwork, registration mosaic art, payment-qr.jpg
+    │   ├── funzone/                  # Marvel places .webp posters (01-asgard .. 07-knowhere) for Fun Zone
     │   └── organizers/               # Organizer & faculty coordinator portraits (.webp)
     └── src/
-        ├── App.jsx                   # BrowserRouter routes + conditional ParticleScene / ScrollProgress / ChatAssistant
-        ├── index.css                 # Global styles, HUD cards, marquee keyframes, reduced-motion fallbacks
+        ├── App.jsx                   # BrowserRouter routes + conditional ParticleScene (disabled on /register & dashboard)
+        ├── index.css                 # Global styles, HUD cards, polygon wheel CSS, 3D mosaic cubes, reduced-motion fallbacks
         ├── api/client.js             # Axios client with Bearer token interceptor & export blob downloader
         ├── context/AuthContext.jsx   # Global auth state (Participant + Staff session & visibilityConfig)
         ├── data/
-        │   ├── eventsData.js         # Section groupings, visual metadata & program categories
-        │   ├── eventsFallback.json   # Offline/fallback competition catalog
-        │   └── organizersData.js     # CORE_ORGANIZERS & FEST_COMMITTEES
+        │   ├── eventsData.js         # Section groupings, visual metadata, Marvel Fun Zone cards & helpers
+        │   ├── eventsFallback.json   # Offline/fallback competition catalog (updated official 2027 names)
+        │   └── organizersData.js     # PATRONS_AND_OVERALL & FEST_COMMITTEES
         ├── hooks/useEventsData.js    # Async event loader + ScrollTrigger refresh trigger
         ├── utils/
-        │   ├── animations.js         # prefersReducedMotion & initSmoothWheelScroll
-        │   ├── festConfig.js         # Central fest branding, Day 1/Day 2 descriptions, FAQs, sponsors
-        │   └── firebaseClient.js     # Firebase Google Sign-In & email verification helpers
+        │   ├── animations.js         # prefersReducedMotion & native scroll subscription helpers
+        │   ├── haptics.js            # Android vibrate + iOS 17.4+ Safari Taptic Engine wheel feedback
+        │   ├── registrationOptions.js # Class/Semester dropdown options & School/College audience eligibility
+        │   ├── festConfig.js         # Central fest branding, Day 1/Day 2 copy, sponsors
+        │   └── firebaseClient.js     # Firebase Google Sign-In helper
         ├── components/
-        │   ├── ParticleScene.jsx     # Fixed WebGL 3-stage morphing point cloud + ambient starfield
+        │   ├── ParticleScene.jsx     # Fixed WebGL Doomsday mercury wave + interactive [data-wave-text] shader pass
+        │   ├── RegisterCubeMosaicBackground.jsx # 3D mouse-reactive small-cube flip mosaic on /register
+        │   ├── CommitteesPolygonWheel.jsx # Centered 3D sideways polygon carousel with hover focus & wheel spin
         │   ├── Navbar.jsx            # Fixed glass navbar (hides /schedule when hidden in SiteConfiguration)
-        │   ├── Footer.jsx            # Mascot CTA, sitemap & club credits
-        │   ├── ScrollProgress.jsx    # Top violet scroll indicator bar (disabled on dashboard)
+        │   ├── Footer.jsx            # Main-branch layout in Doomsday obsidian-emerald palette
+        │   ├── ScrollProgress.jsx    # Top scroll indicator bar (disabled on dashboard)
         │   ├── ChatAssistant.jsx     # Quick fest navigation assistant widget (disabled on dashboard)
         │   ├── HeroAuthModal.jsx     # Modal auth wrapper (allowTeacherLogin={false})
-        │   ├── ParticipantAuthPanel.jsx # Email OTP + Sign with Google + Existing Account login
+        │   ├── ParticipantAuthPanel.jsx # Google-only New Registration (School/College + ID upload) & Existing Account login
         │   ├── HudEventCard.jsx      # Chamfered HUD event card
-        │   ├── MobileEventCarousel.jsx # Touch-friendly mobile event carousel
         │   ├── EventIcon.jsx         # Category & event icon mapper
         │   ├── EventModal.jsx        # Event details, rules, fee & inline registration modal
-        │   ├── RegistrationForm.jsx  # Event registration form (reuses verified profile + UPI QR upload)
+        │   ├── RegistrationForm.jsx  # Verified student summary + Team/Payment/Declaration submission
         │   ├── DigitalTicket.jsx     # Live pass card + QR preview + PDF download link
         │   ├── DayLeaderboardSection.jsx # UEFA-style TeamMatch cards & team-wise TeamStanding table
         │   ├── DayWinnersSection.jsx # Compact 1st/2nd/3rd IndividualWinner podium cards
         │   ├── CountdownBanner.jsx   # IST countdown widget
-        │   ├── PartnerLogo.jsx       # Sponsor badge cards
-        │   └── MagneticButton.jsx    # Tactile hover CTA button
+        │   └── PartnerLogo.jsx       # Sponsor badge cards
         ├── sections/
-        │   ├── HeroSection.jsx
-        │   ├── AboutSection.jsx
-        │   ├── ScheduleSection.jsx
-        │   ├── BothDaysProgramsSection.jsx
-        │   ├── LiveMusicalSection.jsx
-        │   ├── OrganisersSection.jsx
-        │   ├── PartnersSection.jsx
-        │   ├── GalleryPreviewSection.jsx
-        │   └── FaqSection.jsx
+        │   ├── VibranzaHeroScroll.jsx # Scroll-scrubbed canvas + 4 orbital navigation cards
+        │   ├── EventScrollSection.jsx # Full-screen one-by-one event spotlight scroll
+        │   ├── EventsShowcaseSection.jsx # Doomsday sideways polygon wheel showcase
+        │   ├── DoomsdayTimelineSection.jsx # Day 1 / Day 2 timeline breakdown
+        │   ├── OrganisersSection.jsx # Patrons diagonal cascade + CommitteesPolygonWheel stage
+        │   ├── DoomsdayReelSection.jsx # Fest reel showcase
+        │   └── LiveMusicalSection.jsx # Pro Shows / DJ Sibin & live musical acts
         └── pages/
             ├── HomePage.jsx          # Main landing experience
             ├── EventsPage.jsx        # Filterable event catalog (/events, /events/:track)
@@ -125,10 +124,10 @@ student-registration/
 Following migrations `0011`–`0013`, the backend uses **7 core operational models**, **3 public results models**, and **2 authentication helper models**:
 
 - **Core Models (7):**
-  1. `Participant` — Verified student accounts (linked optional `User`, `SCHOOL`/`COLLEGE`, institution/department/semester, auth provider).
-  2. `Event` — Competitions across `Day 1`, `Day 2`, and `Both Days` (`day=0`, e.g. `FOOTBALL 5s` covering NEXTGEN 5s & INFERNO 5s in `Sports & E-Gaming Arena`), category, fees, form config, QR/WhatsApp overrides, and `display_order`.
+  1. `Participant` — Verified student accounts (linked optional `User`, `SCHOOL`/`COLLEGE`, institution/department/semester, `id_card`, auth provider). Registered in Django Admin (`ParticipantAdmin`).
+  2. `Event` — Competitions across `Day 1` (Free School level), `Day 2` (College level), and `Both Days` (`day=0`), with computed `audience_mode` (`SCHOOL`/`COLLEGE`/`BOTH`), fees, form config, QR/WhatsApp overrides, and `display_order`. Registered in Django Admin (`EventAdmin`).
   3. `Staff` — Dashboard accounts with roles `TEACHER`, `COORDINATOR`, and `VOLUNTEER`, `assigned_events` scoping, `is_active`, `can_spot_register`, and `can_mark_winners`.
-  4. `Registration` — Individual or team registrations (`VB27-...` `ticket_id`, `qr_token`, `payment_status`, `payment_reference`, `registration_status`, `attendance_status`, `registration_source`, soft-delete flags).
+  4. `Registration` — Individual or team registrations (`VB27-...` `ticket_id`, `qr_token`, `id_card` inherited from `participant.id_card` when omitted, `payment_status`, `payment_reference`, `registration_status`, `attendance_status`, `registration_source`, soft-delete flags).
   5. `GalleryImage` — Campus/event/stage and Day 1/Day 2 photos.
   6. `Sponsor` — Partner & sponsor records.
   7. `SiteConfiguration` — Solo configuration (`pk=1`) controlling IST dates, visibility modes (`AUTO` / `PUBLIC` / `HIDDEN`) for `day1_gallery_mode`, `day2_gallery_mode`, and `schedule_mode`, leaderboard publication flags, and default UPI QR details (`Shyni Viju` • `shynialbert-1@okaxis`).
@@ -164,10 +163,17 @@ Following migrations `0011`–`0013`, the backend uses **7 core operational mode
 
 ## 5. Scroll Animation, WebGL & CSS Critical Rules
 
-### WebGL 3-Stage Morphing Particle Engine (`frontend/src/components/ParticleScene.jsx`)
-- Fixed at `z-index: 0` across public pages (unmounted on `/teacher/dashboard` via `App.jsx`; `showMorphModels={isHome}` limits 3D morph shapes to the landing page).
-- Interpolates between Stage `0.0` (3D Rocket), Stage `1.0` (`/images/vibranza-logo.webp`), and Stage `2.0` (3D Earth Globe), anchored to `.about-section`, `#schedule` (where the logo begins dissolving), `#live-musical` (keeps dispersed cosmic swirl across Live Musical Performances), and `.organisers-section` / `#team` (where the Earth Globe completes formation).
-- `initSmoothWheelScroll()` (`frontend/src/utils/animations.js`) smooths discrete desktop wheel ticks via `gsap.ticker` and `ScrollTrigger.update()`.
+### WebGL Liquid Wave & Occlusion (`frontend/src/components/ParticleScene.jsx`)
+- Fixed across public pages (unmounted on `/teacher/dashboard` and `/register` via `App.jsx`; `/register` uses `RegisterCubeMosaicBackground` instead).
+- Pauses background wave simulation automatically while opaque hero/event-scroll sections cover the viewport (`setBgWaveOccluded`) or when the tab is hidden.
+- Foreground text shader pass refracts `[data-wave-text]` headings cleanly (`ORGANIZERS & TEAM`, `ORGANIZING COMMITTEES`, `EVENTS`, `BOOK YOUR SLOTS NOW`).
+- Sideways spinning wheels (`EventsShowcaseSection`, `CommitteesPolygonWheel`, and overflowing rows in `EventsPage`) support inertial drag-and-fling physics plus mobile Android `navigator.vibrate` and iOS Safari Taptic switch haptics (`frontend/src/utils/haptics.js`).
+
+### Registration Flow & Eligibility Rules
+- **New Registration** (`ParticipantAuthPanel`): collects School vs College level, Name, WhatsApp, School/College details (`Class` / `Semester` dropdowns), and `id_card` upload before direct Google Sign-In (`POST /api/auth/firebase/` with `auth_mode="register"`). When opened inside `EventModal`, fields lock automatically to the selected event's `audience_mode`.
+- **Unique Email Guard:** Existing emails (especially with a different name) cannot register a second account under `New Registration` and must sign in under `Existing Account`.
+- **Mutual Eligibility:** School students cannot register for College events and College students cannot register for School events (enforced in `RegistrationCreateSerializer` and frontend UI).
+- **Verified Student Checkout:** Once logged in, `RegistrationForm` shows the verified student summary + `ID Card Verified ✓` without re-asking School/College/Class/Semester/ID upload; Day 1 School events show `Fee: Free` and omit UPI QR/transaction fields.
 
 ### Critical CSS / Overflow Constraints (`frontend/src/index.css`)
 - **Never apply `overflow: hidden` or `overflow-x: hidden` to `html`, `body`, or `#root`**. Doing so breaks `position: sticky` and GSAP `ScrollTrigger` calculations.

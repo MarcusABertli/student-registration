@@ -23,7 +23,7 @@ SEED_EVENTS = [
     # DAY 01 — SCHOOL LEVEL (15 January 2027 • Inter-School Competitions)
     # =========================================================================
     {
-        "event_name": "CRISPELLO",
+        "event_name": "CHRISPELLO",
         "subtitle": "CRISPELLO — Inter Higher Secondary School Spell Bee Competition",
         "description": (
             "CRISPELLO is an Inter Higher Secondary School Spell Bee Competition organized by "
@@ -99,7 +99,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "BIZQUEST",
+        "event_name": "BIZVENGERS QUIZ",
         "subtitle": "BISQUEST — \"Think Business. Play Smart. Win Big\"",
         "description": (
             "BISQUEST is an exciting business quiz competition designed exclusively for school students. "
@@ -156,7 +156,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "TECHNOVA",
+        "event_name": "DOOMBOAT LAB",
         "subtitle": "TECHBLIZT — WEBXCELERATE AI",
         "description": (
             "A three-round AI-driven web design and development competition exclusively for High School "
@@ -216,7 +216,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "MIND MATTERS",
+        "event_name": "MIND STONE TRIALS",
         "subtitle": "PSYCHOLOGY & SOCIAL WORK COMPETITION — Mind Matters (\"Think. Feel. Understand. Create.\")",
         "description": (
             "A four-round psychology- and social work-based competition that encourages students to explore "
@@ -283,7 +283,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "FREEZE IT",
+        "event_name": "TIME STONE FREEZE",
         "subtitle": "FREEZE IT! — A Dance, Expression and Creativity Challenge",
         "description": (
             "Freeze It! is an exciting team-based dance challenge that combines music, movement, emotions, "
@@ -350,7 +350,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "DANCE DHAMMAKKA",
+        "event_name": "THOR’S THUNDERBEAT",
         "subtitle": "Day 1: Dance Damakka — \"Unleash Your Talent, Feel the Rhythm, Own the Stage\"",
         "description": (
             "A single-round group dance competition open to school students (Classes IX, X, XI, XII) "
@@ -406,7 +406,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "MUSIC BAND",
+        "event_name": "WAKANDA SOUND WAVE",
         "subtitle": "RHYTHM WARRIORS 2027 — Inter-School Music Band Competition",
         "description": (
             "VIBRANZA 2027 Inter-School Music Band Competition — RHYTHM WARRIORS 2027, celebrating live "
@@ -472,7 +472,7 @@ SEED_EVENTS = [
     # DAY 02 — COLLEGE LEVEL (16 January 2027 • Inter-Collegiate Competitions)
     # =========================================================================
     {
-        "event_name": "BEST MANAGER",
+        "event_name": "AVENGERS HQ",
         "subtitle": "SYNERGY 360° – Best Management Team Contest",
         "description": (
             "The Best Management Team Contest, organized as part of VIBRANZA 2027 at Christ College, "
@@ -526,7 +526,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "TECH WAR",
+        "event_name": "PROJECT VECTOR",
         "subtitle": "TECHVORTEX — PITCH MIND AI",
         "description": (
             "A three-round college-level AI innovation and pitching competition open to undergraduate "
@@ -585,7 +585,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "SPOT CHOREOGRAPHY",
+        "event_name": "SPIDER SENSE IMPROV",
         "subtitle": "Solo Improvisational Spot Dance Challenge",
         "description": (
             "A single-round solo dance challenge where each participant performs to a surprise fusion "
@@ -691,7 +691,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "DANCE DHAMMAKKA",
+        "event_name": "ASGARDIAN DANCE OFF",
         "subtitle": "Day 2: Beat Blast — \"Feel the Beat, Express the Passion, Celebrate the Talent\"",
         "description": (
             "A single-round group dance competition open to collegiate students on 16/01/2027. "
@@ -746,7 +746,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "MIND MATTERS",
+        "event_name": "VISION LOGIC GRID",
         "subtitle": "PSYCHOLOGY & SOCIAL WORK COMPETITION — Mindscape (\"Think. Feel. Understand. Create.\")",
         "description": (
             "A four-round psychology- and social work-based competition that encourages college students "
@@ -811,7 +811,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "MUSIC BAND",
+        "event_name": "VIBRANIUM RYTHM",
         "subtitle": "Inter-Collegiate Music Band Competition",
         "description": (
             "Showcase musical talent through live band performances at the Day 02 "
@@ -848,7 +848,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "CINEMIX",
+        "event_name": "MARVEL CINEVERSE",
         "subtitle": "Cinematic Performance Showcase",
         "description": (
             "Celebrate cinema through creative cinematic performances on Day 02 of VIBRANZA 2027. "
@@ -885,7 +885,7 @@ SEED_EVENTS = [
         "is_registration_open": True,
     },
     {
-        "event_name": "IPL AUCTION",
+        "event_name": "INFINITY XI – THE FOOTBALL AUCTION",
         "subtitle": "THE ULTIMATE CRICKET TEAM-BUILDING CHALLENGE",
         "description": (
             "IPL Auction is an exciting team-based competition where participants experience the thrill "
@@ -1206,6 +1206,7 @@ class Command(BaseCommand):
             rule_sections = item.get("rule_sections", [])
             rules_text = item.get("rules") or _flatten_rules(rule_sections)
             defaults = {
+                "title": item["event_name"],
                 "subtitle": item.get("subtitle", ""),
                 "description": item["description"],
                 "category": item["category"],

@@ -2,9 +2,18 @@ let lastTickAt = 0;
 let iosSwitchLabel = null;
 let iosSwitchInput = null;
 
+function isMobileTouchDevice() {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return false;
+  return Boolean(
+    window.matchMedia?.("(pointer: coarse)")?.matches ||
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent))
+  );
+}
+
 function ensureIosHapticSwitch() {
   if (typeof document === "undefined") return null;
-  if (iosSwitchLabel && document.body.contains(iosSwitchLabel)) {
+  if (iosSwitchLabel && document.body?.contains(iosSwitchLabel)) {
     return iosSwitchLabel;
   }
 
@@ -20,7 +29,7 @@ function ensureIosHapticSwitch() {
   input.setAttribute("aria-hidden", "true");
 
   label.appendChild(input);
-  document.body.appendChild(label);
+  document.body?.appendChild(label);
   iosSwitchLabel = label;
   iosSwitchInput = input;
   return label;
@@ -28,35 +37,30 @@ function ensureIosHapticSwitch() {
 
 /**
  * Triggers crisp tactile feedback when wheel cards spin past slots on mobile devices.
- * Supports Android Vibration API and iOS 17.4+ Safari Taptic switch clicks.
+ * Uses Android Vibration API plus iOS 17.4+ Safari Taptic switch click synthesis.
  */
 export function triggerWheelHaptic(strength = "tick") {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !isMobileTouchDevice()) return;
   const now = performance.now();
-  const minInterval = strength === "settle" ? 20 : 42;
+  const minInterval = strength === "settle" ? 18 : 28;
   if (now - lastTickAt < minInterval) return;
   lastTickAt = now;
 
   try {
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-      navigator.vibrate(strength === "settle" ? [10, 18, 12] : 8);
+      navigator.vibrate(strength === "settle" ? [12, 18, 14] : 9);
     }
   } catch {
     // Ignore vibration permission errors
   }
 
-  const isTouchLike =
-    window.matchMedia?.("(pointer: coarse)")?.matches ||
-    (typeof navigator !== "undefined" && /iPhone|iPad|iPod/i.test(navigator.userAgent));
-
-  if (isTouchLike) {
-    try {
-      const label = ensureIosHapticSwitch();
-      if (label && iosSwitchInput) {
-        label.click();
-      }
-    } catch {
-      // Ignore iOS switch fallback errors
+  try {
+    const label = ensureIosHapticSwitch();
+    if (label && iosSwitchInput) {
+      iosSwitchInput.checked = !iosSwitchInput.checked;
+      label.click();
     }
+  } catch {
+    // Ignore iOS switch fallback errors
   }
 }

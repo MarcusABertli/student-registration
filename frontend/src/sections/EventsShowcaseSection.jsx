@@ -157,13 +157,19 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
       if (!viewport || !slotCount) return;
 
       const vw = viewport.clientWidth;
+      const isMobileViewport = window.innerWidth < 768;
       const isNarrow = vw < 640;
-      const cardW = vw <= 1024 ? 240 : 268;
+      const cardW = isMobileViewport ? 256 : vw <= 1024 ? 240 : 268;
       const stepPx = getStepPx();
-      const centerX = isNarrow
-        ? Math.max(12, (vw - cardW) * 0.5)
-        : Math.min(vw * 0.24, 175);
-      const maxVisibleHalf = Math.max(2.6, Math.min(slotCount / 2 - 0.15, vw / stepPx));
+      const centerX = isMobileViewport
+        ? (vw - cardW) * 0.5
+        : isNarrow
+          ? Math.max(12, (vw - cardW) * 0.5)
+          : Math.min(vw * 0.24, 175);
+      const maxVisibleHalf = Math.max(
+        2.6,
+        Math.min(slotCount / 2 - 0.15, vw / stepPx)
+      );
 
       const nextSlotIdx = mod(Math.round(pos), slotCount);
       if (nextSlotIdx !== activeSlotRef.current) {
@@ -189,7 +195,15 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
         const scale = Math.max(0.74, 1.06 - absD * 0.075);
 
         let opacity = 1;
-        if (absD > maxVisibleHalf - 1.15) {
+        if (isMobileViewport) {
+          // On mobile (< 768px), keep only the centered active card visible at rest
+          // and fade adjacent cards cleanly in/out during drag or button spin.
+          if (absD > 0.92) {
+            opacity = 0;
+          } else if (absD > 0.12) {
+            opacity = Math.max(0, 1 - (absD - 0.12) / 0.8);
+          }
+        } else if (absD > maxVisibleHalf - 1.15) {
           opacity = Math.max(0, 1 - (absD - (maxVisibleHalf - 1.15)) / 1.15);
         }
 
@@ -331,6 +345,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
 
   const stepSideways = (delta) => {
     if (!slotCount) return;
+    triggerWheelHaptic("tick");
     const base = Math.round(wheelPosRef.current);
     spinToSlot(mod(base + delta, slotCount));
   };
@@ -460,7 +475,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
     >
       <div className="section-heading-wrapper">
         <div className="section-heading-text-group">
-          <span className="section-heading-subtext text-[#00ff9c]">
+          <span className="section-heading-subtext hidden text-[#00ff9c] md:block">
             DOOMSDAY ARCHIVE · SELECT MISSION
           </span>
           <h2 data-wave-text className="section-heading-text">
@@ -472,8 +487,8 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
       </div>
 
       {/* Filter Bar + Wheel Counter */}
-      <div className="mb-6 flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-4 px-[6vw]">
-        <div className="flex flex-wrap gap-2">
+      <div className="mb-3 flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-3 px-[5vw] md:mb-6 md:gap-4 md:px-[6vw]">
+        <div className="no-scrollbar flex max-w-full flex-nowrap gap-2 overflow-x-auto md:flex-wrap">
           {DAY_FILTERS.map((tab) => {
             const isSelected = filter === tab.id;
             return (
@@ -481,7 +496,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
                 key={String(tab.id)}
                 type="button"
                 onClick={() => handleFilterChange(tab.id)}
-                className={`rounded-[2px] border px-3.5 py-1.5 font-mono text-[11px] font-bold tracking-[0.2em] uppercase transition ${
+                className={`shrink-0 rounded-[2px] border px-3.5 py-1.5 font-mono text-[11px] font-bold tracking-[0.2em] uppercase transition ${
                   isSelected
                     ? "border-[#00ff9c] bg-[#00ff9c]/15 text-[#00ff9c] shadow-[0_0_16px_rgba(0,255,156,0.28)]"
                     : "border-[#9dffd6]/20 bg-[#02100b] text-[#aebbb5] hover:border-[#00ff9c]/50 hover:text-white"
@@ -547,7 +562,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
           onPointerUp={(e) => finishDrag(e, false)}
           onPointerCancel={(e) => finishDrag(e, true)}
           onPointerLeave={() => setHoveredSlot(null)}
-          className={`event-wheel-viewport flex-1 ${isDragging ? "is-dragging" : ""}`}
+          className={`event-wheel-viewport w-full lg:flex-1 ${isDragging ? "is-dragging" : ""}`}
           aria-roledescription="carousel"
           aria-label="Event spinning wheel — drag sideways to spin or click a card"
         >
@@ -611,14 +626,19 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
                           : "bg-gradient-to-t from-[#020a07] via-black/45 to-[#00ff9c]/10"
                       }`}
                     />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#020a07]/95 via-[#020a07]/45 to-transparent p-4 pt-10 text-center md:hidden">
+                      <span className="block font-['Orbitron',sans-serif] text-base font-extrabold tracking-[0.06em] text-white uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
+                        {title}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
             );
           })}
 
-          {/* Left / Right Wheel Controls */}
-          <div className="pointer-events-none absolute inset-y-0 left-2 z-[90] hidden items-center md:flex">
+          {/* Left / Right Wheel Controls (mobile flanking arrows + desktop showcase arrows) */}
+          <div className="pointer-events-none absolute inset-y-0 left-2 z-[90] flex items-center">
             <div className="pointer-events-auto">
               <GsapFlairButton
                 direction="prev"
@@ -628,7 +648,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
             </div>
           </div>
 
-          <div className="pointer-events-none absolute inset-y-0 right-2 z-[90] hidden items-center md:flex">
+          <div className="pointer-events-none absolute inset-y-0 right-2 z-[90] flex items-center">
             <div className="pointer-events-auto">
               <GsapFlairButton
                 direction="next"
@@ -640,7 +660,11 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
         </div>
       </div>
 
-      <div className="mt-10 flex justify-center">
+      <p className="mt-1 text-center font-sans text-xs tracking-wide text-[#aebbb5] md:hidden">
+        Tap card to know more
+      </p>
+
+      <div className="mt-2 flex justify-center md:mt-10">
         <Link to="/events" className="explore-events-btn">
           EXPLORE ALL EVENTS
         </Link>

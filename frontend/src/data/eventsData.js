@@ -317,13 +317,13 @@ export const EVENT_VISUAL_META = {
 };
 
 export const FUN_ZONE_ACTIVITIES = [
-  { id: "funny-photo-booth", name: "Funny Photo Booth", icon: "camera", accent: "purple" },
-  { id: "lucky-number-hunt", name: "Lucky Number Hunt", icon: "hash", accent: "gold" },
-  { id: "spin-and-win", name: "Spin and Win", icon: "disc", accent: "pink" },
-  { id: "coin-balancing", name: "Coin Balancing", icon: "coins", accent: "gold" },
-  { id: "stand-the-bottle", name: "Stand the Bottle", icon: "bottle", accent: "cyan" },
-  { id: "cover-the-red-circle", name: "Cover the Red Circle", icon: "target", accent: "rose" },
-  { id: "arranging-cup-challenge", name: "Arranging Cup Challenge", icon: "layers", accent: "purple" },
+  { id: "funny-photo-booth", name: "Funny Photo Booth", icon: "camera", accent: "purple", poster: "/images/funzone/01-asgard.webp" },
+  { id: "lucky-number-hunt", name: "Lucky Number Hunt", icon: "hash", accent: "gold", poster: "/images/funzone/02-wakanda.webp" },
+  { id: "spin-and-win", name: "Spin and Win", icon: "disc", accent: "pink", poster: "/images/funzone/03-latveria.webp" },
+  { id: "coin-balancing", name: "Coin Balancing", icon: "coins", accent: "gold", poster: "/images/funzone/04-x-mansion.webp" },
+  { id: "stand-the-bottle", name: "Stand the Bottle", icon: "bottle", accent: "cyan", poster: "/images/funzone/05-baxter-building.webp" },
+  { id: "cover-the-red-circle", name: "Cover the Red Circle", icon: "target", accent: "rose", poster: "/images/funzone/06-talokan.webp" },
+  { id: "arranging-cup-challenge", name: "Arranging Cup Challenge", icon: "layers", accent: "purple", poster: "/images/funzone/07-knowhere.webp" },
 ];
 
 export const LIVE_MUSICAL_SHOWCASES = [
