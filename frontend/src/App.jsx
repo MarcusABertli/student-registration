@@ -8,9 +8,9 @@ import HeroAuthModal from "./components/HeroAuthModal";
 import { AuthProvider } from "./context/AuthContext";
 import { MusicProvider } from "./context/MusicContext";
 import {
-  getLenisInstance,
   initSmoothWheelScroll,
   prefersReducedMotion,
+  scrollToTarget,
 } from "./utils/animations";
 import HomePage from "./pages/HomePage";
 
@@ -28,7 +28,6 @@ const TeacherDashboardPage = lazy(() => import("./pages/TeacherDashboardPage"));
 
 function AppShell() {
   const location = useLocation();
-  const isHome = location.pathname === "/";
   const isDashboard = location.pathname.startsWith("/teacher/dashboard");
 
   useEffect(() => {
@@ -37,19 +36,17 @@ function AppShell() {
   }, [isDashboard]);
 
   useEffect(() => {
-    const lenis = getLenisInstance();
     if (location.hash) {
-      const target = document.querySelector(location.hash);
-      if (target) {
-        setTimeout(() => {
-          if (lenis) lenis.scrollTo(target);
-          else target.scrollIntoView({ behavior: "smooth" });
-        }, 60);
-        return;
-      }
+      const rafId = requestAnimationFrame(() => {
+        const target = document.querySelector(location.hash);
+        if (target) {
+          scrollToTarget(target, { immediate: false, duration: 0.9 });
+        }
+      });
+      return () => cancelAnimationFrame(rafId);
     }
-    if (lenis) lenis.scrollTo(0, { immediate: true });
-    else window.scrollTo(0, 0);
+    scrollToTarget(0, { immediate: true });
+    return undefined;
   }, [location.pathname, location.hash]);
 
   return (

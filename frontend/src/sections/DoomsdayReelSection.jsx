@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchPublicGallery, resolveBackendAssetUrl } from "../api/client";
 import { FEST_CONFIG } from "../utils/festConfig";
-import { prefersReducedMotion } from "../utils/animations";
+import { prefersReducedMotion, subscribeScroll } from "../utils/animations";
 import { useEventHeroMedia } from "../hooks/useEventHeroMedia";
 
 const GALLERY_PHOTO_FRAMES = [
@@ -101,7 +101,7 @@ export default function DoomsdayReelSection() {
   const sectionRef = useRef(null);
   const trackRef = useRef(null);
   const fillRef = useRef(null);
-  const tickingRef = useRef(false);
+  const videoRefs = useRef([]);
   const reduced = prefersReducedMotion();
   const [apiImages, setApiImages] = useState([]);
   const { photos } = useEventHeroMedia();
@@ -163,35 +163,116 @@ export default function DoomsdayReelSection() {
   useEffect(() => {
     if (reduced || !frames.length) return undefined;
 
+    let cachedMaxShift = 0;
+    let lastProgress = -1;
+    let rafId = 0;
+
+    const measure = () => {
+      const track = trackRef.current;
+      if (!track) return;
+      cachedMaxShift = Math.max(
+        0,
+        track.scrollWidth - window.innerWidth + window.innerWidth * 0.16
+      );
+      lastProgress = -1;
+    };
+
     const update = () => {
-      tickingRef.current = false;
+      rafId = 0;
       const section = sectionRef.current;
       const track = trackRef.current;
       if (!section || !track) return;
-      const rect = section.getBoundingClientRect();
       const total = section.offsetHeight - window.innerHeight;
       if (total <= 0) return;
+      const rect = section.getBoundingClientRect();
       const progress = Math.min(1, Math.max(0, -rect.top / total));
-      const maxShift = Math.max(0, track.scrollWidth - window.innerWidth + window.innerWidth * 0.16);
-      track.style.transform = `translate3d(${(-progress * maxShift).toFixed(1)}px, 0, 0)`;
+      if (Math.abs(progress - lastProgress) < 0.0001) return;
+      lastProgress = progress;
+      track.style.transform = `translate3d(${(-progress * cachedMaxShift).toFixed(1)}px, 0, 0)`;
       if (fillRef.current) {
         fillRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
       }
     };
 
-    const onScroll = () => {
-      if (!tickingRef.current) {
-        tickingRef.current = true;
-        requestAnimationFrame(update);
+    const schedule = () => {
+      if (!rafId && !document.hidden) {
+        rafId = requestAnimationFrame(update);
       }
     };
 
+    const onResize = () => {
+      measure();
+      update();
+    };
+
+    measure();
     update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
+
+    const ro =
+      typeof ResizeObserver !== "undefined" && trackRef.current
+        ? new ResizeObserver(onResize)
+        : null;
+    if (ro && trackRef.current) ro.observe(trackRef.current);
+
+    const unsubScroll = subscribeScroll(schedule);
+    window.addEventListener("resize", onResize, { passive: true });
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      unsubScroll();
+      window.removeEventListener("resize", onResize);
+    };
+  }, [frames.length, reduced]);
+
+  // Pause Gallery archive videos whenever section or individual slide is offscreen
+  useEffect(() => {
+    const videos = videoRefs.current.filter(Boolean);
+    if (reduced || !videos.length || typeof IntersectionObserver === "undefined") {
+      videos.forEach((v) => v?.pause());
+      return undefined;
+    }
+
+    let sectionInView = false;
+    const visibleSet = new Set();
+
+    const syncVideos = () => {
+      videos.forEach((v) => {
+        if (sectionInView && visibleSet.has(v) && !document.hidden) {
+          if (v.preload === "none") v.preload = "metadata";
+          if (v.paused) v.play().catch(() => {});
+        } else if (!v.paused) {
+          v.pause();
+        }
+      });
+    };
+
+    const sectionIo = new IntersectionObserver(
+      ([entry]) => {
+        sectionInView = Boolean(entry?.isIntersecting);
+        syncVideos();
+      },
+      { rootMargin: "150px 0px" }
+    );
+    if (sectionRef.current) sectionIo.observe(sectionRef.current);
+
+    const cardIo = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) visibleSet.add(entry.target);
+          else visibleSet.delete(entry.target);
+        });
+        syncVideos();
+      },
+      { rootMargin: "120px 180px" }
+    );
+    videos.forEach((v) => cardIo.observe(v));
+
+    document.addEventListener("visibilitychange", syncVideos);
+    return () => {
+      document.removeEventListener("visibilitychange", syncVideos);
+      sectionIo.disconnect();
+      cardIo.disconnect();
+      videos.forEach((v) => v.pause());
     };
   }, [frames.length, reduced]);
 
@@ -248,14 +329,16 @@ export default function DoomsdayReelSection() {
                 )}
                 {frame.video && (
                   <video
+                    ref={(el) => {
+                      videoRefs.current[idx] = el;
+                    }}
                     src={frame.video}
                     poster={frame.poster}
-                    autoPlay
                     muted
                     loop
                     playsInline
                     disablePictureInPicture
-                    preload="auto"
+                    preload="none"
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
                 )}

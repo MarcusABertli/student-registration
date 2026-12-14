@@ -5,6 +5,10 @@ import Lenis from "lenis";
 gsap.registerPlugin(ScrollTrigger);
 
 let activeLenisInstance = null;
+const scrollSubscribers = new Set();
+let nativeScrollWired = false;
+let nativeRafId = 0;
+let docResizeObserver = null;
 
 export function prefersReducedMotion() {
   if (typeof window === "undefined") return false;
@@ -72,12 +76,128 @@ export function getLenisInstance() {
   return activeLenisInstance;
 }
 
+const bgWaveOccluders = new Set();
+const bgWaveListeners = new Set();
+
+export function setBgWaveOccluded(sourceKey, occluded) {
+  if (!sourceKey) return;
+  const before = bgWaveOccluders.size > 0;
+  if (occluded) bgWaveOccluders.add(sourceKey);
+  else bgWaveOccluders.delete(sourceKey);
+  const after = bgWaveOccluders.size > 0;
+  if (before !== after) {
+    bgWaveListeners.forEach((fn) => fn(after));
+  }
+}
+
+export function isBgWaveOccluded() {
+  return bgWaveOccluders.size > 0;
+}
+
+export function subscribeBgWaveOcclusion(listener) {
+  if (typeof listener !== "function") return () => {};
+  bgWaveListeners.add(listener);
+  listener(bgWaveOccluders.size > 0);
+  return () => {
+    bgWaveListeners.delete(listener);
+  };
+}
+
 export function pauseSmoothScroll() {
   activeLenisInstance?.stop();
 }
 
 export function resumeSmoothScroll() {
   activeLenisInstance?.start();
+}
+
+export function getScrollState() {
+  if (typeof window === "undefined") {
+    return { scrollY: 0, maxScroll: 0, progress: 0, velocity: 0 };
+  }
+  const lenis = activeLenisInstance;
+  const scrollY = lenis ? lenis.scroll : window.scrollY;
+  const maxScroll = Math.max(
+    0,
+    lenis && Number.isFinite(lenis.limit)
+      ? lenis.limit
+      : document.documentElement.scrollHeight - window.innerHeight
+  );
+  const progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
+  const velocity = lenis ? lenis.velocity : 0;
+  return { scrollY, maxScroll, progress, velocity };
+}
+
+function emitScrollSubscribers() {
+  if (!scrollSubscribers.size) return;
+  const state = getScrollState();
+  scrollSubscribers.forEach((fn) => fn(state));
+}
+
+function wireNativeScrollFallback() {
+  if (nativeScrollWired || typeof window === "undefined") return;
+  nativeScrollWired = true;
+  const onNativeEvent = () => {
+    // When Lenis owns scrolling, onLenisScroll emits synchronously inside GSAP's RAF tick.
+    // On touch/scrollbar drags without Lenis, coalesce native events to one vsync RAF cleanly.
+    if (!nativeRafId) {
+      nativeRafId = requestAnimationFrame(() => {
+        nativeRafId = 0;
+        emitScrollSubscribers();
+      });
+    }
+  };
+  window.addEventListener("scroll", onNativeEvent, { passive: true });
+  window.addEventListener("resize", onNativeEvent, { passive: true });
+  if (typeof ResizeObserver !== "undefined" && document.body) {
+    docResizeObserver = new ResizeObserver(() => {
+      activeLenisInstance?.resize();
+      ScrollTrigger.refresh();
+      emitScrollSubscribers();
+    });
+    docResizeObserver.observe(document.body);
+  }
+}
+
+/**
+ * Subscribe any scroll-driven section or HUD to one authoritative scroll stream.
+ */
+export function subscribeScroll(listener) {
+  if (typeof listener !== "function") return () => {};
+  wireNativeScrollFallback();
+  scrollSubscribers.add(listener);
+  listener(getScrollState());
+  return () => {
+    scrollSubscribers.delete(listener);
+    if (!scrollSubscribers.size && docResizeObserver) {
+      docResizeObserver.disconnect();
+      docResizeObserver = null;
+    }
+  };
+}
+
+/**
+ * Scroll cleanly through Lenis when active (avoiding competing browser smooth scroll).
+ */
+export function scrollToTarget(target, options = {}) {
+  if (typeof window === "undefined") return;
+  const { immediate = false, duration = 1.0, offset = 0 } = options;
+  const lenis = activeLenisInstance;
+  if (lenis) {
+    lenis.scrollTo(target, { immediate, duration, offset });
+    return;
+  }
+  if (typeof target === "number") {
+    window.scrollTo({
+      top: Math.max(0, target + offset),
+      behavior: immediate ? "instant" : "smooth",
+    });
+    return;
+  }
+  const el = typeof target === "string" ? document.querySelector(target) : target;
+  if (!el) return;
+  const top = Math.max(0, window.scrollY + el.getBoundingClientRect().top + offset);
+  window.scrollTo({ top, behavior: immediate ? "instant" : "smooth" });
 }
 
 /**
@@ -88,8 +208,10 @@ export function initSmoothWheelScroll() {
   if (typeof window === "undefined" || prefersReducedMotion()) return () => {};
   if (window.matchMedia("(pointer: coarse)").matches) return () => {};
 
+  wireNativeScrollFallback();
+
   const lenis = new Lenis({
-    duration: 1.15,
+    duration: 1.05,
     easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
     smoothWheel: true,
     wheelMultiplier: 1,
@@ -105,7 +227,14 @@ export function initSmoothWheelScroll() {
   });
 
   activeLenisInstance = lenis;
-  const onLenisScroll = () => ScrollTrigger.update();
+  const onLenisScroll = () => {
+    if (nativeRafId) {
+      cancelAnimationFrame(nativeRafId);
+      nativeRafId = 0;
+    }
+    ScrollTrigger.update();
+    emitScrollSubscribers();
+  };
   lenis.on("scroll", onLenisScroll);
 
   const tick = (time) => {

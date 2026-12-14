@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { FEST_COMMITTEES, PATRONS_AND_OVERALL } from "../data/organizersData";
-import { getLenisInstance, prefersReducedMotion } from "../utils/animations";
+import { prefersReducedMotion, scrollToTarget, subscribeScroll } from "../utils/animations";
 import DoomsdayCommitteesSphere from "../components/DoomsdayCommitteesSphere";
 
 gsap.registerPlugin(useGSAP);
@@ -35,7 +35,6 @@ export default function OrganisersSection() {
   const sectionRef = useRef(null);
   const oppositeTitleRef = useRef(null);
   const oppositeMetaRef = useRef(null);
-  const tickingRef = useRef(false);
 
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 768 : true
@@ -44,6 +43,8 @@ export default function OrganisersSection() {
   const [selectedCommitteeIdx, setSelectedCommitteeIdx] = useState(null);
   const [facingCommitteeIdx, setFacingCommitteeIdx] = useState(0);
   const [hoveredPatronIdx, setHoveredPatronIdx] = useState(null);
+
+  const lastProgressRef = useRef(-1);
 
   useEffect(() => {
     const onResize = () => setIsDesktop(window.innerWidth >= 768);
@@ -54,30 +55,32 @@ export default function OrganisersSection() {
   useEffect(() => {
     if (reduced || !isDesktop) return undefined;
 
+    let rafId = 0;
+
     const update = () => {
-      tickingRef.current = false;
+      rafId = 0;
       const el = sectionRef.current;
       if (!el) return;
       const total = el.offsetHeight - window.innerHeight;
       if (total <= 0) return;
       const rect = el.getBoundingClientRect();
       const next = Math.min(1, Math.max(0, -rect.top / total));
+      if (Math.abs(next - lastProgressRef.current) < 0.0005) return;
+      lastProgressRef.current = next;
       setProgress(next);
     };
 
-    const onScroll = () => {
-      if (!tickingRef.current) {
-        tickingRef.current = true;
-        requestAnimationFrame(update);
+    const schedule = () => {
+      if (!rafId && !document.hidden) {
+        rafId = requestAnimationFrame(update);
       }
     };
 
     update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
+    const unsubScroll = subscribeScroll(schedule);
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      cancelAnimationFrame(rafId);
+      unsubScroll();
     };
   }, [reduced, isDesktop]);
 
@@ -112,13 +115,7 @@ export default function OrganisersSection() {
     if (!el) return;
     const total = Math.max(1, el.offsetHeight - window.innerHeight);
     const sectionTop = window.scrollY + el.getBoundingClientRect().top;
-    const y = sectionTop + total * targetProgress;
-    const lenis = getLenisInstance();
-    if (lenis) {
-      lenis.scrollTo(y, { duration: 1.1 });
-    } else {
-      window.scrollTo({ top: y, behavior: "smooth" });
-    }
+    scrollToTarget(sectionTop + total * targetProgress, { duration: 1.05 });
   };
 
   const stepCommittee = (delta) => {

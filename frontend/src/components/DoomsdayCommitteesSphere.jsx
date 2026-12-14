@@ -590,14 +590,13 @@ export default function DoomsdayCommitteesSphere({
     const globeMesh = new THREE.Mesh(geometry, shardMat);
     globeGroup.add(globeMesh);
 
-    const coreMesh = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.84, 4),
-      new THREE.ShaderMaterial({
-        uniforms: { uTime: shardUniforms.uTime },
-        vertexShader: CORE_VS,
-        fragmentShader: CORE_FS,
-      })
-    );
+    const coreGeo = new THREE.IcosahedronGeometry(0.84, 4);
+    const coreMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: shardUniforms.uTime },
+      vertexShader: CORE_VS,
+      fragmentShader: CORE_FS,
+    });
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     globeGroup.add(coreMesh);
 
     const haloCanvas = document.createElement("canvas");
@@ -611,14 +610,14 @@ export default function DoomsdayCommitteesSphere({
     hGrad.addColorStop(1, "rgba(0,255,156,0)");
     hCtx.fillStyle = hGrad;
     hCtx.fillRect(0, 0, 256, 256);
-    const haloSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: new THREE.CanvasTexture(haloCanvas),
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
+    const haloTex = new THREE.CanvasTexture(haloCanvas);
+    const haloMat = new THREE.SpriteMaterial({
+      map: haloTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const haloSprite = new THREE.Sprite(haloMat);
     haloSprite.scale.setScalar(3.35);
     scene.add(haloSprite);
 
@@ -639,36 +638,32 @@ export default function DoomsdayCommitteesSphere({
     }
     const tickGeo = new THREE.BufferGeometry();
     tickGeo.setAttribute("position", new THREE.Float32BufferAttribute(tickPts, 3));
-    const tickLines = new THREE.LineSegments(
-      tickGeo,
-      new THREE.LineBasicMaterial({ color: 0x3dff8f, transparent: true, opacity: 0.24 })
+    const tickMat = new THREE.LineBasicMaterial({ color: 0x3dff8f, transparent: true, opacity: 0.24 });
+    const tickLines = new THREE.LineSegments(tickGeo, tickMat);
+    const ringGeo = new THREE.BufferGeometry().setFromPoints(
+      Array.from({ length: 128 }, (_, i) => {
+        const a = (i / 128) * Math.PI * 2;
+        return new THREE.Vector3(Math.cos(a) * ringRadius, 0, Math.sin(a) * ringRadius);
+      })
     );
-    const ringLoop = new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints(
-        Array.from({ length: 128 }, (_, i) => {
-          const a = (i / 128) * Math.PI * 2;
-          return new THREE.Vector3(Math.cos(a) * ringRadius, 0, Math.sin(a) * ringRadius);
-        })
-      ),
-      new THREE.LineBasicMaterial({ color: 0x3dff8f, transparent: true, opacity: 0.08 })
-    );
+    const ringMat = new THREE.LineBasicMaterial({ color: 0x3dff8f, transparent: true, opacity: 0.08 });
+    const ringLoop = new THREE.LineLoop(ringGeo, ringMat);
     const orbitRingGroup = new THREE.Group();
     orbitRingGroup.add(tickLines, ringLoop);
     orbitRingGroup.rotation.x = 0.36;
     orbitRingGroup.rotation.z = 0.22;
     scene.add(orbitRingGroup);
 
-    const incursionPlanet = new THREE.Mesh(
-      new THREE.SphereGeometry(0.95, 42, 28),
-      new THREE.ShaderMaterial({
-        uniforms: {
-          uTime: shardUniforms.uTime,
-          uSun: { value: new THREE.Vector3(-1, 0.4, 0.6) },
-        },
-        vertexShader: INCURSION_VS,
-        fragmentShader: INCURSION_FS,
-      })
-    );
+    const incursionGeo = new THREE.SphereGeometry(0.95, 42, 28);
+    const incursionMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: shardUniforms.uTime,
+        uSun: { value: new THREE.Vector3(-1, 0.4, 0.6) },
+      },
+      vertexShader: INCURSION_VS,
+      fragmentShader: INCURSION_FS,
+    });
+    const incursionPlanet = new THREE.Mesh(incursionGeo, incursionMat);
     incursionPlanet.renderOrder = -1;
     scene.add(incursionPlanet);
 
@@ -717,6 +712,12 @@ export default function DoomsdayCommitteesSphere({
     const qRestore = new THREE.Quaternion();
     const stepRestoreQ = new THREE.Quaternion();
     const targetUprightAxis = new THREE.Vector3(0, Math.cos(0.28), Math.sin(0.28)).normalize();
+    const tmpToCam = new THREE.Vector3();
+    const tmpFacetDir = new THREE.Vector3();
+    const tmpWorldPt = new THREE.Vector3();
+    const tmpCurUp = new THREE.Vector3();
+    const restoreAxisZ = new THREE.Vector3(0, 0, 1);
+    const unitUpY = new THREE.Vector3(0, 1, 0);
     let velY = 0.0022;
     let velX = 0;
     let dragging = false;
@@ -730,18 +731,18 @@ export default function DoomsdayCommitteesSphere({
     let currentShift = targetShiftRef.current;
 
     const projectFacetScreen = (idx) => {
-      const worldPt = centres[idx]
-        .clone()
+      tmpWorldPt
+        .copy(centres[idx])
         .multiplyScalar(topRadii[idx] + liftArr[idx])
         .applyMatrix4(globeGroup.matrixWorld)
         .project(camera);
-      const toCam = camera.position.clone().sub(globeGroup.position).normalize();
-      const facing =
-        centres[idx].clone().applyQuaternion(globeGroup.quaternion).dot(toCam) > 0.14;
+      tmpToCam.copy(camera.position).sub(globeGroup.position).normalize();
+      tmpFacetDir.copy(centres[idx]).applyQuaternion(globeGroup.quaternion);
+      const facing = tmpFacetDir.dot(tmpToCam) > 0.14;
       return {
-        x: (worldPt.x * 0.5 + 0.5) * stage.clientWidth,
-        y: (-worldPt.y * 0.5 + 0.5) * stage.clientHeight,
-        front: worldPt.z < 1 && facing,
+        x: (tmpWorldPt.x * 0.5 + 0.5) * stage.clientWidth,
+        y: (-tmpWorldPt.y * 0.5 + 0.5) * stage.clientHeight,
+        front: tmpWorldPt.z < 1 && facing,
       };
     };
 
@@ -758,11 +759,11 @@ export default function DoomsdayCommitteesSphere({
     };
 
     const computeFrontFacingFacet = () => {
-      const toCam = camera.position.clone().sub(globeGroup.position).normalize();
+      tmpToCam.copy(camera.position).sub(globeGroup.position).normalize();
       let bestIdx = 0;
       let bestDot = -Infinity;
       for (let i = 0; i < count; i += 1) {
-        const d = centres[i].clone().applyQuaternion(globeGroup.quaternion).dot(toCam);
+        const d = tmpFacetDir.copy(centres[i]).applyQuaternion(globeGroup.quaternion).dot(tmpToCam);
         if (d > bestDot) {
           bestDot = d;
           bestIdx = i;
@@ -922,37 +923,63 @@ export default function DoomsdayCommitteesSphere({
       if (!dragging) setHoverFacet(null);
     };
 
+    const onPointerCancel = () => {
+      dragging = false;
+    };
+
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointercancel", () => {
-      dragging = false;
-    });
+    canvas.addEventListener("pointercancel", onPointerCancel);
     canvas.addEventListener("pointerleave", onPointerLeave);
 
     let inView = true;
-    const io = new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
-    });
-    io.observe(stage);
-
     let rafId = 0;
     let lastTime = performance.now();
 
-    const animate = (now) => {
-      if (cancelled) return;
-      rafId = requestAnimationFrame(animate);
-      if (document.hidden || !inView) {
-        lastTime = now;
-        return;
+    const scheduleAnimate = () => {
+      if (!cancelled && inView && !document.hidden && !rafId) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(animate);
       }
-      const dt = Math.min(0.05, (now - lastTime) * 0.001);
+    };
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView = Boolean(entry?.isIntersecting);
+        if (inView) scheduleAnimate();
+        else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+      { rootMargin: "120px 0px" }
+    );
+    io.observe(stage);
+
+    const onVisibilityChange = () => {
+      if (!document.hidden && inView) scheduleAnimate();
+      else if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    const animate = (now) => {
+      rafId = 0;
+      if (cancelled || document.hidden || !inView) return;
+      rafId = requestAnimationFrame(animate);
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
       lastTime = now;
+      const damp14 = 1 - Math.exp(-9.0 * dt);
+      const damp12 = 1 - Math.exp(-7.7 * dt);
       shardUniforms.uTime.value += dt;
       shardUniforms.uCrackProgress.value +=
-        (targetCrackRef.current - shardUniforms.uCrackProgress.value) * 0.14;
+        (targetCrackRef.current - shardUniforms.uCrackProgress.value) * damp14;
       shardUniforms.uFaceProgress.value +=
-        (targetFaceRef.current - shardUniforms.uFaceProgress.value) * 0.14;
+        (targetFaceRef.current - shardUniforms.uFaceProgress.value) * damp14;
 
       const cP = shardUniforms.uCrackProgress.value;
       haloSprite.material.opacity = 0.2 + 0.8 * cP;
@@ -960,7 +987,7 @@ export default function DoomsdayCommitteesSphere({
       ringLoop.material.opacity = 0.02 + 0.08 * cP;
 
       // Smoothly move globe to right side when entering Committees phase
-      currentShift += (targetShiftRef.current - currentShift) * 0.14;
+      currentShift += (targetShiftRef.current - currentShift) * damp14;
       const shiftWorld = currentShift * maxRightShiftWorld;
       globeGroup.position.x = shiftWorld;
       orbitRingGroup.position.x = shiftWorld;
@@ -969,42 +996,40 @@ export default function DoomsdayCommitteesSphere({
       incursionPlanet.position.set(1.8 * f + 0.65 + shiftWorld * 0.45, 0.85, -4.4);
 
       if (dragging) {
-        // Direct quaternion already updated in onPointerMove; gently damp stored impulse if user pauses while holding
-        velY *= 0.88;
-        velX *= 0.88;
+        const holdDecay = Math.exp(-7.7 * dt);
+        velY *= holdDecay;
+        velX *= holdDecay;
       } else if (slerpAnim) {
         const k = Math.min(1, (now - slerpAnim.t0) / 850);
         const eased = 1 - Math.pow(1 - k, 3);
         globeGroup.quaternion.slerpQuaternions(slerpAnim.from, slerpAnim.to, eased);
         if (k >= 1) slerpAnim = null;
       } else {
+        const stepScale = dt * 60;
         if (Math.abs(velY) > 1e-5 || Math.abs(velX) > 1e-5) {
-          qYaw.setFromAxisAngle(worldY, velY);
-          qPitch.setFromAxisAngle(worldX, velX);
+          qYaw.setFromAxisAngle(worldY, velY * stepScale);
+          qPitch.setFromAxisAngle(worldX, velX * stepScale);
           globeGroup.quaternion.premultiply(qYaw).premultiply(qPitch).normalize();
         }
-        velX *= 0.92;
+        velX *= Math.exp(-5.0 * dt);
         const baseSpin =
           hoverIdx !== null || selectedRef.current !== null ? 0.0 : 0.0022;
-        velY += (baseSpin - velY) * 0.03;
+        velY += (baseSpin - velY) * (1 - Math.exp(-1.8 * dt));
 
         // After user releases drag & inertia eases (~1.1s), smoothly right the sphere axis upright
-        // so upside-down / tilted faces automatically level back up and keep facing/spinning cleanly
         if (lastInteractAt > 0 && now - lastInteractAt > 1100) {
-          const curUp = new THREE.Vector3(0, 1, 0)
-            .applyQuaternion(globeGroup.quaternion)
-            .normalize();
-          const upDot = curUp.dot(targetUprightAxis);
+          tmpCurUp.copy(unitUpY).applyQuaternion(globeGroup.quaternion).normalize();
+          const upDot = tmpCurUp.dot(targetUprightAxis);
           if (upDot < 0.9992) {
             if (upDot < -0.998) {
-              qRestore.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
+              qRestore.setFromAxisAngle(restoreAxisZ, Math.PI);
             } else {
-              qRestore.setFromUnitVectors(curUp, targetUprightAxis);
+              qRestore.setFromUnitVectors(tmpCurUp, targetUprightAxis);
             }
             const recoverAlpha = 1 - Math.exp(-3.2 * dt);
             stepRestoreQ.identity().slerp(qRestore, recoverAlpha);
             globeGroup.quaternion.premultiply(stepRestoreQ).normalize();
-            velX *= 0.85;
+            velX *= Math.exp(-9.7 * dt);
           } else {
             lastInteractAt = 0;
           }
@@ -1015,8 +1040,8 @@ export default function DoomsdayCommitteesSphere({
       syncFacingFacet();
 
       for (let i = 0; i < count; i += 1) {
-        liftArr[i] += (targetLift[i] - liftArr[i]) * 0.14;
-        warmArr[i] += (targetWarm[i] - warmArr[i]) * 0.12;
+        liftArr[i] += (targetLift[i] - liftArr[i]) * damp14;
+        warmArr[i] += (targetWarm[i] - warmArr[i]) * damp12;
       }
 
       orbitRingGroup.rotation.y += dt * 0.16;
@@ -1041,20 +1066,35 @@ export default function DoomsdayCommitteesSphere({
     syncHighlightTargets();
     onFacingRef.current?.(initialFront);
 
-    rafId = requestAnimationFrame(animate);
+    scheduleAnimate();
 
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       resizeObserver.disconnect();
       io.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerCancel);
       canvas.removeEventListener("pointerleave", onPointerLeave);
       geometry.dispose();
       shardMat.dispose();
-      if (shardUniforms.uAtlas.value) shardUniforms.uAtlas.value.dispose();
+      coreGeo.dispose();
+      coreMat.dispose();
+      haloTex.dispose();
+      haloMat.dispose();
+      tickGeo.dispose();
+      tickMat.dispose();
+      ringGeo.dispose();
+      ringMat.dispose();
+      incursionGeo.dispose();
+      incursionMat.dispose();
+      placeholderTex.dispose();
+      if (shardUniforms.uAtlas.value && shardUniforms.uAtlas.value !== placeholderTex) {
+        shardUniforms.uAtlas.value.dispose();
+      }
       renderer.dispose();
     };
   }, [committees, count, rows]);

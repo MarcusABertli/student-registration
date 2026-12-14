@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useSiteAssets } from "../hooks/useSiteAssets";
+import { useEffect, useRef, useState } from "react";
+import { useEventHeroMedia } from "../hooks/useEventHeroMedia";
 import { getEventVisualMeta, formatEventFee, formatEventTeamBadge } from "../data/eventsData";
-import { getLenisInstance, prefersReducedMotion } from "../utils/animations";
+import { prefersReducedMotion, scrollToTarget, setBgWaveOccluded, subscribeScroll } from "../utils/animations";
 
 const dayLabel = (day) =>
   day === 1
@@ -25,26 +25,7 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
   const reduced = prefersReducedMotion();
 
   const [active, setActive] = useState(0);
-  const assets = useSiteAssets();
-  const [embeddedPhotos, setEmbeddedPhotos] = useState([]);
-
-  useEffect(() => {
-    let mounted = true;
-    import("../assets/heroPhotos").then((m) => {
-      if (mounted) setEmbeddedPhotos(m.HERO_PHOTOS || []);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const photos = useMemo(
-    () =>
-      embeddedPhotos.map(
-        (fallback, i) => assets?.[`hero-photo-${String(i + 1).padStart(2, "0")}`] || fallback
-      ),
-    [embeddedPhotos, assets]
-  );
+  const { photos } = useEventHeroMedia();
 
   const scrollToEventIndex = (idx) => {
     const section = sectionRef.current;
@@ -55,13 +36,7 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
     const slice = 1 / events.length;
     const targetProgress = clamped === 0 ? slice * 0.45 : (clamped + 0.72) * slice;
     const targetY = sectionTop + targetProgress * total;
-
-    const lenis = getLenisInstance();
-    if (lenis && !reduced) {
-      lenis.scrollTo(targetY, { duration: 1.4 });
-    } else {
-      window.scrollTo({ top: targetY, behavior: reduced ? "auto" : "smooth" });
-    }
+    scrollToTarget(targetY, { duration: 1.25, immediate: reduced });
   };
 
   useEffect(() => {
@@ -82,7 +57,7 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
       setActive((prev) => (prev === leadingIdx ? prev : leadingIdx));
 
       if (railFillRef.current) {
-        railFillRef.current.style.height = `${clamp(progress, 0.03, 1) * 100}%`;
+        railFillRef.current.style.transform = `scaleY(${clamp(progress, 0.03, 1).toFixed(4)})`;
       }
 
       if (reduced) return;
@@ -135,42 +110,34 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
       }
     };
 
-    let targetProgress = 0;
-    let smoothProgress = 0;
+    let lastProgress = -1;
     let rafId = 0;
-    let needsRender = true;
 
-    const readScrollTarget = () => {
+    const syncProgress = (force = false) => {
+      rafId = 0;
       const section = sectionRef.current;
       if (!section) return;
       const total = section.offsetHeight - window.innerHeight;
       if (total <= 0) return;
       const rect = section.getBoundingClientRect();
-      targetProgress = clamp(-rect.top / total);
-      needsRender = true;
+      const coversViewport = rect.top <= 2 && rect.bottom >= window.innerHeight - 2;
+      setBgWaveOccluded("event-showcase", coversViewport);
+      const next = clamp(-rect.top / total);
+      if (!force && Math.abs(next - lastProgress) < 0.0001) return;
+      lastProgress = next;
+      applyProgress(next);
     };
 
-    const tick = () => {
-      rafId = requestAnimationFrame(tick);
-      if (document.hidden) return;
-      const diff = targetProgress - smoothProgress;
-      if (Math.abs(diff) > 0.00025) {
-        smoothProgress += diff * 0.14;
-        applyProgress(smoothProgress);
-        needsRender = true;
-      } else if (needsRender) {
-        smoothProgress = targetProgress;
-        applyProgress(smoothProgress);
-        needsRender = false;
+    const scheduleSync = () => {
+      if (!rafId && !document.hidden) {
+        rafId = requestAnimationFrame(() => syncProgress(false));
       }
     };
 
-    readScrollTarget();
-    smoothProgress = targetProgress;
-    applyProgress(smoothProgress);
-    rafId = requestAnimationFrame(tick);
-    window.addEventListener("scroll", readScrollTarget, { passive: true });
-    window.addEventListener("resize", readScrollTarget, { passive: true });
+    syncProgress(true);
+    const unsubScroll = subscribeScroll(scheduleSync);
+    const onResize = () => syncProgress(true);
+    window.addEventListener("resize", onResize, { passive: true });
 
     const onGotoEvent = (e) => {
       const targetEv = e?.detail?.event;
@@ -189,8 +156,9 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
     window.addEventListener("vibranze:showcase-goto", onGotoEvent);
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", readScrollTarget);
-      window.removeEventListener("resize", readScrollTarget);
+      setBgWaveOccluded("event-showcase", false);
+      unsubScroll();
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("vibranze:showcase-goto", onGotoEvent);
     };
   }, [events, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -325,8 +293,8 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
           <div className="h-32 w-[2px] overflow-hidden bg-[#9dffd6]/15">
             <div
               ref={railFillRef}
-              className="w-full bg-[#00ff9c] transition-all duration-150"
-              style={{ height: `${((active + 1) / events.length) * 100}%` }}
+              className="h-full w-full origin-top bg-[#00ff9c]"
+              style={{ transform: `scaleY(${((active + 1) / events.length).toFixed(4)})` }}
             />
           </div>
           <button

@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { getLenisInstance, prefersReducedMotion } from "../utils/animations";
+import {
+  getLenisInstance,
+  isBgWaveOccluded,
+  prefersReducedMotion,
+  subscribeBgWaveOcclusion,
+  subscribeScroll,
+} from "../utils/animations";
 
 const SIM_VS = `
   varying vec2 vUv;
@@ -493,23 +499,23 @@ function getEffectiveWaveOpacity(el) {
   return alpha;
 }
 
-function getWaveTextSignature(vw, vh) {
-  const modalOpen = Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
+function getWaveTextSignature(vw, vh, cachedNodes, modalOpen) {
   const fontsReady = !document.fonts || document.fonts.status === "loaded" ? "1" : "0";
-  const nodes = document.querySelectorAll("[data-wave-text]");
-  if (!nodes.length || modalOpen || fontsReady === "0") {
+  if (!cachedNodes.length || modalOpen || fontsReady === "0") {
     return `${vw}x${vh}:${modalOpen ? 1 : 0}:${fontsReady}:0`;
   }
-  let sig = `${vw}x${vh}:0:1:${nodes.length}`;
-  for (let i = 0; i < nodes.length; i += 1) {
-    const r = nodes[i].getBoundingClientRect();
-    const opStep = Math.round(getEffectiveWaveOpacity(nodes[i]) * 25);
-    sig += `|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)},${opStep}:${nodes[i].textContent}`;
+  let sig = `${vw}x${vh}:0:1:${cachedNodes.length}`;
+  for (let i = 0; i < cachedNodes.length; i += 1) {
+    const el = cachedNodes[i];
+    if (!el.isConnected) continue;
+    const r = el.getBoundingClientRect();
+    const opStep = Math.round(getEffectiveWaveOpacity(el) * 25);
+    sig += `|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)},${opStep}:${el.textContent}`;
   }
   return sig;
 }
 
-function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr) {
+function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr, cachedNodes, modalOpen) {
   if (!ctx) return false;
   const targetW = Math.max(1, Math.round(vw * dpr));
   const targetH = Math.max(1, Math.round(vh * dpr));
@@ -521,11 +527,9 @@ function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, targetW, targetH);
 
-  const modalOpen = Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
   const fontsReady = !document.fonts || document.fonts.status === "loaded";
-  const nodes = document.querySelectorAll("[data-wave-text]");
-  if (!nodes.length || modalOpen || !fontsReady) {
-    nodes.forEach((el) => {
+  if (!cachedNodes.length || modalOpen || !fontsReady) {
+    cachedNodes.forEach((el) => {
       if (el.dataset.waveActive) delete el.dataset.waveActive;
     });
     return false;
@@ -537,7 +541,8 @@ function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr) {
 
   let paintedAny = false;
 
-  nodes.forEach((el) => {
+  cachedNodes.forEach((el) => {
+    if (!el.isConnected) return;
     // Sample native DOM styles cleanly before hiding native ink with data-wave-active
     if (el.dataset.waveActive) delete el.dataset.waveActive;
     const cs = window.getComputedStyle(el);
@@ -600,7 +605,7 @@ function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr) {
         let fill;
         if (isWhiteWave) {
           fill = "#ffffff";
-        } else if (isMetallicTitle || el.classList.contains("doom-wave-stage-wordmark")) {
+        } else if (isMetallicTitle) {
           const grad = ctx.createLinearGradient(0, lr.top, 0, lr.top + lr.height);
           grad.addColorStop(0, "#ffffff");
           grad.addColorStop(0.54, "#9dffd6");
@@ -613,8 +618,8 @@ function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr) {
         ctx.save();
         ctx.globalAlpha = elAlpha;
         if (isReality) {
-          ctx.shadowColor = "rgba(0, 255, 156, 0.75)";
-          ctx.shadowBlur = 26;
+          ctx.shadowColor = "rgba(0, 255, 156, 0.55)";
+          ctx.shadowBlur = 8;
         }
         ctx.translate(lr.left, baselineY);
         if (scaleX !== 1) ctx.scale(scaleX, 1);
@@ -673,7 +678,7 @@ export default function ParticleScene() {
     }
 
     const baseDpr = Math.min(window.devicePixelRatio || 1, 1);
-    const textDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const textDpr = 1;
     bgRenderer.setPixelRatio(baseDpr);
     bgRenderer.setClearColor(0x010503, 1);
     bgRenderer.domElement.style.width = "100%";
@@ -783,6 +788,53 @@ export default function ParticleScene() {
     let prevScrollY = window.scrollY;
     let fallbackScrollVel = 0;
 
+    let cachedWaveNodes = Array.from(document.querySelectorAll("[data-wave-text]"));
+    let cachedModalOpen = Boolean(
+      document.querySelector('[role="dialog"], [aria-modal="true"]')
+    );
+    let waveDirtyUntil = performance.now() + 400;
+    let bgOccluded = isBgWaveOccluded();
+
+    const markWaveDirty = (ms = 240) => {
+      waveDirtyUntil = Math.max(waveDirtyUntil, performance.now() + ms);
+    };
+
+    const refreshWaveNodes = () => {
+      cachedWaveNodes = Array.from(document.querySelectorAll("[data-wave-text]"));
+      cachedModalOpen = Boolean(
+        document.querySelector('[role="dialog"], [aria-modal="true"]')
+      );
+      markWaveDirty(300);
+    };
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver((mutations) => {
+            let needRescan = false;
+            for (let i = 0; i < mutations.length; i += 1) {
+              if (mutations[i].type === "childList") {
+                needRescan = true;
+                break;
+              }
+            }
+            if (needRescan) {
+              refreshWaveNodes();
+            } else {
+              markWaveDirty(220);
+            }
+          })
+        : null;
+    if (mo && document.body) {
+      mo.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["style", "class", "role", "aria-modal", "data-wave-text"],
+      });
+    }
+
+    document.fonts?.ready?.then(() => markWaveDirty(300));
+
     const resize = () => {
       vw = Math.max(1, bgContainer.clientWidth || window.innerWidth);
       vh = Math.max(1, bgContainer.clientHeight || window.innerHeight);
@@ -799,6 +851,7 @@ export default function ParticleScene() {
         fgUniforms.uAspect.value = fgAspect;
         fgSim.resize(fgAspect);
       }
+      markWaveDirty(250);
     };
     resize();
 
@@ -814,10 +867,10 @@ export default function ParticleScene() {
       pointer.lastMoveAt = performance.now();
     };
 
-    const onScroll = () => {
-      const curY = window.scrollY;
-      fallbackScrollVel = (curY - prevScrollY) * 0.45;
-      prevScrollY = curY;
+    const onScrollUpdate = ({ scrollY }) => {
+      fallbackScrollVel = (scrollY - prevScrollY) * 0.45;
+      prevScrollY = scrollY;
+      markWaveDirty(220);
     };
 
     let pulseFrames = 0;
@@ -825,26 +878,41 @@ export default function ParticleScene() {
     const onWavePulse = () => {
       pulseFrames = 26;
       pointer.lastMoveAt = performance.now();
+      markWaveDirty(500);
     };
+
+    const unsubScroll = subscribeScroll(onScrollUpdate);
+    const unsubOcclusion = subscribeBgWaveOcclusion((occluded) => {
+      bgOccluded = occluded;
+      if (occluded && bgRenderer) {
+        bgContainer.style.visibility = "hidden";
+      } else if (bgRenderer) {
+        bgContainer.style.visibility = "visible";
+      }
+    });
 
     window.addEventListener("resize", resize, { passive: true });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("vb27:wave-pulse", onWavePulse);
 
     let rafId = 0;
+    let cancelled = false;
     let prevTime = performance.now();
     let ambientTimer = 0;
     let lastTextSig = "";
     let cachedHasText = false;
     let fgWasActive = false;
 
-    const tick = (now) => {
-      rafId = requestAnimationFrame(tick);
-      if (document.hidden) {
-        prevTime = now;
-        return;
+    const scheduleTick = () => {
+      if (!cancelled && !document.hidden && !rafId) {
+        rafId = requestAnimationFrame(tick);
       }
+    };
+
+    const tick = (now) => {
+      rafId = 0;
+      if (cancelled || document.hidden) return;
+      scheduleTick();
 
       const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) * 0.001));
       prevTime = now;
@@ -896,30 +964,42 @@ export default function ParticleScene() {
         : Math.min(Math.abs(scrollVel) * 0.01 + moveDist * 1.4 + (pulseFrames > 0 ? 0.11 : 0), 0.24);
       pointer.warp += (targetWarp - pointer.warp) * (1 - Math.exp(-10 * dt));
 
-      bgSim.resize(aspect);
-      bgSim.step(pointer.last, pointer.current, force);
-      bgUniforms.uRipple.value = bgSim.texture;
-      bgUniforms.uTime.value = pointer.flow;
-      bgUniforms.uAspect.value = aspect;
-      bgUniforms.uWarp.value = Math.max(0.035, pointer.warp);
-      bgUniforms.uWarpDrift.value = pointer.warpDrift;
-      bgRenderer.render(bgScene, bgCam);
+      if (!bgOccluded) {
+        bgSim.resize(aspect);
+        bgSim.step(pointer.last, pointer.current, force);
+        bgUniforms.uRipple.value = bgSim.texture;
+        bgUniforms.uTime.value = pointer.flow;
+        bgUniforms.uAspect.value = aspect;
+        bgUniforms.uWarp.value = Math.max(0.035, pointer.warp);
+        bgUniforms.uWarpDrift.value = pointer.warpDrift;
+        bgRenderer.render(bgScene, bgCam);
+      }
 
       if (fgRenderer && fgSim && fgUniforms) {
-        const curFgW = Math.max(1, fgContainer.clientWidth || vw);
-        const curFgH = Math.max(1, fgContainer.clientHeight || vh);
-        if (curFgW !== fgW || curFgH !== fgH) {
-          fgW = curFgW;
-          fgH = curFgH;
-          fgRenderer.setSize(fgW, fgH, false);
+        if (now <= waveDirtyUntil) {
+          const curFgW = Math.max(1, fgContainer.clientWidth || vw);
+          const curFgH = Math.max(1, fgContainer.clientHeight || vh);
+          if (curFgW !== fgW || curFgH !== fgH) {
+            fgW = curFgW;
+            fgH = curFgH;
+            fgRenderer.setSize(fgW, fgH, false);
+          }
+          const nextSig = getWaveTextSignature(fgW, fgH, cachedWaveNodes, cachedModalOpen);
+          if (nextSig !== lastTextSig) {
+            lastTextSig = nextSig;
+            cachedHasText = paintWaveTextOverlay(
+              textCanvas,
+              textCtx,
+              fgW,
+              fgH,
+              textDpr,
+              cachedWaveNodes,
+              cachedModalOpen
+            );
+            if (cachedHasText) textTexture.needsUpdate = true;
+          }
         }
-        const fgAspect = fgW / fgH;
-        const nextSig = getWaveTextSignature(fgW, fgH);
-        if (nextSig !== lastTextSig) {
-          lastTextSig = nextSig;
-          cachedHasText = paintWaveTextOverlay(textCanvas, textCtx, fgW, fgH, textDpr);
-          if (cachedHasText) textTexture.needsUpdate = true;
-        }
+        const fgAspect = fgW / Math.max(1, fgH);
         const targetTextOpacity = cachedHasText ? 1 : 0;
         pointer.textOpacity +=
           (targetTextOpacity - pointer.textOpacity) * (1 - Math.exp(-18 * dt));
@@ -943,10 +1023,30 @@ export default function ParticleScene() {
       pointer.last.copy(pointer.current);
     };
 
+    const onVisibilityChange = () => {
+      if (!document.hidden && !reduced) {
+        prevTime = performance.now();
+        markWaveDirty(250);
+        scheduleTick();
+      } else if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     if (reduced) {
       bgRenderer.render(bgScene, bgCam);
       if (fgRenderer && fgUniforms) {
-        const hasText = paintWaveTextOverlay(textCanvas, textCtx, fgW, fgH, textDpr);
+        const hasText = paintWaveTextOverlay(
+          textCanvas,
+          textCtx,
+          fgW,
+          fgH,
+          textDpr,
+          cachedWaveNodes,
+          cachedModalOpen
+        );
         if (hasText) textTexture.needsUpdate = true;
         fgUniforms.uTextOpacity.value = hasText ? 1 : 0;
         fgRenderer.render(fgScene, fgCam);
@@ -954,18 +1054,22 @@ export default function ParticleScene() {
     } else {
       bgSim.step(new THREE.Vector2(0.42, 0.5), new THREE.Vector2(0.58, 0.52), 0.26);
       fgSim?.step(new THREE.Vector2(0.42, 0.5), new THREE.Vector2(0.58, 0.52), 0.26);
-      rafId = requestAnimationFrame(tick);
+      scheduleTick();
     }
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(rafId);
+      mo?.disconnect();
+      unsubScroll();
+      unsubOcclusion();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       delete document.documentElement.dataset.crzWave;
       document.querySelectorAll("[data-wave-active]").forEach((el) => {
         delete el.dataset.waveActive;
       });
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("vb27:wave-pulse", onWavePulse);
       textTexture.dispose();
       bgSim.dispose();

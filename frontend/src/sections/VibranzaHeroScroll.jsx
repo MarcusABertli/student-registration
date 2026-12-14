@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FEST_CONFIG } from "../utils/festConfig";
+import { scrollToTarget, setBgWaveOccluded, subscribeScroll } from "../utils/animations";
 import {
   BG_FRAME_COUNT,
   CHAR_FRAME_COUNT,
   bgFrameSrc,
   charFrameSrc,
-  getCachedHeroFrames,
-  getHeroDrawableFrame,
-  preloadHeroExperienceAssets,
-  unsubscribeHeroPreload,
+  getHeroBgOnlyFrame,
+  getSynchronizedHeroFrames,
+  onHeroFrameReady,
+  preloadHeroEntryFrames,
   warmHeroBitmapWindow,
 } from "../utils/heroFramesLoader";
 
@@ -27,51 +28,51 @@ const REALITY_BEATS = [
     id: "beat-0",
     lines: ["REALITY IS UNRAVELING"],
     start: 0.0,
-    end: 0.068,
+    end: 0.056,
     holdStart: true,
     chroma: true,
   },
   {
     id: "beat-1",
     lines: ["THE RIFT OPENS"],
-    start: 0.056,
-    end: 0.128,
+    start: 0.046,
+    end: 0.106,
     glow: true,
   },
   {
     id: "beat-2",
     kicker: "I",
     lines: ["A NEW THREAT"],
-    start: 0.114,
-    end: 0.186,
+    start: 0.096,
+    end: 0.156,
   },
   {
     id: "beat-3",
     kicker: "II",
     lines: ["THE MULTIVERSE", "IS BREAKING"],
-    start: 0.172,
-    end: 0.244,
+    start: 0.146,
+    end: 0.208,
     multiline: true,
   },
   {
     id: "beat-4",
     kicker: "III",
     lines: ["THEY ARE COMING"],
-    start: 0.23,
-    end: 0.302,
+    start: 0.198,
+    end: 0.258,
   },
   {
     id: "beat-5",
     kicker: "IV",
     lines: ["ONLY LEGENDS REMAIN"],
-    start: 0.288,
-    end: 0.36,
+    start: 0.248,
+    end: 0.306,
   },
   {
     id: "beat-6",
     lines: ["THE END BEGINS"],
-    start: 0.346,
-    end: 0.415,
+    start: 0.296,
+    end: 0.345,
     metallic: true,
   },
 ];
@@ -194,8 +195,6 @@ function drawCoverDrawable(canvas, source, clearFirst = false) {
 export default function VibranzaHeroScroll({
   onExploreEvents,
   onChromeReveal,
-  skipOpeningBeats = false,
-  isActive = true,
 }) {
   const navigate = useNavigate();
   const sectionRef = useRef(null);
@@ -220,64 +219,38 @@ export default function VibranzaHeroScroll({
   const hudWrapRef = useRef(null);
   const orbitLayerRef = useRef(null);
   const orbitCardRefs = useRef([]);
+  const orbitVideoRefs = useRef([]);
+  const heroInViewRef = useRef(true);
 
-  const smoothProgressRef = useRef(skipOpeningBeats ? 0.58 : 0);
-  const targetProgressRef = useRef(skipOpeningBeats ? 0.58 : 0);
+  const lastPaintedProgressRef = useRef(-1);
   const chromeVisibleRef = useRef(null);
   const activeBeatRef = useRef(-1);
-  const lastDrawRef = useRef({ bgKey: "", charKey: "", finaleKey: "" });
-
-  const [ready, setReady] = useState(() => getCachedHeroFrames().completed);
-  const [loadPct, setLoadPct] = useState(ready ? 100 : 0);
+  const lastDrawRef = useRef({
+    syncIdx: -1,
+    bgKey: "",
+    charKey: "",
+    finaleKey: "",
+    exactDrawn: false,
+    finaleExact: false,
+  });
+  const prevFrameIdxRef = useRef(0);
+  const scrollDirRef = useRef(1);
+  const activeRenderStateRef = useRef({ heroReveal: 0, frameIdx: 0, morphT: 0 });
 
   const reduced =
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Sync externally preloaded frames or self-load when visited standalone
+  // Immediate progressive seed of Zone C entry + 2-frame keyframe spine (non-blocking)
   useEffect(() => {
-    const cached = getCachedHeroFrames();
-    if (cached.completed) {
-      warmHeroBitmapWindow(0);
-      setReady(true);
-      setLoadPct(100);
-      return undefined;
-    }
-
     if (reduced) return undefined;
-
-    let active = true;
-    const onProgress = (st) => {
-      if (active) setLoadPct(st.percent || 0);
-    };
-    preloadHeroExperienceAssets(onProgress).then(() => {
-      if (!active) return;
-      warmHeroBitmapWindow(0);
-      setLoadPct(100);
-      setReady(true);
-    });
-
-    return () => {
-      active = false;
-      unsubscribeHeroPreload(onProgress);
-    };
+    preloadHeroEntryFrames();
+    return undefined;
   }, [reduced]);
 
-  // If returning to Hero from another route (skipOpeningBeats), jump cleanly to illuminated Hero start
+  // 3D pointer parallax: lockstep across bgCanvas, lit charCanvas, pauses when offscreen or settled
   useEffect(() => {
-    if (!skipOpeningBeats || reduced || !isActive) return;
-    const section = sectionRef.current;
-    if (!section) return;
-    const total = Math.max(1, section.offsetHeight - window.innerHeight);
-    const targetY = window.scrollY + section.getBoundingClientRect().top + total * 0.58;
-    window.scrollTo({ top: targetY, behavior: "instant" });
-    smoothProgressRef.current = 0.58;
-    targetProgressRef.current = 0.58;
-  }, [skipOpeningBeats, reduced, isActive]);
-
-  // 3D pointer parallax: lockstep across bgCanvas, lit charCanvas, AND z-8 shadowCanvas so alignment stays pixel-tight!
-  useEffect(() => {
-    if (reduced || !isActive || typeof window === "undefined") return undefined;
+    if (reduced || typeof window === "undefined") return undefined;
     const finePointer = window.matchMedia("(pointer: fine)").matches;
     if (!finePointer) return undefined;
 
@@ -287,27 +260,10 @@ export default function VibranzaHeroScroll({
     const target = { x: 0, y: 0 };
     const current = { x: 0, y: 0 };
     let rafId = 0;
+    let inView = true;
+    let prevTime = performance.now();
 
-    const onPointerMove = (e) => {
-      const vw = window.innerWidth || 1;
-      const vh = window.innerHeight || 1;
-      const nx = (e.clientX / vw - 0.5) * 2;
-      const ny = (e.clientY / vh - 0.5) * 2;
-      target.x = clamp(nx, -1, 1);
-      target.y = clamp(ny, -1, 1);
-    };
-
-    const onPointerLeave = () => {
-      target.x = 0;
-      target.y = 0;
-    };
-
-    const animateDepth = () => {
-      current.x += (target.x - current.x) * 0.08;
-      current.y += (target.y - current.y) * 0.08;
-      const x = current.x;
-      const y = current.y;
-
+    const applyDepth = (x, y) => {
       const stageTransform = `translate3d(${(-x * 18).toFixed(2)}px, ${(-y * 12).toFixed(2)}px, -20px) rotateX(${(y * 2.4).toFixed(3)}deg) rotateY(${(-x * 3.1).toFixed(3)}deg) scale(1.085)`;
 
       if (bgDepthRef.current) {
@@ -333,33 +289,95 @@ export default function VibranzaHeroScroll({
       if (fgDepthRef.current) {
         fgDepthRef.current.style.transform = `translate3d(${(x * 14).toFixed(2)}px, ${(y * 9).toFixed(2)}px, 36px) rotateX(${(y * 1.1).toFixed(3)}deg) rotateY(${(-x * 1.4).toFixed(3)}deg)`;
       }
-
-      rafId = requestAnimationFrame(animateDepth);
     };
+
+    const animateDepth = (now) => {
+      rafId = 0;
+      if (!inView || document.hidden) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) * 0.001));
+      prevTime = now;
+
+      const alpha = 1 - Math.exp(-7.5 * dt);
+      current.x += (target.x - current.x) * alpha;
+      current.y += (target.y - current.y) * alpha;
+
+      const settled =
+        Math.abs(target.x - current.x) < 0.00025 &&
+        Math.abs(target.y - current.y) < 0.00025;
+      if (settled) {
+        current.x = target.x;
+        current.y = target.y;
+      }
+
+      applyDepth(current.x, current.y);
+      if (!settled) {
+        rafId = requestAnimationFrame(animateDepth);
+      }
+    };
+
+    const scheduleDepth = () => {
+      if (!rafId && inView && !document.hidden) {
+        prevTime = performance.now();
+        rafId = requestAnimationFrame(animateDepth);
+      }
+    };
+
+    const onPointerMove = (e) => {
+      const vw = window.innerWidth || 1;
+      const vh = window.innerHeight || 1;
+      target.x = clamp((e.clientX / vw - 0.5) * 2, -1, 1);
+      target.y = clamp((e.clientY / vh - 0.5) * 2, -1, 1);
+      scheduleDepth();
+    };
+
+    const onPointerLeave = () => {
+      target.x = 0;
+      target.y = 0;
+      scheduleDepth();
+    };
+
+    const io =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              inView = Boolean(entries[0]?.isIntersecting);
+              if (inView) scheduleDepth();
+            },
+            { threshold: 0 }
+          )
+        : null;
+    io?.observe(section);
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("mouseleave", onPointerLeave, { passive: true });
-    rafId = requestAnimationFrame(animateDepth);
 
     return () => {
       cancelAnimationFrame(rafId);
+      io?.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("mouseleave", onPointerLeave);
     };
-  }, [reduced, isActive]);
+  }, [reduced]);
+
+  const pauseOrbitVideos = () => {
+    orbitVideoRefs.current.forEach((v) => {
+      if (v && !v.paused) v.pause();
+    });
+  };
 
   const updateOrbitCards = (heroT) => {
     const layer = orbitLayerRef.current;
     if (!layer) return;
 
-    const fadeIn = clamp((heroT - 0.16) / 0.08);
-    const fadeOutAtDoomFace = clamp((0.64 - heroT) / 0.08);
+    const fadeIn = clamp((heroT - 0.12) / 0.08);
+    const fadeOutAtDoomFace = clamp((0.72 - heroT) / 0.09);
     const layerEnvelope = Math.min(fadeIn, fadeOutAtDoomFace);
 
     if (layerEnvelope <= 0.005) {
       layer.style.visibility = "hidden";
       layer.style.opacity = "0";
       layer.style.pointerEvents = "none";
+      pauseOrbitVideos();
       return;
     }
 
@@ -367,13 +385,14 @@ export default function VibranzaHeroScroll({
     layer.style.opacity = layerEnvelope.toFixed(3);
     layer.style.pointerEvents = layerEnvelope > 0.35 ? "auto" : "none";
 
-    const orbitT = clamp((heroT - 0.16) / 0.48);
+    const orbitT = clamp((heroT - 0.12) / 0.6);
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const isMobile = vw < 768;
     const radiusX = isMobile ? Math.min(vw * 0.4, 210) : Math.min(vw * 0.38, 560);
     const radiusY = isMobile ? Math.min(vh * 0.12, 85) : Math.min(vh * 0.14, 115);
     const count = ORBIT_DESTINATIONS.length;
+    const allowPlayback = heroInViewRef.current && !document.hidden;
 
     ORBIT_DESTINATIONS.forEach((_, idx) => {
       const card = orbitCardRefs.current[idx];
@@ -400,12 +419,22 @@ export default function VibranzaHeroScroll({
       card.style.zIndex = String(zIdx);
       card.style.setProperty("--glow", glow.toFixed(3));
       card.style.transform = `translate(-50%, -50%) perspective(1100px) translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0px) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+
+      const vid = orbitVideoRefs.current[idx];
+      if (vid) {
+        if (allowPlayback && opacity > 0.08) {
+          if (vid.preload === "none") vid.preload = "metadata";
+          if (vid.paused) vid.play().catch(() => {});
+        } else if (!vid.paused) {
+          vid.pause();
+        }
+      }
     });
   };
 
   // Unified 60fps Damped RAF Timeline Renderer (Reality Beats -> Pitch-Black Silhouette -> 151-Frame Hero)
   useEffect(() => {
-    if (reduced || !ready || !isActive) return undefined;
+    if (reduced) return undefined;
     const section = sectionRef.current;
     const bgCanvas = bgCanvasRef.current;
     const charCanvas = charCanvasRef.current;
@@ -413,21 +442,19 @@ export default function VibranzaHeroScroll({
     if (!section || !bgCanvas || !charCanvas) return undefined;
 
     let rafId = 0;
-    let needsFrame = true;
 
     const renderScene = (p) => {
       // Notify App/Home chrome visibility cleanly only on threshold crossings
-      const chromeOn = p >= 0.54;
+      const chromeOn = p >= 0.45;
       if (chromeVisibleRef.current !== chromeOn) {
         chromeVisibleRef.current = chromeOn;
         onChromeReveal?.(chromeOn);
       }
 
-      // 1) Dark Veil: subtle translucent darkness in Zone A (letting ParticleScene emerald wave glow)
-      //    -> solid pure pitch black (#000) in Zone B -> fades out as Hero frames illuminate in Zone C
+      // 1) Dark Veil: subtle translucent darkness in Zone A -> pure pitch black in Zone B -> fades out into Zone C
       if (darkVeilRef.current) {
-        const blackMix = smoothstep(0.36, 0.42, p);
-        const revealFade = 1 - smoothstep(0.552, 0.596, p);
+        const blackMix = smoothstep(0.3, 0.35, p);
+        const revealFade = 1 - smoothstep(0.452, 0.492, p);
         const veilAlpha = lerp(0.58, 1.0, blackMix) * revealFade;
         const r = Math.round(lerp(1, 0, blackMix));
         const g = Math.round(lerp(5, 0, blackMix));
@@ -439,7 +466,7 @@ export default function VibranzaHeroScroll({
 
       // 2) Zone A: Dark Reality Sequence Beats (wave-reactive green text)
       if (realityLayerRef.current) {
-        const realityEnvelope = 1 - smoothstep(0.395, 0.43, p);
+        const realityEnvelope = 1 - smoothstep(0.328, 0.355, p);
         realityLayerRef.current.style.visibility =
           realityEnvelope > 0.01 ? "visible" : "hidden";
 
@@ -480,24 +507,33 @@ export default function VibranzaHeroScroll({
 
       // 3) Zone B: Pitch-Black Large Bright Pure White Wave "VIBRANZA"
       if (whiteWaveRef.current) {
-        const waveIn = smoothstep(0.41, 0.45, p);
-        const waveOut = 1 - smoothstep(0.54, 0.572, p);
+        const waveIn = smoothstep(0.34, 0.375, p);
+        const waveOut = 1 - smoothstep(0.445, 0.478, p);
         const waveOp = Math.min(waveIn, waveOut);
-        const waveScale = lerp(0.95, 1.05, smoothstep(0.41, 0.56, p));
+        const waveScale = lerp(0.95, 1.05, smoothstep(0.34, 0.465, p));
         whiteWaveRef.current.style.visibility = waveOp > 0.01 ? "visible" : "hidden";
         whiteWaveRef.current.style.opacity = waveOp.toFixed(3);
-        whiteWaveRef.current.style.transform = `translate3d(0, ${lerp(18, -14, smoothstep(0.41, 0.56, p)).toFixed(1)}px, 0) scale(${waveScale.toFixed(4)})`;
+        whiteWaveRef.current.style.transform = `translate3d(0, ${lerp(18, -14, smoothstep(0.34, 0.465, p)).toFixed(1)}px, 0) scale(${waveScale.toFixed(4)})`;
       }
 
-      // 4) Zone C: Illuminated Hero (151 dual bg/char frames -> Smooth Comic-Ink Finale Morph into frame_0152.webp)
-      const heroReveal = smoothstep(0.545, 0.588, p);
-      const heroT = clamp((p - 0.56) / 0.44);
-      const scrubT = clamp(heroT / 0.91);
+      // 4) Zone C: Illuminated Hero (151 dual bg/char frames -> Comic-Ink Finale Morph into frame_0152.webp)
+      const heroReveal = smoothstep(0.448, 0.488, p);
+      const heroT = clamp((p - 0.46) / 0.54);
+      const scrubT = clamp(heroT / 0.9);
       const frameIdx = Math.min(CHAR_FRAME_COUNT - 1, Math.round(scrubT * (CHAR_FRAME_COUNT - 1)));
-      const morphT = smoothstep(0.905, 0.985, heroT);
+      const morphT = smoothstep(0.885, 0.985, heroT);
 
-      if (heroReveal > 0.01) {
-        warmHeroBitmapWindow(heroT > 0.85 ? BG_FRAME_COUNT - 1 : frameIdx);
+      if (frameIdx !== prevFrameIdxRef.current) {
+        scrollDirRef.current = frameIdx > prevFrameIdxRef.current ? 1 : -1;
+        prevFrameIdxRef.current = frameIdx;
+      }
+      activeRenderStateRef.current = { heroReveal, frameIdx, morphT };
+
+      if (p >= 0.2) {
+        warmHeroBitmapWindow(
+          heroT > 0.82 ? BG_FRAME_COUNT - 1 : frameIdx,
+          scrollDirRef.current
+        );
       }
 
       if (bgDepthRef.current) {
@@ -510,26 +546,38 @@ export default function VibranzaHeroScroll({
         glowDepthRef.current.style.opacity = heroReveal.toFixed(3);
       }
 
-      if (heroReveal > 0.008) {
-        const bgSource = getHeroDrawableFrame("bg", frameIdx);
-        const charSource = getHeroDrawableFrame("char", frameIdx);
-        const bgBmp = typeof ImageBitmap !== "undefined" && bgSource instanceof ImageBitmap;
-        const charBmp =
-          typeof ImageBitmap !== "undefined" && charSource instanceof ImageBitmap;
-        const sizeSig = `${window.innerWidth}x${window.innerHeight}`;
+      if (heroReveal <= 0.008) {
+        lastDrawRef.current.syncIdx = -1;
+      } else {
+        const needChar = morphT < 0.995;
+        const sync = getSynchronizedHeroFrames(
+          frameIdx,
+          lastDrawRef.current.syncIdx,
+          scrollDirRef.current,
+          needChar
+        );
+        lastDrawRef.current.exactDrawn = sync.exact;
 
-        const nextBgKey = `${frameIdx}:${bgBmp ? "bmp" : "img"}:${sizeSig}`;
-        if (lastDrawRef.current.bgKey !== nextBgKey) {
-          if (drawCoverDrawable(bgCanvas, bgSource, false)) {
-            lastDrawRef.current.bgKey = nextBgKey;
+        if (sync.resolvedIdx >= 0 && sync.bgSource) {
+          lastDrawRef.current.syncIdx = sync.resolvedIdx;
+          const sizeSig = `${window.innerWidth}x${window.innerHeight}`;
+          const bgBmp =
+            typeof ImageBitmap !== "undefined" && sync.bgSource instanceof ImageBitmap;
+          const nextBgKey = `${sync.resolvedIdx}:${bgBmp ? "bmp" : "img"}:${sizeSig}`;
+          if (lastDrawRef.current.bgKey !== nextBgKey) {
+            if (drawCoverDrawable(bgCanvas, sync.bgSource, false)) {
+              lastDrawRef.current.bgKey = nextBgKey;
+            }
           }
-        }
 
-        if (morphT < 0.995) {
-          const nextCharKey = `${frameIdx}:${charBmp ? "bmp" : "img"}:${sizeSig}`;
-          if (lastDrawRef.current.charKey !== nextCharKey) {
-            if (drawCoverDrawable(charCanvas, charSource, true)) {
-              lastDrawRef.current.charKey = nextCharKey;
+          if (needChar && sync.charSource) {
+            const charBmp =
+              typeof ImageBitmap !== "undefined" && sync.charSource instanceof ImageBitmap;
+            const nextCharKey = `${sync.resolvedIdx}:${charBmp ? "bmp" : "img"}:${sizeSig}`;
+            if (lastDrawRef.current.charKey !== nextCharKey) {
+              if (drawCoverDrawable(charCanvas, sync.charSource, true)) {
+                lastDrawRef.current.charKey = nextCharKey;
+              }
             }
           }
         }
@@ -543,13 +591,16 @@ export default function VibranzaHeroScroll({
 
         if (finaleVis) {
           const finaleIdx = BG_FRAME_COUNT - 1;
-          const finaleSource = getHeroDrawableFrame("bg", finaleIdx);
+          const finaleFrame = getHeroBgOnlyFrame(finaleIdx);
+          lastDrawRef.current.finaleExact = finaleFrame.exact;
           const fBmp =
-            typeof ImageBitmap !== "undefined" && finaleSource instanceof ImageBitmap;
-          const nextFinaleKey = `${finaleIdx}:${fBmp ? "bmp" : "img"}:${window.innerWidth}x${window.innerHeight}`;
-          if (lastDrawRef.current.finaleKey !== nextFinaleKey) {
-            if (drawCoverDrawable(finaleCanvas, finaleSource, false)) {
-              lastDrawRef.current.finaleKey = nextFinaleKey;
+            typeof ImageBitmap !== "undefined" && finaleFrame.source instanceof ImageBitmap;
+          if (finaleFrame.source) {
+            const nextFinaleKey = `${finaleFrame.resolvedIdx}:${fBmp ? "bmp" : "img"}:${window.innerWidth}x${window.innerHeight}`;
+            if (lastDrawRef.current.finaleKey !== nextFinaleKey) {
+              if (drawCoverDrawable(finaleCanvas, finaleFrame.source, false)) {
+                lastDrawRef.current.finaleKey = nextFinaleKey;
+              }
             }
           }
 
@@ -570,10 +621,10 @@ export default function VibranzaHeroScroll({
         }
       }
 
-      // Between-layer VIBRANZA cleanly illuminates behind lit Doom (0.56 -> 0.67) and recedes on close-up
+      // Between-layer VIBRANZA illuminates cleanly behind lit Doom and recedes smoothly
       if (betweenTitleRef.current) {
-        const btIn = smoothstep(0.56, 0.595, p);
-        const btOut = 1 - smoothstep(0.615, 0.675, p);
+        const btIn = smoothstep(0.46, 0.495, p);
+        const btOut = 1 - smoothstep(0.555, 0.625, p);
         const titleOp = Math.min(btIn, btOut);
         const px = Number(betweenTitleRef.current.dataset.parallaxX || 0);
         const py = Number(betweenTitleRef.current.dataset.parallaxY || 0);
@@ -596,7 +647,7 @@ export default function VibranzaHeroScroll({
         scrubFillRef.current.style.transform = `scaleX(${heroT.toFixed(4)})`;
       }
       if (ctaRef.current) {
-        const o = clamp((heroT - 0.84) / 0.11);
+        const o = clamp((heroT - 0.68) / 0.14);
         ctaRef.current.style.opacity = o.toFixed(3);
         ctaRef.current.style.transform = `translate3d(0, ${((1 - o) * 28).toFixed(1)}px, 0)`;
         ctaRef.current.style.pointerEvents = o > 0.5 ? "auto" : "none";
@@ -605,56 +656,93 @@ export default function VibranzaHeroScroll({
       updateOrbitCards(heroT);
     };
 
-    const syncTargetFromScroll = () => {
+    const syncAndRender = (force = false) => {
+      if (document.hidden) return;
       const rect = section.getBoundingClientRect();
       const total = section.offsetHeight - window.innerHeight;
-      if (total <= 0) return;
-      targetProgressRef.current = clamp(-rect.top / total);
-      needsFrame = true;
-    };
+      const p = total > 0 ? clamp(-rect.top / total) : 0;
 
-    const stepLoop = () => {
-      rafId = requestAnimationFrame(stepLoop);
-      if (document.hidden) return;
+      // Mark ParticleScene background occluded cleanly once Zone C opaque hero frames cover viewport
+      const coversViewport = rect.top <= 2 && rect.bottom >= window.innerHeight - 2;
+      setBgWaveOccluded("hero", coversViewport && p >= 0.5);
 
-      const diff = targetProgressRef.current - smoothProgressRef.current;
-      if (Math.abs(diff) > 0.00025) {
-        smoothProgressRef.current += diff * 0.14;
-        renderScene(smoothProgressRef.current);
-        needsFrame = true;
-      } else if (needsFrame) {
-        smoothProgressRef.current = targetProgressRef.current;
-        renderScene(smoothProgressRef.current);
-        needsFrame = false;
+      if (!force && Math.abs(p - lastPaintedProgressRef.current) < 0.0001) {
+        return;
       }
+      lastPaintedProgressRef.current = p;
+      renderScene(p);
     };
 
-    // Initial synchronous paint + start continuous damped RAF loop
-    syncTargetFromScroll();
-    smoothProgressRef.current = targetProgressRef.current;
-    renderScene(smoothProgressRef.current);
-    rafId = requestAnimationFrame(stepLoop);
+    // Initial synchronous paint right on entry (handles top, mid-page refresh, and hash anchors)
+    syncAndRender(true);
+
+    // Execute directly in authoritative scroll vsync stream (eliminates 1-frame tear behind Lenis)
+    const unsubScroll = subscribeScroll(() => syncAndRender(false));
+
+    const sectionIo =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            ([entry]) => {
+              heroInViewRef.current = Boolean(entry?.isIntersecting);
+              if (!heroInViewRef.current) {
+                pauseOrbitVideos();
+              } else {
+                updateOrbitCards(clamp((lastPaintedProgressRef.current - 0.46) / 0.54));
+              }
+            },
+            { threshold: 0 }
+          )
+        : null;
+    sectionIo?.observe(section);
+
+    const unsubFrameReady = onHeroFrameReady(({ kind, idx }) => {
+      const cur = activeRenderStateRef.current;
+      if (cur.heroReveal <= 0.008) return;
+      const isNeededFinale =
+        kind === "bg" && cur.morphT > 0.005 && idx === BG_FRAME_COUNT - 1;
+      if (
+        !lastDrawRef.current.exactDrawn ||
+        (isNeededFinale && !lastDrawRef.current.finaleExact) ||
+        Math.abs(idx - cur.frameIdx) <= 2
+      ) {
+        if (!rafId && !document.hidden) {
+          rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            syncAndRender(true);
+          });
+        }
+      }
+    });
 
     const onResize = () => {
-      lastDrawRef.current = { bgKey: "", charKey: "", finaleKey: "" };
-      syncTargetFromScroll();
+      lastDrawRef.current = {
+        syncIdx: -1,
+        bgKey: "",
+        charKey: "",
+        finaleKey: "",
+        exactDrawn: false,
+        finaleExact: false,
+      };
+      syncAndRender(true);
     };
-
-    window.addEventListener("scroll", syncTargetFromScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
 
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", syncTargetFromScroll);
+      sectionIo?.disconnect();
+      setBgWaveOccluded("hero", false);
+      pauseOrbitVideos();
+      unsubScroll();
+      unsubFrameReady();
       window.removeEventListener("resize", onResize);
     };
-  }, [ready, reduced, isActive, onChromeReveal]);
+  }, [reduced, onChromeReveal]);
 
   const handleOrbitCardClick = (item) => {
     if (item.sectionId) {
       const target = document.getElementById(item.sectionId);
       if (target) {
-        target.scrollIntoView({ behavior: "smooth" });
+        scrollToTarget(target, { duration: 1.0 });
         return;
       }
     }
@@ -691,7 +779,7 @@ export default function VibranzaHeroScroll({
         {/* Layer 1 (z-1): Background 151 Frames */}
         <div
           ref={bgDepthRef}
-          className="absolute inset-0 z-[1] will-change-transform,opacity"
+          className="absolute inset-0 z-[1] will-change-[transform,opacity]"
           style={{ transform: "scale(1.085)", opacity: 0 }}
         >
           <canvas
@@ -704,7 +792,7 @@ export default function VibranzaHeroScroll({
         {/* Layer 2 (z-2): Dynamic Emerald Rim Atmospheric Glow */}
         <div
           ref={glowDepthRef}
-          className="pointer-events-none absolute -inset-24 z-[2] will-change-transform,opacity"
+          className="pointer-events-none absolute -inset-24 z-[2] will-change-[transform,opacity]"
           style={{
             opacity: 0,
             background:
@@ -717,7 +805,7 @@ export default function VibranzaHeroScroll({
         {/* Layer 3 (z-3): Massive VIBRANZA Title Placed IN BETWEEN Background and Character */}
         <div
           ref={betweenTitleRef}
-          className="pointer-events-none absolute inset-0 z-[3] flex flex-col items-center justify-center px-4 text-center will-change-transform,opacity"
+          className="pointer-events-none absolute inset-0 z-[3] flex flex-col items-center justify-center px-4 text-center will-change-[transform,opacity]"
           style={{ paddingBottom: "8vh", visibility: "hidden", opacity: 0 }}
         >
           <HeroBetweenTitle />
@@ -726,7 +814,7 @@ export default function VibranzaHeroScroll({
         {/* Zone A / B Veil (z-4): Translucent Dark Cosmos in Zone A -> Pure Pitch Black (#000) in Zone B -> Dissolves for Hero */}
         <div
           ref={darkVeilRef}
-          className="pointer-events-none absolute inset-0 z-[4] will-change-opacity"
+          className="pointer-events-none absolute inset-0 z-[4] will-change-[opacity]"
           style={{ backgroundColor: "rgb(1, 5, 3)", opacity: 0.58 }}
           aria-hidden="true"
         />
@@ -734,7 +822,7 @@ export default function VibranzaHeroScroll({
         {/* Layer 4 (z-5): Illuminated Transparent Character WebP Frames Drawn OVER Between-VIBRANZA */}
         <div
           ref={charDepthRef}
-          className="pointer-events-none absolute inset-0 z-[5] will-change-transform,opacity"
+          className="pointer-events-none absolute inset-0 z-[5] will-change-[transform,opacity]"
           style={{ transform: "scale(1.085)", opacity: 0 }}
         >
           <canvas
@@ -753,14 +841,14 @@ export default function VibranzaHeroScroll({
         >
           <div
             ref={finaleLayerRef}
-            className="absolute inset-0 will-change-transform,opacity,filter"
+            className="absolute inset-0 will-change-[transform,opacity,filter]"
             style={{ visibility: "hidden", opacity: 0 }}
           >
             <canvas ref={finaleCanvasRef} className="vhero-canvas" />
           </div>
           <div
             ref={finalePulseRef}
-            className="pointer-events-none absolute top-[44%] left-1/2 h-[72vmin] w-[72vmin] rounded-full will-change-transform,opacity"
+            className="pointer-events-none absolute top-[44%] left-1/2 h-[72vmin] w-[72vmin] rounded-full will-change-[transform,opacity]"
             style={{
               opacity: 0,
               background:
@@ -815,22 +903,13 @@ export default function VibranzaHeroScroll({
         {/* Zone B (z-6 inside Stage 1 -> painted at z-7 by ParticleScene fgRef): Large Pure White Wave VIBRANZA */}
         <div
           ref={whiteWaveRef}
-          className="pointer-events-none absolute inset-0 z-[6] flex items-center justify-center px-4 text-center will-change-transform,opacity"
+          className="pointer-events-none absolute inset-0 z-[6] flex items-center justify-center px-4 text-center will-change-[transform,opacity]"
           style={{ paddingBottom: "8vh", visibility: "hidden", opacity: 0 }}
         >
           <h2 data-wave-text className="doom-white-wave-wordmark">
             VIBRANZA
           </h2>
         </div>
-
-        {!ready && (
-          <div className="vhero-loading z-[9]" role="status">
-            <span>VIBRANZA // DOOMSDAY 2027</span>
-            <div className="vhero-loading-bar">
-              <i style={{ width: `${loadPct}%` }} />
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Sticky Stage 2 Overlay (z-9): Orbiting Navigation Cards, Hero CTAs & Minimal HUD */}
@@ -863,14 +942,16 @@ export default function VibranzaHeroScroll({
                   className="absolute inset-0 h-full w-full object-cover"
                 />
                 <video
+                  ref={(el) => {
+                    orbitVideoRefs.current[idx] = el;
+                  }}
                   src={item.video}
                   poster={item.poster}
-                  autoPlay
                   muted
                   loop
                   playsInline
                   disablePictureInPicture
-                  preload="auto"
+                  preload="none"
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div

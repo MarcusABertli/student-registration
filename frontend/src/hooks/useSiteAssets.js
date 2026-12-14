@@ -1,27 +1,50 @@
 import { useEffect, useState } from "react";
 import { apiClient, resolveBackendAssetUrl } from "../api/client";
 
-/**
- * Site images/video uploaded through the Django admin (SiteMediaAsset).
- * Returns { key: url } — e.g. assets["hero-frame-01"], assets["hero-photo-01"].
- * Empty object until loaded / if the API is offline (callers fall back to
- * the bundled /public paths).
- */
-export function useSiteAssets() {
-  const [assets, setAssets] = useState(null);
-  useEffect(() => {
-    let active = true;
-    apiClient
+let cachedAssets = null;
+let inFlightAssetsPromise = null;
+
+function loadSiteAssetsOnce() {
+  if (cachedAssets) return Promise.resolve(cachedAssets);
+  if (!inFlightAssetsPromise) {
+    inFlightAssetsPromise = apiClient
       .get("/site-assets/")
       .then(({ data }) => {
-        if (!active || !data || typeof data !== "object") return;
         const resolved = {};
-        Object.entries(data).forEach(([key, url]) => {
-          resolved[key] = resolveBackendAssetUrl(url);
-        });
-        setAssets(resolved);
+        if (data && typeof data === "object") {
+          Object.entries(data).forEach(([key, url]) => {
+            resolved[key] = resolveBackendAssetUrl(url);
+          });
+        }
+        cachedAssets = resolved;
+        return resolved;
       })
-      .catch(() => { if (active) setAssets({}); });
+      .catch(() => {
+        cachedAssets = {};
+        return cachedAssets;
+      })
+      .finally(() => {
+        inFlightAssetsPromise = null;
+      });
+  }
+  return inFlightAssetsPromise;
+}
+
+/**
+ * Site images/video uploaded through the Django admin (SiteMediaAsset).
+ * Shares one cached fetch across the app and falls back to {} when offline.
+ */
+export function useSiteAssets() {
+  const [assets, setAssets] = useState(cachedAssets);
+  useEffect(() => {
+    if (cachedAssets) {
+      setAssets(cachedAssets);
+      return undefined;
+    }
+    let active = true;
+    loadSiteAssetsOnce().then((resolved) => {
+      if (active) setAssets(resolved);
+    });
     return () => {
       active = false;
     };

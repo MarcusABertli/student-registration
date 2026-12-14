@@ -4,7 +4,7 @@ import { LogOut, Menu, Search, Shield, Ticket, UserCheck, X } from "lucide-react
 import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
 import { useMusic } from "../context/MusicContext";
-import { getLenisInstance } from "../utils/animations";
+import { scrollToTarget, subscribeScroll } from "../utils/animations";
 
 const NAV_LINKS = [
   { label: "Overview", to: "/" },
@@ -38,33 +38,33 @@ export default function Navbar() {
   const { isPlaying, volume, setVolume, togglePlay } = useMusic();
 
   useEffect(() => {
-    const updateNavState = () => {
-      const y = window.scrollY;
-      setScrolled(y > 24);
+    const updateNavState = (scrollY) => {
+      const y = typeof scrollY === "number" ? scrollY : window.scrollY;
+      setScrolled((prev) => {
+        const next = y > 24;
+        return prev === next ? prev : next;
+      });
 
       if (!isHome) {
-        setPastHeroShowcase(y > 24);
+        setPastHeroShowcase((prev) => {
+          const next = y > 24;
+          return prev === next ? prev : next;
+        });
         return;
       }
 
       const eventsEl = document.getElementById("events");
       const showcaseEl = document.getElementById("event-showcase");
+      let nextPast = y > window.innerHeight * 0.85;
       if (eventsEl) {
-        setPastHeroShowcase(eventsEl.getBoundingClientRect().top <= 88);
+        nextPast = eventsEl.getBoundingClientRect().top <= 88;
       } else if (showcaseEl) {
-        setPastHeroShowcase(showcaseEl.getBoundingClientRect().bottom <= 88);
-      } else {
-        setPastHeroShowcase(y > window.innerHeight * 0.85);
+        nextPast = showcaseEl.getBoundingClientRect().bottom <= 88;
       }
+      setPastHeroShowcase((prev) => (prev === nextPast ? prev : nextPast));
     };
 
-    updateNavState();
-    window.addEventListener("scroll", updateNavState, { passive: true });
-    window.addEventListener("resize", updateNavState, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", updateNavState);
-      window.removeEventListener("resize", updateNavState);
-    };
+    return subscribeScroll(({ scrollY }) => updateNavState(scrollY));
   }, [isHome]);
 
   useEffect(() => {
@@ -97,9 +97,7 @@ export default function Navbar() {
     setMobileOpen(false);
     if (isHome && item.to === "/") {
       e.preventDefault();
-      const lenis = getLenisInstance();
-      if (lenis) lenis.scrollTo(0);
-      else window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollToTarget(0, { duration: 1.0 });
     }
   };
 

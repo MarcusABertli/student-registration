@@ -1124,30 +1124,6 @@ html[data-crz-wave="ready"] [data-wave-text] *::selection {
   50% { transform: translate(2px, -1px); }
 }
 
-.doom-reality-spark {
-  position: absolute;
-  border-radius: 999px;
-  background: radial-gradient(circle, #9dffd6 0%, #00ff9c 55%, transparent 100%);
-  opacity: 0.35;
-  animation: doomSparkFloat 4s ease-in-out infinite;
-}
-
-@keyframes doomSparkFloat {
-  0%, 100% { transform: translateY(0) scale(0.8); opacity: 0.16; }
-  50% { transform: translateY(-16px) scale(1.15); opacity: 0.58; }
-}
-
-.doom-wave-stage-wordmark {
-  font-family: "Orbitron", "REM", sans-serif;
-  font-size: clamp(3.6rem, 14.5vw, 13.5rem);
-  font-weight: 800;
-  line-height: 0.92;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-align: center;
-  color: #eafff6;
-}
-
 .doom-hero-between-wordmark {
   margin: 0;
   font-family: "Orbitron", "REM", sans-serif;
