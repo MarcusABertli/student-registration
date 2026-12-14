@@ -123,7 +123,7 @@ const WAVE_FS_SHARED = `
   }
 
   float mHeight(vec2 p, vec2 w, float t) {
-    return mFbm3(p + 1.9 * w + vec2(t * 0.11, -t * 0.07));
+    return mFbm2(p + 1.9 * w + vec2(t * 0.11, -t * 0.07));
   }
 
   // Doomsday obsidian titanium + toxic emerald highlight reflection environment
@@ -276,6 +276,24 @@ const WAVE_TEXT_FS = `
   }
 
   void main() {
+    vec2 tuv = vUv + vec2(0.0, uTextOffsetY);
+    // Early-out: most pixels have no letterform. One alpha sample first;
+    // noise + ripple work only runs on/near glyphs (big win on integrated GPUs).
+    float centerA = texture2D(uText, clamp(tuv, 0.0, 1.0)).a;
+    if (centerA * uTextOpacity < 0.004) {
+      // Halo taps: refraction can pull a glyph edge a few texels sideways.
+      float halo = max(
+        max(texture2D(uText, clamp(tuv + vec2(0.008, 0.0), 0.0, 1.0)).a,
+            texture2D(uText, clamp(tuv - vec2(0.008, 0.0), 0.0, 1.0)).a),
+        max(texture2D(uText, clamp(tuv + vec2(0.0, 0.008), 0.0, 1.0)).a,
+            texture2D(uText, clamp(tuv - vec2(0.0, 0.008), 0.0, 1.0)).a)
+      );
+      if (halo * uTextOpacity < 0.004) {
+        gl_FragColor = vec4(0.0);
+        return;
+      }
+    }
+
     vec2 scale = vec2(uAspect, 1.0) * 0.8;
     vec2 duv = vec2(0.004) / scale;
     vec3 raw = vec3(
@@ -294,7 +312,6 @@ const WAVE_TEXT_FS = `
     vec2 bend = slope * uTextRefract;
     vec2 melt = warp * 0.036;
 
-    vec2 tuv = vUv + vec2(0.0, uTextOffsetY);
     vec4 sr = texture2D(uText, clamp(tuv + bend * 1.65 + melt, 0.0, 1.0));
     vec4 sg = texture2D(uText, clamp(tuv + bend + melt * 0.72, 0.0, 1.0));
     vec4 sb = texture2D(uText, clamp(tuv + bend * 0.45 + melt * 0.5, 0.0, 1.0));
@@ -702,8 +719,30 @@ export default function ParticleScene() {
       fgRenderer = null;
     }
 
-    const baseDpr = Math.min(window.devicePixelRatio || 1, 1) * 0.5;
-    const textDpr = 0.75;
+    // Integrated GPUs share memory bandwidth with the CPU, so full-screen
+    // passes cost far more than on a discrete card. Detect and start low;
+    // the adaptive scaler below can still earn resolution back.
+    let gpuName = "";
+    try {
+      const gl = bgRenderer.getContext();
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      gpuName = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "") : "";
+    } catch {
+      gpuName = "";
+    }
+    const isMobileDevice =
+      typeof window !== "undefined" &&
+      window.innerWidth < 900 &&
+      window.matchMedia("(pointer: coarse)").matches;
+    const lowPowerGpu =
+      isMobileDevice ||
+      (/intel|iris|uhd|vega|radeon graphics|swiftshader|llvmpipe|apple|mali|adreno|powervr/i.test(
+        gpuName
+      ) &&
+        !/geforce|radeon rx|radeon pro|quadro/i.test(gpuName));
+    if (lowPowerGpu) document.documentElement.dataset.lowPowerGpu = "1";
+    const baseDpr = Math.min(window.devicePixelRatio || 1, 1) * (lowPowerGpu ? 0.35 : 0.5);
+    const textDpr = lowPowerGpu ? 0.5 : 0.75;
     bgRenderer.setPixelRatio(baseDpr);
     bgRenderer.setClearColor(0x010503, 1);
     bgRenderer.domElement.style.width = "100%";
@@ -832,7 +871,8 @@ export default function ParticleScene() {
     let cachedHasText = false;
     let fgWasActive = false;
     let pulseFrames = 0;
-    let bgScale = 0.5;
+    let bgScale = lowPowerGpu ? 0.35 : 0.5;
+    let lastBgRenderAt = 0;
     let frameEmaMs = 16;
     let lastScaleAt = performance.now();
     let scheduleTick = () => {};
@@ -1068,11 +1108,13 @@ export default function ParticleScene() {
       }
       // Adaptive background resolution: the mercury shader is soft, so trade
       // pixels for frame rate on weak GPUs and earn them back on strong ones.
-      if (!bgOccluded && now - lastScaleAt > 1500) {
+      if (!bgOccluded && now - lastScaleAt > 1000) {
         lastScaleAt = now;
+        const minScale = lowPowerGpu ? 0.25 : 0.35;
+        const maxScale = lowPowerGpu ? 0.45 : 0.65;
         let nextScale = bgScale;
-        if (frameEmaMs > 26 && bgScale > 0.35) nextScale = Math.max(0.35, bgScale - 0.1);
-        else if (frameEmaMs < 13 && bgScale < 0.65) nextScale = Math.min(0.65, bgScale + 0.05);
+        if (frameEmaMs > 22 && bgScale > minScale) nextScale = Math.max(minScale, bgScale - 0.05);
+        else if (frameEmaMs < 13 && bgScale < maxScale) nextScale = Math.min(maxScale, bgScale + 0.05);
         if (nextScale !== bgScale) {
           bgScale = nextScale;
           bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1) * bgScale);
@@ -1168,7 +1210,8 @@ export default function ParticleScene() {
         : Math.min(Math.abs(scrollVel) * 0.01 + moveDist * 1.4 + (pulseFrames > 0 ? 0.11 : 0), 0.24);
       pointer.warp += (targetWarp - pointer.warp) * (1 - Math.exp(-10 * dt));
 
-      if (!bgOccluded) {
+      if (!bgOccluded && (!lowPowerGpu || now - lastBgRenderAt >= 33)) {
+        lastBgRenderAt = now;
         bgSim.resize(aspect);
         bgSim.step(pointer.last, pointer.current, force);
         bgUniforms.uRipple.value = bgSim.texture;
@@ -1284,6 +1327,7 @@ export default function ParticleScene() {
       unsubOcclusion();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       delete document.documentElement.dataset.crzWave;
+      delete document.documentElement.dataset.lowPowerGpu;
       document.querySelectorAll("[data-wave-active]").forEach((el) => {
         delete el.dataset.waveActive;
       });

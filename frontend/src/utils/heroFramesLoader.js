@@ -3,11 +3,22 @@ export const CHAR_FRAME_COUNT = 151;
 
 const FRAME_CACHE_NAME = "vb27-hero-frames-v5";
 const ANCHOR_STEP = 4;
-const WINDOW_AHEAD = 14;
-const WINDOW_BEHIND = 6;
-const MAX_ACTIVE_FETCHES = 3;
+// Phones: smaller warm window, fewer parallel fetches, less RAM held in blobs.
+// The full 303-frame set is ~25 MB; mobile should only pull frames near the
+// current scroll position, not the whole keyframe spine up front.
+const IS_MOBILE =
+  typeof window !== "undefined" &&
+  window.innerWidth < 900 &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(pointer: coarse)").matches;
+const SAVE_DATA =
+  typeof navigator !== "undefined" && Boolean(navigator.connection?.saveData);
+const LIGHT_LOAD = IS_MOBILE || SAVE_DATA;
+const WINDOW_AHEAD = LIGHT_LOAD ? 8 : 14;
+const WINDOW_BEHIND = LIGHT_LOAD ? 4 : 6;
+const MAX_ACTIVE_FETCHES = LIGHT_LOAD ? 2 : 3;
 const MAX_ACTIVE_DECODES = 1;
-const MAX_RAM_BLOBS = 140;
+const MAX_RAM_BLOBS = LIGHT_LOAD ? 70 : 140;
 
 // 23 duplicate bg frame indices mapped canonically to their byte-identical twin file
 const BG_ALIAS_TO_CANONICAL = {
@@ -104,7 +115,7 @@ export function onHeroFrameReady(listener) {
 
 function getDecodeTargetWidth() {
   if (typeof window === "undefined") return 960;
-  return window.innerWidth <= 768 ? 576 : 960;
+  return window.innerWidth <= 768 ? 480 : 960;
 }
 
 async function decodeBitmapFromBlob(blob) {
@@ -385,7 +396,7 @@ export function warmHeroBitmapWindow(centerIdx, direction = 1) {
 
   // Keep finale morph frame hot near end of timeline
   pushWantedPair(list, seen, BG_FRAME_COUNT - 1);
-  appendGlobalKeyframeSpine(list, seen);
+  if (!LIGHT_LOAD) appendGlobalKeyframeSpine(list, seen);
 
   state.wantedOrder = list;
   pumpQueues();
@@ -410,7 +421,7 @@ export function preloadHeroEntryFrames() {
   pumpQueues();
 
   const scheduleSpine = () => {
-    if (state.warmStarted) return;
+    if (state.warmStarted || LIGHT_LOAD) return;
     const spineList = [];
     const spineSeen = new Set();
     for (let i = 0; i <= 8; i += 1) {

@@ -73,6 +73,7 @@
 }
 
 /* Cinematic Film Grain & Atmospheric Vignette */
+html[data-low-power-gpu="1"] .doom-film-grain { display: none; }
 .doom-film-grain {
   position: fixed;
   inset: 0;

@@ -167,7 +167,7 @@ function drawCoverDrawable(canvas, source, clearFirst = false) {
   if (!ctx) return false;
 
   // Cap DPR at 1.25 for crisp 60fps canvas blits while eliminating redundant full-res raster fill
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1);
   const w = canvas.clientWidth || window.innerWidth;
   const h = canvas.clientHeight || window.innerHeight;
   const targetW = Math.max(1, Math.round(w * dpr));
@@ -697,7 +697,7 @@ export default function VibranzaHeroScroll({
 
     // Pre-size Zone C canvases up front so entering Zone C mid-scroll never reallocates backing stores
     const syncCanvasDimensions = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1);
       [bgCanvas, charCanvas, finaleCanvas].forEach((cvs) => {
         if (!cvs) return;
         const w = cvs.clientWidth || window.innerWidth;
