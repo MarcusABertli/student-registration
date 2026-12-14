@@ -1,16 +1,38 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FEST_CONFIG } from "../utils/festConfig";
-import { prefersReducedMotion } from "../utils/animations";
+import { prefersReducedMotion, setBgWaveOccluded, subscribeScroll } from "../utils/animations";
 
 /**
  * Recreates the Avengers: Doomsday `.timeline-module` + `.cinematic-module` chapter beats.
  */
 export default function DoomsdayTimelineSection() {
   const reduced = prefersReducedMotion();
+  const sectionRef = useRef(null);
+
+  // Opaque section: pause the fixed wave background while it covers the viewport
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return undefined;
+    const sync = () => {
+      const rect = section.getBoundingClientRect();
+      setBgWaveOccluded(
+        "timeline",
+        rect.top <= 2 && rect.bottom >= window.innerHeight - 2
+      );
+    };
+    sync();
+    const unsub = subscribeScroll(sync);
+    return () => {
+      unsub();
+      setBgWaveOccluded("timeline", false);
+    };
+  }, []);
 
   return (
     <section
+      ref={sectionRef}
       id="timeline-showcase"
       className="relative w-full overflow-hidden bg-[#020503] py-28 sm:py-36"
       aria-label="Road to VIBRANZA 2027"

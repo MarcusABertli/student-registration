@@ -71,12 +71,12 @@ function wireNativeScrollFallback() {
   if (nativeScrollWired || typeof window === "undefined") return;
   nativeScrollWired = true;
   const onNativeScroll = () => {
-    if (nativeRafId) {
-      cancelAnimationFrame(nativeRafId);
+    if (nativeRafId) return;
+    nativeRafId = requestAnimationFrame(() => {
       nativeRafId = 0;
-    }
-    ScrollTrigger.update();
-    emitScrollSubscribers();
+      ScrollTrigger.update();
+      emitScrollSubscribers();
+    });
   };
   const onNativeResize = () => {
     if (!nativeRafId) {

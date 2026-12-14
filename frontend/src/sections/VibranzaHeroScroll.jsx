@@ -396,7 +396,18 @@ export default function VibranzaHeroScroll({
     const radiusY = isMobile ? Math.min(vh * 0.12, 85) : Math.min(vh * 0.14, 115);
     const count = ORBIT_DESTINATIONS.length;
     const allowPlayback = heroInViewRef.current && !document.hidden;
-    let startedVideoThisTick = false;
+    // Only the front-most orbit card plays video; the rest stay on posters.
+    let frontVideoIdx = -1;
+    let frontDepth = 0.58;
+    ORBIT_DESTINATIONS.forEach((_, idx) => {
+      const angleRad = (idx / count) * Math.PI * 2 + orbitT * Math.PI * 2.1;
+      const depth = (Math.cos(angleRad) + 1) * 0.5;
+      const opacity = clamp((Math.cos(angleRad) + 0.05) / 0.32) * layerEnvelope;
+      if (allowPlayback && opacity > 0.35 && depth > frontDepth) {
+        frontDepth = depth;
+        frontVideoIdx = idx;
+      }
+    });
 
     ORBIT_DESTINATIONS.forEach((_, idx) => {
       const card = orbitCardRefs.current[idx];
@@ -426,10 +437,9 @@ export default function VibranzaHeroScroll({
 
       const vid = orbitVideoRefs.current[idx];
       if (vid) {
-        const shouldPlayVideo = allowPlayback && opacity > 0.35 && depth > 0.58;
+        const shouldPlayVideo = idx === frontVideoIdx;
         if (shouldPlayVideo) {
-          if (vid.paused && !startedVideoThisTick) {
-            startedVideoThisTick = true;
+          if (vid.paused) {
             if (vid.preload === "none") vid.preload = "metadata";
             vid.play().catch(() => {});
           }
@@ -676,7 +686,7 @@ export default function VibranzaHeroScroll({
 
       // Mark ParticleScene background occluded cleanly during pitch-black Zone B and opaque Zone C
       const coversViewport = rect.top <= 2 && rect.bottom >= window.innerHeight - 2;
-      setBgWaveOccluded("hero", coversViewport && ((p >= 0.35 && p <= 0.451) || p >= 0.492));
+      setBgWaveOccluded("hero", coversViewport && p >= 0.35);
 
       if (!force && Math.abs(p - lastPaintedProgressRef.current) < 0.0001) {
         return;

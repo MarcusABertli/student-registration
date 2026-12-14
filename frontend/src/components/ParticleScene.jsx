@@ -246,6 +246,7 @@ const WAVE_TEXT_FS = `
   uniform float uEncode;
   uniform sampler2D uText;
   uniform float uTextOpacity;
+  uniform float uTextOffsetY;
   uniform float uTextRefract;
   uniform float uWarp;
   uniform float uWarpDrift;
@@ -293,9 +294,10 @@ const WAVE_TEXT_FS = `
     vec2 bend = slope * uTextRefract;
     vec2 melt = warp * 0.036;
 
-    vec4 sr = texture2D(uText, clamp(vUv + bend * 1.65 + melt, 0.0, 1.0));
-    vec4 sg = texture2D(uText, clamp(vUv + bend + melt * 0.72, 0.0, 1.0));
-    vec4 sb = texture2D(uText, clamp(vUv + bend * 0.45 + melt * 0.5, 0.0, 1.0));
+    vec2 tuv = vUv + vec2(0.0, uTextOffsetY);
+    vec4 sr = texture2D(uText, clamp(tuv + bend * 1.65 + melt, 0.0, 1.0));
+    vec4 sg = texture2D(uText, clamp(tuv + bend + melt * 0.72, 0.0, 1.0));
+    vec4 sb = texture2D(uText, clamp(tuv + bend * 0.45 + melt * 0.5, 0.0, 1.0));
 
     float r = sr.a;
     float g = sg.a;
@@ -515,8 +517,8 @@ function getWaveTextSignature(vw, vh, cachedNodes, modalOpen, visibleNodesSet = 
     if (!el.isConnected) continue;
     if (visibleNodesSet && !visibleNodesSet.has(el)) continue;
     const r = el.getBoundingClientRect();
-    const opStep = Math.round(getEffectiveWaveOpacity(el) * 25);
-    sig += `|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)},${opStep}:${el.textContent}`;
+    const opStep = Math.round(getEffectiveWaveOpacity(el) * 8);
+    sig += `|${Math.round(r.width)},${Math.round(r.height)},${opStep}:${el.textContent}`;
   }
   return sig;
 }
@@ -700,8 +702,8 @@ export default function ParticleScene() {
       fgRenderer = null;
     }
 
-    const baseDpr = Math.min(window.devicePixelRatio || 1, 1);
-    const textDpr = 1;
+    const baseDpr = Math.min(window.devicePixelRatio || 1, 1) * 0.5;
+    const textDpr = 0.75;
     bgRenderer.setPixelRatio(baseDpr);
     bgRenderer.setClearColor(0x010503, 1);
     bgRenderer.domElement.style.width = "100%";
@@ -782,6 +784,7 @@ export default function ParticleScene() {
           uEncode: { value: fgHalfFloatOk ? 0.0 : 1.0 },
           uText: { value: textTexture },
           uTextOpacity: { value: 0 },
+          uTextOffsetY: { value: 0 },
           uTextRefract: { value: 0.085 },
           uWarp: { value: 0 },
           uWarpDrift: { value: 0 },
@@ -824,9 +827,14 @@ export default function ParticleScene() {
     let prevTime = performance.now();
     let ambientTimer = 0;
     let lastTextSig = "";
+    let paintedScrollY = window.scrollY;
+    let lastSigAt = 0;
     let cachedHasText = false;
     let fgWasActive = false;
     let pulseFrames = 0;
+    let bgScale = 0.5;
+    let frameEmaMs = 16;
+    let lastScaleAt = performance.now();
     let scheduleTick = () => {};
 
     const markWaveDirty = (ms = 240) => {
@@ -909,6 +917,14 @@ export default function ParticleScene() {
             let needDirty = false;
             for (let i = 0; i < mutations.length; i += 1) {
               const m = mutations[i];
+              if (
+                m.target === bgContainer ||
+                m.target === fgContainer ||
+                bgContainer.contains(m.target) ||
+                fgContainer.contains(m.target)
+              ) {
+                continue;
+              }
               if (m.type === "childList") {
                 if (
                   nodeListHasWaveOrDialog(m.addedNodes) ||
@@ -1044,11 +1060,29 @@ export default function ParticleScene() {
         return;
       }
 
-      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) * 0.001));
+      const rawDtMs = now - prevTime;
+      const dt = Math.min(0.05, Math.max(0.001, rawDtMs * 0.001));
       prevTime = now;
+      if (rawDtMs > 0 && rawDtMs < 1000) {
+        frameEmaMs = frameEmaMs * 0.9 + rawDtMs * 0.1;
+      }
+      // Adaptive background resolution: the mercury shader is soft, so trade
+      // pixels for frame rate on weak GPUs and earn them back on strong ones.
+      if (!bgOccluded && now - lastScaleAt > 1500) {
+        lastScaleAt = now;
+        let nextScale = bgScale;
+        if (frameEmaMs > 26 && bgScale > 0.35) nextScale = Math.max(0.35, bgScale - 0.1);
+        else if (frameEmaMs < 13 && bgScale < 0.65) nextScale = Math.min(0.65, bgScale + 0.05);
+        if (nextScale !== bgScale) {
+          bgScale = nextScale;
+          bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1) * bgScale);
+          bgRenderer.setSize(vw, vh, false);
+        }
+      }
 
       let fgDirtyNow = false;
-      if (fgRenderer && fgSim && fgUniforms && now <= waveDirtyUntil) {
+      if (fgRenderer && fgSim && fgUniforms && now <= waveDirtyUntil && now - lastSigAt >= 50) {
+        lastSigAt = now;
         fgDirtyNow = true;
         const curFgW = Math.max(1, fgContainer.clientWidth || vw);
         const curFgH = Math.max(1, fgContainer.clientHeight || vh);
@@ -1077,6 +1111,7 @@ export default function ParticleScene() {
             waveIo ? visibleWaveSet : null
           );
           if (cachedHasText) textTexture.needsUpdate = true;
+          paintedScrollY = window.scrollY;
         }
       }
 
@@ -1089,7 +1124,7 @@ export default function ParticleScene() {
       const aspect = vw / Math.max(1, vh);
       const lenis = getLenisInstance();
       const scrollVel = lenis ? lenis.velocity : fallbackScrollVel;
-      fallbackScrollVel *= Math.exp(-8 * dt);
+      fallbackScrollVel *= Math.exp(-8 * Math.min(0.25, rawDtMs * 0.001));
 
       const scrollBoost = reduced ? 0 : Math.min(Math.abs(scrollVel) * 0.085, 3.0);
       pointer.flow += 0.6 * dt * ((reduced ? 0.15 : 1.0) + scrollBoost);
@@ -1157,6 +1192,7 @@ export default function ParticleScene() {
           fgUniforms.uRipple.value = fgSim.texture;
           fgUniforms.uAspect.value = fgAspect;
           fgUniforms.uTextOpacity.value = pointer.textOpacity;
+          fgUniforms.uTextOffsetY.value = -(window.scrollY - paintedScrollY) / Math.max(1, fgH);
           fgUniforms.uWarp.value = pointer.warp;
           fgUniforms.uWarpDrift.value = pointer.warpDrift;
           fgRenderer.render(fgScene, fgCam);
@@ -1179,9 +1215,10 @@ export default function ParticleScene() {
 
       const keepRunning =
         !bgOccluded ||
-        cachedHasText ||
-        pointer.textOpacity > 0.005 ||
-        (fgDirtyNow && now < waveDirtyUntil);
+        pulseFrames > 0 ||
+        now - pointer.lastMoveAt < 700 ||
+        Math.abs(fallbackScrollVel) > 0.4 ||
+        Math.abs(pointer.textOpacity - (cachedHasText ? 1 : 0)) > 0.01;
       if (keepRunning) {
         scheduleTick();
       } else {
