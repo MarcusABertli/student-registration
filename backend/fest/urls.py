@@ -14,7 +14,6 @@ from .views import (
     TicketDetailView,
     TicketPdfDownloadView,
 )
-from .views_assets import SiteMediaAssetListView
 from .views_attendance import (
     AttendanceListView,
     MarkAttendanceView,
@@ -56,7 +55,6 @@ from .views_dashboard import (
 
 urlpatterns = [
     path("health/", HealthCheckView.as_view(), name="health-check"),
-    path("site-assets/", SiteMediaAssetListView.as_view(), name="site-assets"),
     path("site-config/", SiteConfigAndVisibilityView.as_view(), name="site-config"),
     path("visibility/", SiteConfigAndVisibilityView.as_view(), name="visibility-config"),
     # Authentication & Participant Profiles

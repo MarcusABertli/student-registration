@@ -38,7 +38,6 @@ class Command(BaseCommand):
             TeamStanding.objects.create(
                 day=TeamStanding.DAY_ONE,
                 team_name=item["team_name"],
-                college_name="",
                 wins=item["wins"],
                 points=item["points"],
                 matches_played=item["matches_played"],
@@ -49,7 +48,6 @@ class Command(BaseCommand):
             TeamStanding.objects.create(
                 day=TeamStanding.DAY_TWO,
                 team_name=item["team_name"],
-                college_name="",
                 wins=item["wins"],
                 points=item["points"],
                 matches_played=item["matches_played"],

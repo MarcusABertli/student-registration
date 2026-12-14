@@ -62,8 +62,8 @@ class BearerTokenAuthentication(authentication.BaseAuthentication):
         if not token_obj.user.is_active:
             raise exceptions.AuthenticationFailed("Account is deactivated.")
 
-        profile = getattr(token_obj.user, "profile", None)
-        if profile and not profile.is_active:
+        staff_profile = getattr(token_obj.user, "staff_profile", None)
+        if staff_profile and not staff_profile.is_active:
             raise exceptions.AuthenticationFailed("Account role access is suspended.")
 
         now = timezone.now()

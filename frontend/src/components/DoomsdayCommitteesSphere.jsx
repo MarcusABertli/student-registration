@@ -417,6 +417,29 @@ export default function DoomsdayCommitteesSphere({
 
   const [hoveredInfo, setHoveredInfo] = useState(null);
   const [webglReady, setWebglReady] = useState(true);
+  const [nearViewport, setNearViewport] = useState(
+    () => typeof IntersectionObserver === "undefined"
+  );
+
+  useEffect(() => {
+    if (nearViewport) return undefined;
+    const stage = stageRef.current;
+    if (!stage || typeof IntersectionObserver === "undefined") {
+      setNearViewport(true);
+      return undefined;
+    }
+    const preIo = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setNearViewport(true);
+          preIo.disconnect();
+        }
+      },
+      { rootMargin: "1200px 0px" }
+    );
+    preIo.observe(stage);
+    return () => preIo.disconnect();
+  }, [nearViewport]);
 
   useEffect(() => {
     interactiveRef.current = interactive;
@@ -457,6 +480,7 @@ export default function DoomsdayCommitteesSphere({
   }, [selectedIdx]);
 
   useEffect(() => {
+    if (!nearViewport) return undefined;
     const canvas = canvasRef.current;
     const stage = stageRef.current;
     if (!canvas || !stage || !count) return undefined;
@@ -1097,7 +1121,7 @@ export default function DoomsdayCommitteesSphere({
       }
       renderer.dispose();
     };
-  }, [committees, count, rows]);
+  }, [nearViewport, committees, count, rows]);
 
   if (!webglReady) {
     return null;

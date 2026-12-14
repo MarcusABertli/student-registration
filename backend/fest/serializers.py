@@ -11,7 +11,6 @@ from .models import (
     Registration,
     SiteConfiguration,
     Sponsor,
-    Staff,
     TeamMatch,
     TeamStanding,
 )
@@ -37,6 +36,8 @@ class FlexibleJSONField(serializers.JSONField):
 
 
 class ParticipantSerializer(serializers.ModelSerializer):
+    id_card_url = serializers.SerializerMethodField()
+
     class Meta:
         model = Participant
         fields = [
@@ -52,11 +53,18 @@ class ParticipantSerializer(serializers.ModelSerializer):
             "semester",
             "institution_name",
             "class_course_dept",
+            "id_card_url",
             "email_verified",
             "auth_provider",
             "created_at",
         ]
         read_only_fields = ["id", "email", "email_verified", "auth_provider", "created_at"]
+
+    def get_id_card_url(self, obj):
+        if not obj.id_card:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.id_card.url) if request else obj.id_card.url
 
 
 class ParticipantRegistrationPayloadSerializer(serializers.Serializer):
@@ -109,6 +117,7 @@ class EventSerializer(serializers.ModelSerializer):
     upi_name = serializers.SerializerMethodField()
     is_active = serializers.BooleanField(source="is_visible", read_only=True)
     registration_mode = serializers.CharField(read_only=True)
+    audience_mode = serializers.CharField(read_only=True)
 
     class Meta:
         model = Event
@@ -122,15 +131,13 @@ class EventSerializer(serializers.ModelSerializer):
             "category",
             "program_group",
             "day",
+            "audience_mode",
             "event_date",
             "date_display",
-            "start_time",
-            "end_time",
             "time",
             "venue",
             "poster",
             "registration_fee",
-            "fee_basis",
             "fee_note",
             "prize_pool",
             "prize_breakdown",
@@ -160,8 +167,6 @@ class EventSerializer(serializers.ModelSerializer):
             "spot_registration",
             "student_coordinators",
             "faculty_coordinators",
-            "registration_open_date",
-            "registration_close_date",
             "is_registration_open",
         ]
 
@@ -194,6 +199,7 @@ class RegistrationTicketSerializer(serializers.ModelSerializer):
     event = EventSerializer(read_only=True)
     participant = ParticipantSerializer(read_only=True)
     qr_code_url = serializers.SerializerMethodField()
+    id_card_url = serializers.SerializerMethodField()
     checked_in_by_name = serializers.SerializerMethodField()
     # Compatibility aliases for frontend
     participation_type = serializers.CharField(read_only=True)
@@ -209,6 +215,7 @@ class RegistrationTicketSerializer(serializers.ModelSerializer):
             "ticket_id",
             "qr_token",
             "qr_code_url",
+            "id_card_url",
             "event",
             "participant",
             "registration_type",
@@ -247,6 +254,12 @@ class RegistrationTicketSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         return request.build_absolute_uri(obj.qr_code.url) if request else obj.qr_code.url
 
+    def get_id_card_url(self, obj):
+        if not obj.id_card:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.id_card.url) if request else obj.id_card.url
+
     def get_checked_in_by_name(self, obj):
         if not obj.checked_in_by:
             return None
@@ -258,11 +271,15 @@ class RegistrationCreateSerializer(serializers.ModelSerializer):
     participants_data = FlexibleJSONField(required=False, write_only=True)
     participation_type = serializers.CharField(required=False, write_only=True)
     transaction_id = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    category = serializers.ChoiceField(
+        choices=Participant.CATEGORY_CHOICES, required=False, write_only=True
+    )
 
     class Meta:
         model = Registration
         fields = [
             "event",
+            "category",
             "registration_type",
             "participation_type",
             "institution_name",
@@ -330,9 +347,88 @@ class RegistrationCreateSerializer(serializers.ModelSerializer):
                     {"team_size": f"Team size must be between {event.min_team_size} and {event.max_team_size}."}
                 )
 
-        # Duplicate prevention
+        # Day 1 events are free: strip payment requirements/fields cleanly
+        if event.day == Event.DAY_ONE:
+            attrs["payment_reference"] = ""
+            attrs["payment_screenshot"] = None
+
+        # Duplicate prevention, School/College strict eligibility, & profile completeness
         request = self.context.get("request")
-        participant = getattr(request.user, "participant_profile", None) if request and request.user.is_authenticated else None
+        participant = self.context.get("participant") or (
+            getattr(request.user, "participant_profile", None)
+            if request and request.user.is_authenticated
+            else None
+        )
+        audience_mode = event.audience_mode
+        submitted_cat = str(attrs.get("category") or "").strip().upper()
+        is_spot = bool(self.context.get("is_spot"))
+
+        if participant and not is_spot:
+            if audience_mode == Participant.CATEGORY_SCHOOL and participant.category != Participant.CATEGORY_SCHOOL:
+                raise serializers.ValidationError(
+                    {"event": "College students cannot register for School-level events."}
+                )
+            if audience_mode == Participant.CATEGORY_COLLEGE and participant.category != Participant.CATEGORY_COLLEGE:
+                raise serializers.ValidationError(
+                    {"event": "School students cannot register for College-level events."}
+                )
+            if submitted_cat and submitted_cat != participant.category:
+                raise serializers.ValidationError(
+                    {"category": "Student category (School / College) must match your registered account."}
+                )
+            category = participant.category
+        else:
+            category = (
+                submitted_cat
+                or (
+                    Participant.CATEGORY_SCHOOL
+                    if audience_mode == Participant.CATEGORY_SCHOOL
+                    else (participant.category if participant else Participant.CATEGORY_COLLEGE)
+                )
+            )
+            if audience_mode == Participant.CATEGORY_SCHOOL and category != Participant.CATEGORY_SCHOOL:
+                raise serializers.ValidationError(
+                    {"event": "College students cannot register for School-level events."}
+                )
+            if audience_mode == Participant.CATEGORY_COLLEGE and category != Participant.CATEGORY_COLLEGE:
+                raise serializers.ValidationError(
+                    {"event": "School students cannot register for College-level events."}
+                )
+
+        leader_name = str(attrs.get("leader_name") or (participant.full_name if participant else "")).strip()
+        if (
+            participant
+            and not is_spot
+            and participant.full_name
+            and leader_name
+            and leader_name.lower() != participant.full_name.strip().lower()
+        ):
+            raise serializers.ValidationError(
+                {"leader_name": "Registration name must match your registered account name."}
+            )
+        leader_whatsapp = str(attrs.get("leader_whatsapp") or (participant.whatsapp_number if participant else "")).strip()
+        institution_name = str(attrs.get("institution_name") or (participant.institution_name if participant else "")).strip()
+        class_course_dept = str(attrs.get("class_course_dept") or (participant.class_course_dept if participant else "")).strip()
+        semester = str(attrs.get("semester") or (participant.semester if participant else "")).strip()
+        if category == Participant.CATEGORY_SCHOOL:
+            semester = ""
+        attrs["leader_name"] = leader_name
+        attrs["leader_whatsapp"] = leader_whatsapp
+        attrs["institution_name"] = institution_name
+        attrs["class_course_dept"] = class_course_dept
+        attrs["semester"] = semester
+        attrs["category"] = category
+
+        if not self.context.get("is_spot"):
+            if not leader_name:
+                raise serializers.ValidationError({"leader_name": "Full name is required."})
+            wa_digits = "".join(ch for ch in leader_whatsapp if ch.isdigit())
+            if len(wa_digits) < 10 or len(wa_digits) > 15:
+                raise serializers.ValidationError({"leader_whatsapp": "Valid 10-15 digit WhatsApp number is required."})
+            if not institution_name:
+                inst_label = "School name" if category == Participant.CATEGORY_SCHOOL else "College name"
+                raise serializers.ValidationError({"institution_name": f"{inst_label} is required."})
+
         leader_email = _normalize_email(attrs.get("leader_email") or (participant.email if participant else ""))
         attrs["leader_email"] = leader_email
 
@@ -355,36 +451,6 @@ class DashboardRegistrationSerializer(RegistrationTicketSerializer):
             "deleted_at",
             "deletion_reason",
         ]
-
-
-class StaffSerializer(serializers.ModelSerializer):
-    username = serializers.CharField(source="user.username", read_only=True)
-    assigned_event_ids = serializers.PrimaryKeyRelatedField(
-        source="assigned_events",
-        queryset=Event.objects.all(),
-        many=True,
-        required=False,
-    )
-
-    class Meta:
-        model = Staff
-        fields = [
-            "id",
-            "user",
-            "username",
-            "full_name",
-            "email",
-            "phone_number",
-            "department",
-            "role",
-            "assigned_event_ids",
-            "committee_name",
-            "is_active",
-            "can_spot_register",
-            "can_mark_winners",
-            "created_at",
-        ]
-        read_only_fields = ["id", "created_at"]
 
 
 class GalleryImageSerializer(serializers.ModelSerializer):
@@ -417,53 +483,6 @@ class GalleryImageSerializer(serializers.ModelSerializer):
             return None
         request = self.context.get("request")
         return request.build_absolute_uri(obj.image.url) if request else obj.image.url
-
-    def get_event_name(self, obj):
-        if not obj.event:
-            return None
-        return obj.event.title or obj.event.event_name
-
-
-class TeamMatchSerializer(serializers.ModelSerializer):
-    team_a_logo_url = serializers.SerializerMethodField()
-    team_b_logo_url = serializers.SerializerMethodField()
-    event_name = serializers.SerializerMethodField()
-
-    class Meta:
-        model = TeamMatch
-        fields = [
-            "id",
-            "day",
-            "event",
-            "event_name",
-            "competition_name",
-            "match_label",
-            "team_a_name",
-            "team_a_logo",
-            "team_a_logo_url",
-            "team_a_score",
-            "team_b_name",
-            "team_b_logo",
-            "team_b_logo_url",
-            "team_b_score",
-            "status",
-            "match_time",
-            "is_published",
-            "display_order",
-            "updated_at",
-        ]
-
-    def get_team_a_logo_url(self, obj):
-        if not obj.team_a_logo:
-            return None
-        request = self.context.get("request")
-        return request.build_absolute_uri(obj.team_a_logo.url) if request else obj.team_a_logo.url
-
-    def get_team_b_logo_url(self, obj):
-        if not obj.team_b_logo:
-            return None
-        request = self.context.get("request")
-        return request.build_absolute_uri(obj.team_b_logo.url) if request else obj.team_b_logo.url
 
     def get_event_name(self, obj):
         if not obj.event:
@@ -553,7 +572,6 @@ class TeamStandingSerializer(serializers.ModelSerializer):
             "id",
             "day",
             "team_name",
-            "college_name",
             "logo",
             "logo_url",
             "wins",

@@ -24,7 +24,7 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Site media is uploaded via Django admin (SiteMediaAsset), not committed
+# Local large media packs (never committed)
 frontend/public/hero-frames/
 frontend/public/heroes/
 frontend/public/video/

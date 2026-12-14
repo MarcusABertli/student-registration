@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FEST_CONFIG } from "../utils/festConfig";
-import { scrollToTarget, setBgWaveOccluded, subscribeScroll } from "../utils/animations";
+import { setBgWaveOccluded, subscribeScroll } from "../utils/animations";
 import {
   BG_FRAME_COUNT,
   CHAR_FRAME_COUNT,
@@ -86,7 +86,6 @@ const ORBIT_DESTINATIONS = [
     video: "https://avengers-doomsday-xi.vercel.app/videos/char-doom.mp4",
     poster: "https://avengers-doomsday-xi.vercel.app/videos/char-doom-poster.jpg",
     fallbackImg: "/images/fest/event-robotics.webp",
-    sectionId: "event-showcase",
     to: "/events",
   },
   {
@@ -97,7 +96,6 @@ const ORBIT_DESTINATIONS = [
     video: "https://avengers-doomsday-xi.vercel.app/videos/char-blackpanther.mp4",
     poster: "https://avengers-doomsday-xi.vercel.app/videos/char-blackpanther-poster.jpg",
     fallbackImg: "/images/fest/event-cultural.webp",
-    sectionId: "gallery-archive",
     to: "/gallery",
   },
   {
@@ -108,7 +106,6 @@ const ORBIT_DESTINATIONS = [
     video: "https://avengers-doomsday-xi.vercel.app/videos/char-cyclops.mp4",
     poster: "https://avengers-doomsday-xi.vercel.app/videos/char-cyclops-poster.jpg",
     fallbackImg: "/images/campus/christ-college-main.jpg",
-    sectionId: "team",
     to: "/team",
   },
   {
@@ -377,6 +374,12 @@ export default function VibranzaHeroScroll({
       layer.style.visibility = "hidden";
       layer.style.opacity = "0";
       layer.style.pointerEvents = "none";
+      orbitCardRefs.current.forEach((card) => {
+        if (card) {
+          card.style.visibility = "hidden";
+          card.style.pointerEvents = "none";
+        }
+      });
       pauseOrbitVideos();
       return;
     }
@@ -393,6 +396,7 @@ export default function VibranzaHeroScroll({
     const radiusY = isMobile ? Math.min(vh * 0.12, 85) : Math.min(vh * 0.14, 115);
     const count = ORBIT_DESTINATIONS.length;
     const allowPlayback = heroInViewRef.current && !document.hidden;
+    let startedVideoThisTick = false;
 
     ORBIT_DESTINATIONS.forEach((_, idx) => {
       const card = orbitCardRefs.current[idx];
@@ -422,9 +426,13 @@ export default function VibranzaHeroScroll({
 
       const vid = orbitVideoRefs.current[idx];
       if (vid) {
-        if (allowPlayback && opacity > 0.08) {
-          if (vid.preload === "none") vid.preload = "metadata";
-          if (vid.paused) vid.play().catch(() => {});
+        const shouldPlayVideo = allowPlayback && opacity > 0.35 && depth > 0.58;
+        if (shouldPlayVideo) {
+          if (vid.paused && !startedVideoThisTick) {
+            startedVideoThisTick = true;
+            if (vid.preload === "none") vid.preload = "metadata";
+            vid.play().catch(() => {});
+          }
         } else if (!vid.paused) {
           vid.pause();
         }
@@ -537,12 +545,16 @@ export default function VibranzaHeroScroll({
       }
 
       if (bgDepthRef.current) {
+        bgDepthRef.current.style.visibility = heroReveal > 0.008 ? "visible" : "hidden";
         bgDepthRef.current.style.opacity = heroReveal.toFixed(3);
       }
       if (charDepthRef.current) {
-        charDepthRef.current.style.opacity = (heroReveal * (1 - morphT)).toFixed(3);
+        const charOp = heroReveal * (1 - morphT);
+        charDepthRef.current.style.visibility = charOp > 0.008 ? "visible" : "hidden";
+        charDepthRef.current.style.opacity = charOp.toFixed(3);
       }
       if (glowDepthRef.current) {
+        glowDepthRef.current.style.visibility = heroReveal > 0.008 ? "visible" : "hidden";
         glowDepthRef.current.style.opacity = heroReveal.toFixed(3);
       }
 
@@ -662,9 +674,9 @@ export default function VibranzaHeroScroll({
       const total = section.offsetHeight - window.innerHeight;
       const p = total > 0 ? clamp(-rect.top / total) : 0;
 
-      // Mark ParticleScene background occluded cleanly once Zone C opaque hero frames cover viewport
+      // Mark ParticleScene background occluded cleanly during pitch-black Zone B and opaque Zone C
       const coversViewport = rect.top <= 2 && rect.bottom >= window.innerHeight - 2;
-      setBgWaveOccluded("hero", coversViewport && p >= 0.5);
+      setBgWaveOccluded("hero", coversViewport && ((p >= 0.35 && p <= 0.451) || p >= 0.492));
 
       if (!force && Math.abs(p - lastPaintedProgressRef.current) < 0.0001) {
         return;
@@ -672,6 +684,23 @@ export default function VibranzaHeroScroll({
       lastPaintedProgressRef.current = p;
       renderScene(p);
     };
+
+    // Pre-size Zone C canvases up front so entering Zone C mid-scroll never reallocates backing stores
+    const syncCanvasDimensions = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      [bgCanvas, charCanvas, finaleCanvas].forEach((cvs) => {
+        if (!cvs) return;
+        const w = cvs.clientWidth || window.innerWidth;
+        const h = cvs.clientHeight || window.innerHeight;
+        const tw = Math.max(1, Math.round(w * dpr));
+        const th = Math.max(1, Math.round(h * dpr));
+        if (cvs.width !== tw || cvs.height !== th) {
+          cvs.width = tw;
+          cvs.height = th;
+        }
+      });
+    };
+    syncCanvasDimensions();
 
     // Initial synchronous paint right on entry (handles top, mid-page refresh, and hash anchors)
     syncAndRender(true);
@@ -715,6 +744,7 @@ export default function VibranzaHeroScroll({
     });
 
     const onResize = () => {
+      syncCanvasDimensions();
       lastDrawRef.current = {
         syncIdx: -1,
         bgKey: "",
@@ -739,13 +769,6 @@ export default function VibranzaHeroScroll({
   }, [reduced, onChromeReveal]);
 
   const handleOrbitCardClick = (item) => {
-    if (item.sectionId) {
-      const target = document.getElementById(item.sectionId);
-      if (target) {
-        scrollToTarget(target, { duration: 1.0 });
-        return;
-      }
-    }
     if (item.to) {
       navigate(item.to);
     }

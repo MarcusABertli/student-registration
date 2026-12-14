@@ -2,11 +2,11 @@ export const BG_FRAME_COUNT = 152;
 export const CHAR_FRAME_COUNT = 151;
 
 const FRAME_CACHE_NAME = "vb27-hero-frames-v5";
-const ANCHOR_STEP = 2;
-const WINDOW_AHEAD = 28;
-const WINDOW_BEHIND = 12;
-const MAX_ACTIVE_FETCHES = 6;
-const MAX_ACTIVE_DECODES = 4;
+const ANCHOR_STEP = 4;
+const WINDOW_AHEAD = 14;
+const WINDOW_BEHIND = 6;
+const MAX_ACTIVE_FETCHES = 3;
+const MAX_ACTIVE_DECODES = 1;
 const MAX_RAM_BLOBS = 140;
 
 // 23 duplicate bg frame indices mapped canonically to their byte-identical twin file
@@ -51,7 +51,7 @@ export function canonicalBgIdx(i) {
 
 const BG_CANONICAL_ANCHORS = new Set();
 for (let i = 0; i < BG_FRAME_COUNT; i += 1) {
-  if (i <= 14 || i >= BG_FRAME_COUNT - 2 || i % ANCHOR_STEP === 0) {
+  if (i <= 8 || i >= BG_FRAME_COUNT - 2 || i % ANCHOR_STEP === 0) {
     BG_CANONICAL_ANCHORS.add(canonicalBgIdx(i));
   }
 }
@@ -64,7 +64,7 @@ export const charFrameSrc = (i) =>
 
 function isAnchorSlot(kind, slotIdx) {
   if (kind === "bg") return BG_CANONICAL_ANCHORS.has(slotIdx);
-  return slotIdx <= 14 || slotIdx >= CHAR_FRAME_COUNT - 2 || slotIdx % ANCHOR_STEP === 0;
+  return slotIdx <= 8 || slotIdx >= CHAR_FRAME_COUNT - 2 || slotIdx % ANCHOR_STEP === 0;
 }
 
 const state = {
@@ -72,6 +72,7 @@ const state = {
   hasCacheStorage: typeof caches !== "undefined",
   focusIdx: 0,
   direction: 1,
+  warmStarted: false,
   entrySeeded: false,
 
   bgBlobs: new Array(BG_FRAME_COUNT),
@@ -145,7 +146,7 @@ async function fetchFrameBlob(url) {
       const network = await fetch(url, { cache: "force-cache" });
       if (network.ok) {
         try {
-          await cache.put(url, network.clone());
+          cache.put(url, network.clone()).catch(() => {});
         } catch {
           // Ignore quota limits
         }
@@ -329,12 +330,12 @@ function pushWantedPair(list, seen, logicalIdx) {
 }
 
 function appendGlobalKeyframeSpine(list, seen) {
-  // Coarse 4-frame pairs first so every part of timeline stays populated quickly
-  for (let a = 0; a < BG_FRAME_COUNT; a += 4) {
+  // Coarse 8-frame pairs first so every part of timeline stays populated quickly
+  for (let a = 0; a < BG_FRAME_COUNT; a += 8) {
     pushWantedPair(list, seen, a);
   }
-  // Fill in remaining 2-frame pairs smoothly across timeline
-  for (let a = 2; a < BG_FRAME_COUNT; a += 4) {
+  // Fill in remaining 4-frame anchor pairs smoothly across timeline
+  for (let a = 4; a < BG_FRAME_COUNT; a += 8) {
     pushWantedPair(list, seen, a);
   }
   pushWantedPair(list, seen, BG_FRAME_COUNT - 1);
@@ -346,6 +347,10 @@ function appendGlobalKeyframeSpine(list, seen) {
 export function warmHeroBitmapWindow(centerIdx, direction = 1) {
   const clamped = clampBgIdx(centerIdx);
   const dir = direction < 0 ? -1 : 1;
+  if (state.warmStarted && state.focusIdx === clamped && state.direction === dir) {
+    return;
+  }
+  state.warmStarted = true;
   state.focusIdx = clamped;
   state.direction = dir;
 
@@ -355,6 +360,12 @@ export function warmHeroBitmapWindow(centerIdx, direction = 1) {
   const seen = new Set();
 
   pushWantedPair(list, seen, clamped);
+  for (const step of [2, 4, 6, 8, 12]) {
+    const strideTarget = clamped + dir * step;
+    if (strideTarget >= 0 && strideTarget < BG_FRAME_COUNT) {
+      pushWantedPair(list, seen, strideTarget);
+    }
+  }
 
   const maxSpan = Math.max(WINDOW_AHEAD, WINDOW_BEHIND);
   for (let d = 1; d <= maxSpan; d += 1) {
@@ -381,8 +392,8 @@ export function warmHeroBitmapWindow(centerIdx, direction = 1) {
 }
 
 /**
- * Progressive non-blocking entry warmup: seeds frames 0..10 + finale 151 immediately,
- * then streams the 4-frame and 2-frame paired spines across 0..151.
+ * Progressive non-blocking entry warmup: seeds initial entry frames 0..6 + finale 151 immediately,
+ * then streams the sparse keyframe spine after startup settle without stalling initial frames.
  */
 export function preloadHeroEntryFrames() {
   if (state.entrySeeded) return;
@@ -390,14 +401,33 @@ export function preloadHeroEntryFrames() {
 
   const list = [];
   const seen = new Set();
-  for (let i = 0; i <= 10; i += 1) {
+  for (let i = 0; i <= 6; i += 1) {
     pushWantedPair(list, seen, i);
   }
   pushWantedPair(list, seen, BG_FRAME_COUNT - 1);
-  appendGlobalKeyframeSpine(list, seen);
 
   state.wantedOrder = list;
   pumpQueues();
+
+  const scheduleSpine = () => {
+    if (state.warmStarted) return;
+    const spineList = [];
+    const spineSeen = new Set();
+    for (let i = 0; i <= 8; i += 1) {
+      pushWantedPair(spineList, spineSeen, i);
+    }
+    appendGlobalKeyframeSpine(spineList, spineSeen);
+    state.wantedOrder = spineList;
+    pumpQueues();
+  };
+
+  if (typeof window !== "undefined") {
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(scheduleSpine, { timeout: 2400 });
+    } else {
+      window.setTimeout(scheduleSpine, 1200);
+    }
+  }
 }
 
 function getReadySlot(kind, logicalIdx) {

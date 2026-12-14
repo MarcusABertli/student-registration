@@ -36,7 +36,6 @@ class SimplifiedFestModelTests(TestCase):
             min_team_size=1,
             max_team_size=1,
             registration_fee=100,
-            fee_basis=Event.FEE_PER_PARTICIPANT,
             is_visible=True,
             is_registration_open=True,
         )
@@ -49,7 +48,6 @@ class SimplifiedFestModelTests(TestCase):
             min_team_size=2,
             max_team_size=4,
             registration_fee=400,
-            fee_basis=Event.FEE_PER_TEAM,
             is_visible=True,
             is_registration_open=True,
         )
@@ -107,6 +105,170 @@ class SimplifiedFestModelTests(TestCase):
         )
         self.assertEqual(res2.status_code, status.HTTP_200_OK)
         self.assertEqual(Participant.objects.filter(email="student@example.com").count(), 1)
+
+        # Unknown email on Existing Account ("login") is rejected (must use New Registration first)
+        mock_verify.return_value = {
+            "uid": "fb-uid-unknown",
+            "email": "unknown@example.com",
+            "name": "Unknown Student",
+            "email_verified": True,
+        }
+        res_unknown = self.client.post(
+            reverse("auth-firebase"),
+            {"id_token": "unknown-token", "auth_mode": "login"},
+            format="json",
+        )
+        self.assertEqual(res_unknown.status_code, status.HTTP_404_NOT_FOUND)
+
+        # Explicit School Student New Registration (auth_mode="register") + ID card multipart succeeds
+        mock_verify.return_value = {
+            "uid": "fb-uid-school",
+            "email": "schoolgoogle@example.com",
+            "name": "Google School Name",
+            "email_verified": True,
+        }
+        profile_id_upload = SimpleUploadedFile(
+            "student_profile_id.gif",
+            b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;",
+            content_type="image/gif",
+        )
+        res_school_reg = self.client.post(
+            reverse("auth-firebase"),
+            {
+                "id_token": "school-token",
+                "auth_mode": "register",
+                "full_name": "School Student One",
+                "whatsapp_number": "9876543210",
+                "category": "SCHOOL",
+                "institution_name": "Christ Nagar HSS",
+                "class_course_dept": "Class 11 (+1)",
+                "id_card": profile_id_upload,
+            },
+            format="multipart",
+        )
+        self.assertEqual(res_school_reg.status_code, status.HTTP_200_OK, res_school_reg.data)
+        self.assertEqual(res_school_reg.data["participant"]["category"], "SCHOOL")
+        self.assertTrue(bool(res_school_reg.data["participant"].get("id_card_url")))
+
+        # Duplicate New Registration with DIFFERENT name and SAME email is blocked
+        res_diff_name = self.client.post(
+            reverse("auth-firebase"),
+            {
+                "id_token": "school-token",
+                "auth_mode": "register",
+                "full_name": "Impostor Name",
+                "whatsapp_number": "9876543210",
+                "category": "SCHOOL",
+                "institution_name": "Christ Nagar HSS",
+                "class_course_dept": "Class 11 (+1)",
+            },
+            format="json",
+        )
+        self.assertEqual(res_diff_name.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            Participant.objects.get(email="schoolgoogle@example.com").full_name,
+            "School Student One",
+        )
+
+        # Duplicate New Registration with SAME name and SAME email is also blocked (use Existing Account)
+        res_dup_reg = self.client.post(
+            reverse("auth-firebase"),
+            {
+                "id_token": "school-token",
+                "auth_mode": "register",
+                "full_name": "School Student One",
+                "whatsapp_number": "9876543210",
+                "category": "SCHOOL",
+                "institution_name": "Christ Nagar HSS",
+                "class_course_dept": "Class 11 (+1)",
+            },
+            format="json",
+        )
+        self.assertEqual(res_dup_reg.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Existing Account ("login") with same Google email succeeds
+        res_existing_login = self.client.post(
+            reverse("auth-firebase"),
+            {"id_token": "school-token", "auth_mode": "login"},
+            format="json",
+        )
+        self.assertEqual(res_existing_login.status_code, status.HTTP_200_OK)
+
+        # Create Day 1 School Event
+        day1_event = Event.objects.create(
+            event_name="School Quiz",
+            description="Day 1 free school quiz",
+            category=Event.CATEGORY_LITERARY,
+            day=Event.DAY_ONE,
+            participation_type=Event.PARTICIPATION_INDIVIDUAL,
+            min_team_size=1,
+            max_team_size=1,
+            registration_fee=0,
+            is_visible=True,
+            is_registration_open=True,
+            form_config={"show_payment_qr": False, "payment_required": False, "show_id_upload": True},
+        )
+
+        # College student (student@example.com from res1) CANNOT register for Day 1 School event
+        college_client = APIClient()
+        college_client.credentials(HTTP_AUTHORIZATION=f"Bearer {res1.data['token']}")
+        res_college_on_school = college_client.post(
+            reverse("registration-create"),
+            {
+                "event": day1_event.id,
+                "category": "SCHOOL",
+                "registration_type": Registration.TYPE_INDIVIDUAL,
+                "leader_name": "Student One",
+                "leader_whatsapp": "9999999999",
+                "institution_name": "Christ College",
+                "class_course_dept": "BSc CS",
+                "accepted_rules": True,
+            },
+            format="json",
+        )
+        self.assertEqual(res_college_on_school.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # School student CANNOT register for Day 2 College event (self.event1)
+        school_client = APIClient()
+        school_client.credentials(HTTP_AUTHORIZATION=f"Bearer {res_school_reg.data['token']}")
+        res_school_on_college = school_client.post(
+            reverse("registration-create"),
+            {
+                "event": self.event1.id,
+                "category": "COLLEGE",
+                "registration_type": Registration.TYPE_INDIVIDUAL,
+                "leader_name": "School Student One",
+                "leader_whatsapp": "9876543210",
+                "institution_name": "Christ Nagar HSS",
+                "class_course_dept": "Class 11 (+1)",
+                "accepted_rules": True,
+            },
+            format="json",
+        )
+        self.assertEqual(res_school_on_college.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # School student CAN register for Day 1 School event without re-uploading ID card (inherited from profile)
+        res_reg = school_client.post(
+            reverse("registration-create"),
+            {
+                "event": day1_event.id,
+                "category": "SCHOOL",
+                "registration_type": Registration.TYPE_INDIVIDUAL,
+                "leader_name": "School Student One",
+                "leader_whatsapp": "9876543210",
+                "institution_name": "Christ Nagar HSS",
+                "class_course_dept": "Class 11 (+1)",
+                "accepted_rules": True,
+            },
+            format="json",
+        )
+        self.assertEqual(res_reg.status_code, status.HTTP_201_CREATED, res_reg.data)
+        self.assertEqual(res_reg.data["payment_status"], Registration.PAYMENT_NOT_REQUIRED)
+        self.assertTrue(bool(res_reg.data.get("id_card_url")))
+
+        mine_res = school_client.get(reverse("registration-mine"))
+        self.assertEqual(mine_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mine_res.data), 1)
 
     def test_email_otp_login(self):
         res_req = self.client.post(
@@ -352,10 +514,10 @@ class SimplifiedFestModelTests(TestCase):
         cfg.day2_gallery_mode = SiteConfiguration.MODE_HIDDEN
         cfg.save()
 
-        TeamStanding.objects.create(day=1, team_name="Alpha FC", college_name="College A", wins=2, points=18, is_published=True)
-        TeamStanding.objects.create(day=1, team_name="Beta Titans", college_name="College B", wins=4, points=32, is_published=True)
-        TeamStanding.objects.create(day=1, team_name="Hidden Squad", college_name="College C", wins=5, points=50, is_published=False)
-        TeamStanding.objects.create(day=2, team_name="Day2 Team", college_name="College D", wins=1, points=10, is_published=True)
+        TeamStanding.objects.create(day=1, team_name="Alpha FC", wins=2, points=18, is_published=True)
+        TeamStanding.objects.create(day=1, team_name="Beta Titans", wins=4, points=32, is_published=True)
+        TeamStanding.objects.create(day=1, team_name="Hidden Squad", wins=5, points=50, is_published=False)
+        TeamStanding.objects.create(day=2, team_name="Day2 Team", wins=1, points=10, is_published=True)
 
         lb_res = self.client.get(reverse("leaderboard-list"))
         self.assertEqual(lb_res.status_code, status.HTTP_200_OK)
@@ -427,9 +589,7 @@ class SimplifiedFestModelTests(TestCase):
         staff_admin = StaffAdmin(Staff, admin_site)
         form = StaffAdmin.StaffAdminForm(
             data={
-                "full_name": "Prof. Priya",
                 "email": "priya@christcollege.edu",
-                "role": Staff.ROLE_COORDINATOR,
                 "is_active": True,
                 "login_username": "prof_priya",
                 "login_password": "StrongPassword@2027",
@@ -504,3 +664,49 @@ class SimplifiedFestModelTests(TestCase):
         self.assertEqual(reg_res.status_code, status.HTTP_200_OK)
         self.assertEqual(reg_res.data["total"], 1)
         self.assertEqual(reg_res.data["results"][0]["leader_name"], "Student Assigned")
+
+    def test_spot_registration_and_suspended_staff_token(self):
+        staff_user = User.objects.create_user(
+            username="spot_coord", email="spotcoord@example.com", password="pw"
+        )
+        staff_profile = Staff.objects.create(
+            user=staff_user,
+            full_name="Spot Coordinator",
+            email="spotcoord@example.com",
+            role=Staff.ROLE_COORDINATOR,
+            can_spot_register=True,
+        )
+        staff_profile.assigned_events.add(self.event1)
+
+        login_res = self.client.post(
+            reverse("auth-staff-login"),
+            {"identifier": "spot_coord", "password": "pw"},
+            format="json",
+        )
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_res.data['token']}")
+
+        spot_res = self.client.post(
+            reverse("registration-spot"),
+            {
+                "event": self.event1.id,
+                "full_name": "Walk-In Student",
+                "email": "walkin@example.com",
+                "whatsapp_number": "9876543210",
+                "category": "COLLEGE",
+                "institution_name": "Christ College",
+                "class_course_dept": "BSc CS",
+                "semester": "S2",
+                "registration_type": Registration.TYPE_INDIVIDUAL,
+                "accepted_rules": True,
+                "mark_present": True,
+            },
+            format="json",
+        )
+        self.assertEqual(spot_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(spot_res.data["attendance_status"], Registration.ATTENDANCE_PRESENT)
+
+        staff_profile.is_active = False
+        staff_profile.save(update_fields=["is_active"])
+        suspended_res = self.client.get(reverse("dashboard-overview"))
+        self.assertEqual(suspended_res.status_code, status.HTTP_401_UNAUTHORIZED)

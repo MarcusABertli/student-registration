@@ -59,18 +59,13 @@ export async function getSiteConfigAndVisibility() {
 }
 
 // Participant & Staff Auth
-export async function requestEmailOtp(payload) {
-  const response = await apiClient.post("/auth/otp/request/", payload);
-  return response.data;
-}
-
-export async function verifyEmailOtp(payload) {
-  const response = await apiClient.post("/auth/otp/verify/", payload);
-  return response.data;
-}
-
 export async function verifyFirebaseIdToken(payload) {
-  const response = await apiClient.post("/auth/firebase/", payload);
+  const isMultipart = typeof FormData !== "undefined" && payload instanceof FormData;
+  const response = await apiClient.post(
+    "/auth/firebase/",
+    payload,
+    isMultipart ? { headers: { "Content-Type": undefined } } : undefined
+  );
   return response.data;
 }
 
@@ -92,19 +87,9 @@ export async function fetchCurrentSession() {
   return response.data;
 }
 
-export async function updateParticipantProfile(payload) {
-  const response = await apiClient.patch("/participant/profile/", payload);
-  return response.data;
-}
-
 // Public & Events APIs
 export async function getAllEvents() {
   const response = await apiClient.get("/events/");
-  return response.data;
-}
-
-export async function getEventsByDay(day) {
-  const response = await apiClient.get(`/events/day/${day}/`);
   return response.data;
 }
 
@@ -149,11 +134,6 @@ export async function registerForEvent(payload) {
   return response.data;
 }
 
-export async function fetchMyRegistrations() {
-  const response = await apiClient.get("/registrations/mine/");
-  return response.data;
-}
-
 export async function getTicketById(ticketId) {
   const response = await apiClient.get(`/tickets/${encodeURIComponent(ticketId)}/`);
   return response.data;
@@ -187,13 +167,6 @@ export async function softDeleteRegistration(id, reason) {
   return response.data;
 }
 
-export async function restoreRegistration(id, reason = "Restored by Main Admin") {
-  const response = await apiClient.post(`/dashboard/registrations/${id}/restore/`, {
-    reason,
-  });
-  return response.data;
-}
-
 export async function downloadDashboardExport(format, params = {}) {
   const endpoint =
     format === "xlsx"
@@ -212,130 +185,6 @@ export async function downloadDashboardExport(format, params = {}) {
   link.click();
   document.body.removeChild(link);
   window.URL.revokeObjectURL(blobUrl);
-}
-
-export async function fetchDashboardEvents() {
-  const response = await apiClient.get("/dashboard/events/");
-  return response.data;
-}
-
-export async function updateDashboardEvent(id, payload) {
-  const isMultipart = typeof FormData !== "undefined" && payload instanceof FormData;
-  const response = await apiClient.patch(
-    `/dashboard/events/${id}/`,
-    payload,
-    isMultipart ? { headers: { "Content-Type": undefined } } : undefined
-  );
-  return response.data;
-}
-
-export async function fetchDashboardGallery() {
-  const response = await apiClient.get("/dashboard/gallery/");
-  return response.data;
-}
-
-export async function uploadDashboardGallery(formData) {
-  const response = await apiClient.post("/dashboard/gallery/", formData, {
-    headers: { "Content-Type": undefined },
-  });
-  return response.data;
-}
-
-export async function updateDashboardGallery(id, formData) {
-  const isMultipart = typeof FormData !== "undefined" && formData instanceof FormData;
-  const response = await apiClient.patch(
-    `/dashboard/gallery/${id}/`,
-    formData,
-    isMultipart ? { headers: { "Content-Type": undefined } } : undefined
-  );
-  return response.data;
-}
-
-export async function deleteDashboardGallery(id) {
-  await apiClient.delete(`/dashboard/gallery/${id}/`);
-}
-
-export async function fetchDashboardSponsors() {
-  const response = await apiClient.get("/dashboard/sponsors/");
-  return response.data;
-}
-
-export async function createDashboardSponsor(payload) {
-  const isMultipart = typeof FormData !== "undefined" && payload instanceof FormData;
-  const response = await apiClient.post(
-    "/dashboard/sponsors/",
-    payload,
-    isMultipart ? { headers: { "Content-Type": undefined } } : undefined
-  );
-  return response.data;
-}
-
-export async function updateDashboardSponsor(id, payload) {
-  const isMultipart = typeof FormData !== "undefined" && payload instanceof FormData;
-  const response = await apiClient.patch(
-    `/dashboard/sponsors/${id}/`,
-    payload,
-    isMultipart ? { headers: { "Content-Type": undefined } } : undefined
-  );
-  return response.data;
-}
-
-export async function deleteDashboardSponsor(id) {
-  await apiClient.delete(`/dashboard/sponsors/${id}/`);
-}
-
-export async function fetchDashboardSchedules() {
-  const response = await apiClient.get("/dashboard/schedules/");
-  return response.data;
-}
-
-export async function createDashboardSchedule(payload) {
-  const response = await apiClient.post("/dashboard/schedules/", payload);
-  return response.data;
-}
-
-export async function updateDashboardSchedule(id, payload) {
-  const response = await apiClient.patch(`/dashboard/schedules/${id}/`, payload);
-  return response.data;
-}
-
-export async function deleteDashboardSchedule(id) {
-  await apiClient.delete(`/dashboard/schedules/${id}/`);
-}
-
-export async function fetchDashboardVisibility() {
-  const response = await apiClient.get("/dashboard/visibility/");
-  return response.data;
-}
-
-export async function updateDashboardVisibility(payload) {
-  const isMultipart = typeof FormData !== "undefined" && payload instanceof FormData;
-  const response = await apiClient.patch(
-    "/dashboard/visibility/",
-    payload,
-    isMultipart ? { headers: { "Content-Type": undefined } } : undefined
-  );
-  return response.data;
-}
-
-export async function fetchDashboardRoles() {
-  const response = await apiClient.get("/dashboard/roles/");
-  return response.data;
-}
-
-export async function createStaffUser(payload) {
-  const response = await apiClient.post("/dashboard/roles/", payload);
-  return response.data;
-}
-
-export async function updateStaffUser(userId, payload) {
-  const response = await apiClient.patch(`/dashboard/roles/${userId}/`, payload);
-  return response.data;
-}
-
-export async function fetchAuditLogs() {
-  const response = await apiClient.get("/dashboard/audit-logs/");
-  return response.data;
 }
 
 export async function spotRegisterParticipant(payload) {

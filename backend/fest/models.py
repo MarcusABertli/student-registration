@@ -58,6 +58,9 @@ class Participant(models.Model):
     # Compatibility mirror fields used by existing serializers/frontend
     institution_name = models.CharField(max_length=200, blank=True)
     class_course_dept = models.CharField(max_length=160, blank=True)
+    id_card = models.FileField(
+        upload_to="participant_ids/", blank=True, null=True
+    )
 
     email_verified = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -154,13 +157,6 @@ class Event(models.Model):
         (PARTICIPATION_BOTH, "Both (Individual or Team)"),
     ]
 
-    FEE_PER_PARTICIPANT = "PER_PARTICIPANT"
-    FEE_PER_TEAM = "PER_TEAM"
-    FEE_BASIS_CHOICES = [
-        (FEE_PER_PARTICIPANT, "Per Participant"),
-        (FEE_PER_TEAM, "Per Team"),
-    ]
-
     event_name = models.CharField(max_length=150)
     slug = models.SlugField(max_length=160, unique=True, blank=True)
     title = models.CharField(max_length=200, blank=True)
@@ -175,8 +171,6 @@ class Event(models.Model):
     day = models.IntegerField(choices=DAY_CHOICES, default=DAY_ONE)
     event_date = models.DateField(null=True, blank=True)
     date_display = models.CharField(max_length=120, blank=True)
-    start_time = models.TimeField(null=True, blank=True)
-    end_time = models.TimeField(null=True, blank=True)
     time = models.CharField(max_length=60, default="TBA")
     venue = models.CharField(max_length=150, default="Christ College Campus, Vizhinjam")
     poster = models.URLField(max_length=500, blank=True)
@@ -194,11 +188,6 @@ class Event(models.Model):
     registration_fee = models.DecimalField(
         max_digits=8, decimal_places=2, null=True, blank=True
     )
-    fee_basis = models.CharField(
-        max_length=20,
-        choices=FEE_BASIS_CHOICES,
-        default=FEE_PER_PARTICIPANT,
-    )
     fee_note = models.CharField(max_length=160, blank=True)
     prize_pool = models.CharField(max_length=120, default="TBA")
     prize_breakdown = models.TextField(blank=True)
@@ -213,8 +202,6 @@ class Event(models.Model):
     spot_registration = models.CharField(max_length=255, blank=True)
     no_registration_message = models.TextField(blank=True)
 
-    registration_open_date = models.DateTimeField(null=True, blank=True)
-    registration_close_date = models.DateTimeField(null=True, blank=True)
     is_visible = models.BooleanField(default=True)
     is_registration_open = models.BooleanField(default=True)
 
@@ -245,6 +232,29 @@ class Event(models.Model):
             self.PARTICIPATION_BOTH: "DUAL",
         }
         return mapping.get(self.participation_type, "TEAM")
+
+    @property
+    def audience_mode(self) -> str:
+        """Return strictly 'SCHOOL', 'COLLEGE', or 'BOTH' for eligibility checks."""
+        if self.day == self.DAY_ONE:
+            return Participant.CATEGORY_SCHOOL
+        if self.day == self.DAY_TWO:
+            return Participant.CATEGORY_COLLEGE
+        group = (self.program_group or "").strip().lower()
+        audience = (self.audience or "").strip().lower()
+        eligibility = (self.eligibility or "").strip().lower()
+        if group == self.GROUP_INTER_SCHOOL or audience == "school":
+            return Participant.CATEGORY_SCHOOL
+        text = f"{audience} {eligibility}"
+        if (
+            group == self.GROUP_INTER_COLLEGIATE
+            or (
+                ("college" in text or "undergraduate" in text or "postgraduate" in text)
+                and "school" not in audience
+            )
+        ):
+            return Participant.CATEGORY_COLLEGE
+        return "BOTH"
 
     def save(self, *args, **kwargs):
         if not self.title:
@@ -280,8 +290,6 @@ class Staff(models.Model):
     )
     full_name = models.CharField(max_length=150)
     email = models.EmailField(blank=True)
-    phone_number = models.CharField(max_length=30, blank=True)
-    department = models.CharField(max_length=120, blank=True)
     role = models.CharField(
         max_length=24,
         choices=ROLE_CHOICES,
@@ -395,6 +403,9 @@ class Registration(models.Model):
     payment_reference = models.CharField(max_length=120, blank=True)
     payment_screenshot = models.FileField(
         upload_to="payment_screenshots/", blank=True, null=True
+    )
+    id_card = models.FileField(
+        upload_to="registration_ids/", blank=True, null=True
     )
 
     qr_token = models.CharField(max_length=96, unique=True, null=True, blank=True)
@@ -715,7 +726,6 @@ class TeamStanding(models.Model):
 
     day = models.IntegerField(choices=DAY_CHOICES, default=DAY_ONE, db_index=True)
     team_name = models.CharField(max_length=160)
-    college_name = models.CharField(max_length=200, blank=True)
     logo = models.ImageField(upload_to="team_logos/", blank=True, null=True)
     wins = models.PositiveIntegerField(default=0)
     points = models.IntegerField(default=0)
@@ -900,38 +910,3 @@ class EmailOTP(models.Model):
 
     def __str__(self) -> str:
         return f"OTP({self.email}, {self.purpose})"
-
-
-class SiteMediaAsset(models.Model):
-    """Images/video for the public site, uploaded through Django admin.
-
-    Keys used by the frontend:
-      hero-frame-01..61  scroll-scrubbed hero frames
-      hero-photo-01..24  event-scroll hero photos
-      hero-video, hero-poster
-    """
-
-    KIND_HERO_FRAME = "HERO_FRAME"
-    KIND_HERO_PHOTO = "HERO_PHOTO"
-    KIND_VIDEO = "VIDEO"
-    KIND_OTHER = "OTHER"
-    KIND_CHOICES = [
-        (KIND_HERO_FRAME, "Hero frame (scroll sequence)"),
-        (KIND_HERO_PHOTO, "Hero photo (event scroll)"),
-        (KIND_VIDEO, "Video"),
-        (KIND_OTHER, "Other"),
-    ]
-
-    key = models.SlugField(max_length=80, unique=True)
-    kind = models.CharField(max_length=20, choices=KIND_CHOICES, default=KIND_OTHER)
-    file = models.FileField(upload_to="site_assets/")
-    order = models.PositiveIntegerField(default=0)
-    is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["kind", "order", "key"]
-
-    def __str__(self) -> str:
-        return self.key

@@ -593,8 +593,7 @@
   left: 0;
   right: 0;
   padding: clamp(10px, 1.3vw, 20px) clamp(14px, 1.7vw, 24px);
-  background: linear-gradient(rgba(3, 16, 11, 0.12), rgba(3, 16, 11, 0.72));
-  backdrop-filter: blur(6px);
+  background: linear-gradient(rgba(3, 16, 11, 0.24), rgba(3, 16, 11, 0.88));
   border-top: 1px solid rgba(0, 255, 156, 0.14);
 }
 

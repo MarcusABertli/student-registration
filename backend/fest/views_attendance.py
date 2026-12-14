@@ -193,7 +193,7 @@ class SpotRegistrationView(APIView):
             institution_name=pv["institution_name"],
             class_course_dept=pv["class_course_dept"],
             semester=pv["semester"],
-            auth_provider=Participant.AUTH_SPOT,
+            auth_provider=Participant.AUTH_DJANGO,
             email_verified=True,
         )
 
@@ -228,17 +228,10 @@ class SpotRegistrationView(APIView):
 
         # Optional immediate check-in at spot desk
         if str(request.data.get("mark_present", "true")).lower() in {"true", "1", "yes"}:
-            Attendance.objects.get_or_create(
-                registration=reg,
-                defaults={
-                    "participant": participant,
-                    "event": reg.event,
-                    "status": Attendance.STATUS_PRESENT,
-                    "marked_by": request.user,
-                    "verification_method": Attendance.METHOD_MANUAL,
-                    "notes": "Auto checked-in via Spot Desk",
-                },
-            )
+            reg.attendance_status = Registration.ATTENDANCE_PRESENT
+            reg.checked_in_at = timezone.now()
+            reg.checked_in_by = get_staff_profile(request.user)
+            reg.save(update_fields=["attendance_status", "checked_in_at", "checked_in_by"])
 
         snapshot = compute_visibility_snapshot(request)
         data = RegistrationTicketSerializer(

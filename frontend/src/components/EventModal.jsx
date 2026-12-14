@@ -24,6 +24,7 @@ import { getEventById } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useEventHeroMedia } from "../hooks/useEventHeroMedia";
 import RegistrationForm from "./RegistrationForm";
+import ParticipantAuthPanel from "./ParticipantAuthPanel";
 import DigitalTicket from "./DigitalTicket";
 import {
   buildEventRuleSheetText,
@@ -44,7 +45,7 @@ import {
 gsap.registerPlugin(useGSAP);
 
 export default function EventModal({ event, onClose }) {
-  const { isParticipantAuthenticated, registeredEventIds, openHeroAuthModal } = useAuth();
+  const { isParticipantAuthenticated, registeredEventIds } = useAuth();
   const { getEventHeroImage } = useEventHeroMedia();
   const [detailedEvent, setDetailedEvent] = useState(event);
   const [registrationResult, setRegistrationResult] = useState(null);
@@ -766,38 +767,23 @@ export default function EventModal({ event, onClose }) {
                         download your PDF pass.
                       </p>
                     </div>
-                  ) : !isParticipantAuthenticated ? (
-                    <div className="space-y-4 rounded-lg border border-[#00ff9c]/35 bg-[#03120c] p-5 text-center">
-                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#00ff9c]/50 bg-[#00ff9c]/10 text-[#00ff9c]">
-                        <ShieldCheck className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <h3 className="font-['Anton',sans-serif] text-2xl tracking-[0.04em] text-[#eafff6] uppercase">
-                          Enlist For This Mission
-                        </h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-[#aebbb5]">
-                          Verify your School / College participant account once with Email or Google.
-                          Your profile attaches automatically to register here immediately.
-                        </p>
-                      </div>
-                      <div className="rounded border border-[#00ff9c]/20 bg-black/50 p-3 text-left font-mono text-[11px] text-[#9dffd6]/90">
-                        <div>EVENT : {eventTitle}</div>
-                        <div>FORMAT: {teamBadge}</div>
-                        <div>FEE   : {feeText}</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => openHeroAuthModal({ mode: "register" })}
-                        className="doom-cta w-full py-3 text-xs"
-                      >
-                        Verify Account &amp; Register
-                      </button>
-                    </div>
                   ) : (
-                    <RegistrationForm
-                      event={liveEvent}
-                      onSuccess={(data) => setRegistrationResult(data)}
-                    />
+                    <div className="space-y-4">
+                      {!isParticipantAuthenticated ? (
+                        <div className="rounded-lg border border-[#00ff9c]/35 bg-[#03120c] p-5">
+                          <ParticipantAuthPanel
+                            showHeader
+                            allowTeacherLogin={false}
+                            event={liveEvent}
+                          />
+                        </div>
+                      ) : (
+                        <RegistrationForm
+                          event={liveEvent}
+                          onSuccess={(data) => setRegistrationResult(data)}
+                        />
+                      )}
+                    </div>
                   )}
                 </aside>
               </div>

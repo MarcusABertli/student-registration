@@ -175,7 +175,7 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
     >
       <div className={reduced ? "relative" : "sticky top-0 h-[100svh] w-full overflow-hidden"}>
         {events.map((ev, i) => {
-          const isNear = reduced ? i === active : Math.abs(i - active) <= 2;
+          const isNear = reduced ? i === active : Math.abs(i - active) <= 1;
           const visualMeta = getEventVisualMeta(ev);
           const heroPhoto = photos.length ? photos[i % photos.length] : null;
           const src = heroPhoto || ev.poster_url || visualMeta.poster;

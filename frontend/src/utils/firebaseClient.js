@@ -1,13 +1,9 @@
 import { getApps, initializeApp } from "firebase/app";
 import {
   GoogleAuthProvider,
-  createUserWithEmailAndPassword,
   getAuth,
-  sendEmailVerification,
-  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
-  updateProfile,
 } from "firebase/auth";
 
 const firebaseConfig = {
@@ -28,53 +24,11 @@ export function isFirebaseConfigured() {
 export function getFirebaseAuthInstance() {
   if (!isFirebaseConfigured()) {
     throw new Error(
-      "Firebase client config is not set in frontend/.env. Please use Email OTP verification or set VITE_FIREBASE_* variables."
+      "Firebase Google Sign-In is not configured in frontend/.env (VITE_FIREBASE_*)."
     );
   }
   const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
   return getAuth(app);
-}
-
-export async function signUpAndSendFirebaseVerification({ email, password, fullName }) {
-  const auth = getFirebaseAuthInstance();
-  let userCredential;
-  try {
-    userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    if (fullName) {
-      await updateProfile(userCredential.user, { displayName: fullName });
-    }
-  } catch (err) {
-    if (err.code === "auth/email-already-in-use") {
-      userCredential = await signInWithEmailAndPassword(auth, email, password);
-    } else {
-      throw err;
-    }
-  }
-
-  const user = userCredential.user;
-  await user.reload();
-  if (!user.emailVerified) {
-    await sendEmailVerification(user);
-  }
-  return {
-    emailVerified: Boolean(user.emailVerified),
-    idToken: user.emailVerified ? await user.getIdToken(true) : "",
-    email: user.email,
-  };
-}
-
-export async function reloadAndGetVerifiedFirebaseToken() {
-  const auth = getFirebaseAuthInstance();
-  const user = auth.currentUser;
-  if (!user) {
-    throw new Error("No active Firebase sign-in session. Please submit your email and password first.");
-  }
-  await user.reload();
-  if (!user.emailVerified) {
-    return { verified: false, idToken: "" };
-  }
-  const idToken = await user.getIdToken(true);
-  return { verified: true, idToken };
 }
 
 export async function signInWithGoogleFirebase() {
@@ -87,13 +41,6 @@ export async function signInWithGoogleFirebase() {
     email: result.user.email || "",
     displayName: result.user.displayName || "",
   };
-}
-
-export async function resendFirebaseVerification() {
-  const auth = getFirebaseAuthInstance();
-  if (auth.currentUser) {
-    await sendEmailVerification(auth.currentUser);
-  }
 }
 
 export async function firebaseClientSignOut() {

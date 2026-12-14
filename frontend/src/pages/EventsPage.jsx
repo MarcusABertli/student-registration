@@ -287,10 +287,7 @@ export default function EventsPage() {
           </p>
           <h1 data-wave-text className="page-metallic-title mt-2">
             EVENTS
-          </h1>
-          <p className="mx-auto mt-2 max-w-xl font-tech text-xs tracking-[0.2em] text-[#9dffd6]/75 uppercase">
-            Filter tracks &amp; arenas · Hover card to inspect · Click View Details for comic registration sheet
-          </p>
+          </h1>      
         </div>
 
         {/* Centered Cognizance Underline Category Tabs */}

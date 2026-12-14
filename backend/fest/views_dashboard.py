@@ -688,8 +688,6 @@ class DashboardRolesView(APIView):
                 "email": st.email or st.user.email,
                 "full_name": st.full_name,
                 "role": st.role,
-                "phone": st.phone_number,
-                "department": st.department,
                 "committee_name": st.committee_name,
                 "is_active": st.is_active and st.user.is_active,
                 "assigned_event_ids": list(st.assigned_events.values_list("id", flat=True)),
@@ -731,8 +729,6 @@ class DashboardRolesView(APIView):
                 user=user,
                 full_name=full_name,
                 email=email,
-                phone_number=str(request.data.get("phone") or ""),
-                department=str(request.data.get("department") or ""),
                 committee_name=str(request.data.get("committee_name") or ""),
                 role=role,
                 is_active=True,
@@ -761,10 +757,6 @@ class DashboardRoleDetailView(APIView):
                 new_role = str(request.data["role"]).upper()
                 if new_role in {Staff.ROLE_TEACHER, Staff.ROLE_COORDINATOR, Staff.ROLE_VOLUNTEER}:
                     staff.role = new_role
-            if "phone" in request.data:
-                staff.phone_number = str(request.data["phone"])
-            if "department" in request.data:
-                staff.department = str(request.data["department"])
             if "committee_name" in request.data:
                 staff.committee_name = str(request.data["committee_name"])
             if "full_name" in request.data:

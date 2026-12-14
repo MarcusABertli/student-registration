@@ -29,6 +29,7 @@ const TeacherDashboardPage = lazy(() => import("./pages/TeacherDashboardPage"));
 function AppShell() {
   const location = useLocation();
   const isDashboard = location.pathname.startsWith("/teacher/dashboard");
+  const isRegister = location.pathname === "/register";
 
   useEffect(() => {
     if (isDashboard || prefersReducedMotion()) return undefined;
@@ -52,9 +53,9 @@ function AppShell() {
   return (
     <>
       {!isDashboard && <ScrollProgress />}
-      {!isDashboard && <ParticleScene />}
-      {!isDashboard && <div className="doom-vignette" aria-hidden="true" />}
-      {!isDashboard && <div className="doom-film-grain" aria-hidden="true" />}
+      {!isDashboard && !isRegister && <ParticleScene />}
+      {!isDashboard && !isRegister && <div className="doom-vignette" aria-hidden="true" />}
+      {!isDashboard && !isRegister && <div className="doom-film-grain" aria-hidden="true" />}
       <HeroAuthModal />
       <Suspense fallback={<div className="min-h-screen bg-black" />}>
         <Routes>

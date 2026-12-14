@@ -11,7 +11,6 @@ from .models import (
     Participant,
     Registration,
     SiteConfiguration,
-    SiteMediaAsset,
     Sponsor,
     Staff,
     TeamMatch,
@@ -89,6 +88,7 @@ class IndividualWinnerInline(admin.TabularInline):
         return "—"
 
 
+@admin.register(Participant)
 class ParticipantAdmin(admin.ModelAdmin):
     list_display = (
         "full_name",
@@ -114,6 +114,7 @@ class ParticipantAdmin(admin.ModelAdmin):
         return obj._reg_count
 
 
+@admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
     list_display = (
         "event_name",
@@ -235,8 +236,6 @@ class StaffAdmin(admin.ModelAdmin):
             exclude = (
                 "user",
                 "full_name",
-                "phone_number",
-                "department",
                 "role",
             )
 
@@ -297,6 +296,8 @@ class StaffAdmin(admin.ModelAdmin):
         email = (obj.email or "").strip().lower()
 
         if not obj.user_id:
+            if not change:
+                obj.role = Staff.ROLE_COORDINATOR
             candidate_username = username or email
             user = User.objects.create_user(
                 username=candidate_username,
@@ -513,13 +514,3 @@ class IndividualWinnerAdmin(admin.ModelAdmin):
     @admin.action(description="Unpublish selected winners")
     def unpublish_winners(self, request, queryset):
         queryset.update(is_published=False)
-
-
-@admin.register(SiteMediaAsset)
-class SiteMediaAssetAdmin(admin.ModelAdmin):
-    """Upload hero frames / hero photos / hero video for the public site."""
-
-    list_display = ("key", "kind", "order", "is_active", "updated_at")
-    list_filter = ("kind", "is_active")
-    search_fields = ("key",)
-    ordering = ("kind", "order", "key")

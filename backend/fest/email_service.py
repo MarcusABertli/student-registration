@@ -91,7 +91,7 @@ def send_ticket_confirmation_email(
     venue_text = event.venue or settings.COLLEGE_NAME
 
     leader_name = registration.leader_name or registration.full_name
-    institution = registration.institution_name or registration.department or "N/A"
+    institution = registration.institution_name or "N/A"
     participation_summary = (
         f"Team: {registration.team_name} ({registration.team_size} members)"
         if registration.team_name

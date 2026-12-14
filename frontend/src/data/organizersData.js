@@ -253,9 +253,6 @@ export const EVENT_FACULTY_COORDINATORS = [
   },
 ];
 
-// Row 1 Marquee: Faculty Coordinators (Manager, Director, Principal, Vice Principal & Overall Coordinator are in the separate section above)
-export const CORE_ORGANIZERS = EVENT_FACULTY_COORDINATORS;
-
 // Row 2 Marquee & Structured Section: All 22 Event Committees from Committe incharges (2).docx
 export const FEST_COMMITTEES = [
   {

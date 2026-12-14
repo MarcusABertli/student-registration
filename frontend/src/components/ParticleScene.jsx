@@ -499,15 +499,21 @@ function getEffectiveWaveOpacity(el) {
   return alpha;
 }
 
-function getWaveTextSignature(vw, vh, cachedNodes, modalOpen) {
+function getWaveTextSignature(vw, vh, cachedNodes, modalOpen, visibleNodesSet = null) {
   const fontsReady = !document.fonts || document.fonts.status === "loaded" ? "1" : "0";
-  if (!cachedNodes.length || modalOpen || fontsReady === "0") {
+  if (
+    !cachedNodes.length ||
+    modalOpen ||
+    fontsReady === "0" ||
+    (visibleNodesSet && visibleNodesSet.size === 0)
+  ) {
     return `${vw}x${vh}:${modalOpen ? 1 : 0}:${fontsReady}:0`;
   }
   let sig = `${vw}x${vh}:0:1:${cachedNodes.length}`;
   for (let i = 0; i < cachedNodes.length; i += 1) {
     const el = cachedNodes[i];
     if (!el.isConnected) continue;
+    if (visibleNodesSet && !visibleNodesSet.has(el)) continue;
     const r = el.getBoundingClientRect();
     const opStep = Math.round(getEffectiveWaveOpacity(el) * 25);
     sig += `|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)},${opStep}:${el.textContent}`;
@@ -515,7 +521,16 @@ function getWaveTextSignature(vw, vh, cachedNodes, modalOpen) {
   return sig;
 }
 
-function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr, cachedNodes, modalOpen) {
+function paintWaveTextOverlay(
+  textCanvas,
+  ctx,
+  vw,
+  vh,
+  dpr,
+  cachedNodes,
+  modalOpen,
+  visibleNodesSet = null
+) {
   if (!ctx) return false;
   const targetW = Math.max(1, Math.round(vw * dpr));
   const targetH = Math.max(1, Math.round(vh * dpr));
@@ -528,7 +543,12 @@ function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr, cachedNodes, modalOp
   ctx.clearRect(0, 0, targetW, targetH);
 
   const fontsReady = !document.fonts || document.fonts.status === "loaded";
-  if (!cachedNodes.length || modalOpen || !fontsReady) {
+  if (
+    !cachedNodes.length ||
+    modalOpen ||
+    !fontsReady ||
+    (visibleNodesSet && visibleNodesSet.size === 0)
+  ) {
     cachedNodes.forEach((el) => {
       if (el.dataset.waveActive) delete el.dataset.waveActive;
     });
@@ -542,7 +562,10 @@ function paintWaveTextOverlay(textCanvas, ctx, vw, vh, dpr, cachedNodes, modalOp
   let paintedAny = false;
 
   cachedNodes.forEach((el) => {
-    if (!el.isConnected) return;
+    if (!el.isConnected || (visibleNodesSet && !visibleNodesSet.has(el))) {
+      if (el.dataset.waveActive) delete el.dataset.waveActive;
+      return;
+    }
     // Sample native DOM styles cleanly before hiding native ink with data-wave-active
     if (el.dataset.waveActive) delete el.dataset.waveActive;
     const cs = window.getComputedStyle(el);
@@ -792,11 +815,57 @@ export default function ParticleScene() {
     let cachedModalOpen = Boolean(
       document.querySelector('[role="dialog"], [aria-modal="true"]')
     );
+    const visibleWaveSet = new Set();
     let waveDirtyUntil = performance.now() + 400;
     let bgOccluded = isBgWaveOccluded();
+    let rafId = 0;
+    let cancelled = false;
+    let paused = true;
+    let prevTime = performance.now();
+    let ambientTimer = 0;
+    let lastTextSig = "";
+    let cachedHasText = false;
+    let fgWasActive = false;
+    let pulseFrames = 0;
+    let scheduleTick = () => {};
 
     const markWaveDirty = (ms = 240) => {
       waveDirtyUntil = Math.max(waveDirtyUntil, performance.now() + ms);
+    };
+
+    const waveIo =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              let changed = false;
+              for (let i = 0; i < entries.length; i += 1) {
+                const entry = entries[i];
+                if (entry.isIntersecting) {
+                  if (!visibleWaveSet.has(entry.target)) {
+                    visibleWaveSet.add(entry.target);
+                    changed = true;
+                  }
+                } else if (visibleWaveSet.delete(entry.target)) {
+                  if (entry.target.dataset.waveActive) {
+                    delete entry.target.dataset.waveActive;
+                  }
+                  changed = true;
+                }
+              }
+              if (changed) {
+                markWaveDirty(260);
+                scheduleTick();
+              }
+            },
+            { rootMargin: "160px 0px" }
+          )
+        : null;
+
+    const observeWaveNodes = () => {
+      if (!waveIo) return;
+      waveIo.disconnect();
+      visibleWaveSet.clear();
+      cachedWaveNodes.forEach((el) => waveIo.observe(el));
     };
 
     const refreshWaveNodes = () => {
@@ -804,23 +873,69 @@ export default function ParticleScene() {
       cachedModalOpen = Boolean(
         document.querySelector('[role="dialog"], [aria-modal="true"]')
       );
+      observeWaveNodes();
       markWaveDirty(300);
+      scheduleTick();
+    };
+
+    const nodeListHasWaveOrDialog = (nodeList) => {
+      for (let i = 0; i < nodeList.length; i += 1) {
+        const node = nodeList[i];
+        if (node.nodeType !== 1) continue;
+        if (
+          node.hasAttribute("data-wave-text") ||
+          node.getAttribute("role") === "dialog" ||
+          node.getAttribute("aria-modal") === "true" ||
+          node.querySelector?.("[data-wave-text], [role='dialog'], [aria-modal='true']")
+        ) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const targetTouchesWaveNode = (target) => {
+      if (!target || target.nodeType !== 1) return false;
+      for (const el of visibleWaveSet) {
+        if (el === target || target.contains(el)) return true;
+      }
+      return false;
     };
 
     const mo =
       typeof MutationObserver !== "undefined"
         ? new MutationObserver((mutations) => {
             let needRescan = false;
+            let needDirty = false;
             for (let i = 0; i < mutations.length; i += 1) {
-              if (mutations[i].type === "childList") {
-                needRescan = true;
-                break;
+              const m = mutations[i];
+              if (m.type === "childList") {
+                if (
+                  nodeListHasWaveOrDialog(m.addedNodes) ||
+                  nodeListHasWaveOrDialog(m.removedNodes)
+                ) {
+                  needRescan = true;
+                  break;
+                }
+              } else if (m.type === "attributes") {
+                if (
+                  m.attributeName === "data-wave-text" ||
+                  m.attributeName === "role" ||
+                  m.attributeName === "aria-modal"
+                ) {
+                  needRescan = true;
+                  break;
+                }
+                if (visibleWaveSet.size > 0 && targetTouchesWaveNode(m.target)) {
+                  needDirty = true;
+                }
               }
             }
             if (needRescan) {
               refreshWaveNodes();
-            } else {
+            } else if (needDirty) {
               markWaveDirty(220);
+              scheduleTick();
             }
           })
         : null;
@@ -833,7 +948,10 @@ export default function ParticleScene() {
       });
     }
 
-    document.fonts?.ready?.then(() => markWaveDirty(300));
+    document.fonts?.ready?.then(() => {
+      markWaveDirty(300);
+      scheduleTick();
+    });
 
     const resize = () => {
       vw = Math.max(1, bgContainer.clientWidth || window.innerWidth);
@@ -852,6 +970,7 @@ export default function ParticleScene() {
         fgSim.resize(fgAspect);
       }
       markWaveDirty(250);
+      scheduleTick();
     };
     resize();
 
@@ -865,20 +984,41 @@ export default function ParticleScene() {
         pointer.last.copy(pointer.target);
       }
       pointer.lastMoveAt = performance.now();
+      if (!bgOccluded || cachedHasText || pointer.textOpacity > 0.005) {
+        scheduleTick();
+      }
     };
 
     const onScrollUpdate = ({ scrollY }) => {
       fallbackScrollVel = (scrollY - prevScrollY) * 0.45;
       prevScrollY = scrollY;
-      markWaveDirty(220);
+      if (!bgOccluded || cachedHasText || pointer.textOpacity > 0.005) {
+        markWaveDirty(220);
+        scheduleTick();
+        return;
+      }
+      if (!waveIo || visibleWaveSet.size > 0) {
+        const curFgW = Math.max(1, fgContainer.clientWidth || vw);
+        const curFgH = Math.max(1, fgContainer.clientHeight || vh);
+        const nextSig = getWaveTextSignature(
+          curFgW,
+          curFgH,
+          cachedWaveNodes,
+          cachedModalOpen,
+          waveIo ? visibleWaveSet : null
+        );
+        if (nextSig !== lastTextSig) {
+          markWaveDirty(220);
+          scheduleTick();
+        }
+      }
     };
-
-    let pulseFrames = 0;
 
     const onWavePulse = () => {
       pulseFrames = 26;
       pointer.lastMoveAt = performance.now();
       markWaveDirty(500);
+      scheduleTick();
     };
 
     const unsubScroll = subscribeScroll(onScrollUpdate);
@@ -888,6 +1028,8 @@ export default function ParticleScene() {
         bgContainer.style.visibility = "hidden";
       } else if (bgRenderer) {
         bgContainer.style.visibility = "visible";
+        markWaveDirty(250);
+        scheduleTick();
       }
     });
 
@@ -895,27 +1037,54 @@ export default function ParticleScene() {
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("vb27:wave-pulse", onWavePulse);
 
-    let rafId = 0;
-    let cancelled = false;
-    let prevTime = performance.now();
-    let ambientTimer = 0;
-    let lastTextSig = "";
-    let cachedHasText = false;
-    let fgWasActive = false;
-
-    const scheduleTick = () => {
-      if (!cancelled && !document.hidden && !rafId) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-
     const tick = (now) => {
       rafId = 0;
-      if (cancelled || document.hidden) return;
-      scheduleTick();
+      if (cancelled || document.hidden || reduced) {
+        paused = true;
+        return;
+      }
 
       const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) * 0.001));
       prevTime = now;
+
+      let fgDirtyNow = false;
+      if (fgRenderer && fgSim && fgUniforms && now <= waveDirtyUntil) {
+        fgDirtyNow = true;
+        const curFgW = Math.max(1, fgContainer.clientWidth || vw);
+        const curFgH = Math.max(1, fgContainer.clientHeight || vh);
+        if (curFgW !== fgW || curFgH !== fgH) {
+          fgW = curFgW;
+          fgH = curFgH;
+          fgRenderer.setSize(fgW, fgH, false);
+        }
+        const nextSig = getWaveTextSignature(
+          fgW,
+          fgH,
+          cachedWaveNodes,
+          cachedModalOpen,
+          waveIo ? visibleWaveSet : null
+        );
+        if (nextSig !== lastTextSig) {
+          lastTextSig = nextSig;
+          cachedHasText = paintWaveTextOverlay(
+            textCanvas,
+            textCtx,
+            fgW,
+            fgH,
+            textDpr,
+            cachedWaveNodes,
+            cachedModalOpen,
+            waveIo ? visibleWaveSet : null
+          );
+          if (cachedHasText) textTexture.needsUpdate = true;
+        }
+      }
+
+      const fgActive = Boolean(
+        fgRenderer && fgSim && fgUniforms && (cachedHasText || pointer.textOpacity > 0.005)
+      );
+
+      if (!bgOccluded || fgActive) {
 
       const aspect = vw / Math.max(1, vh);
       const lenis = getLenisInstance();
@@ -976,35 +1145,13 @@ export default function ParticleScene() {
       }
 
       if (fgRenderer && fgSim && fgUniforms) {
-        if (now <= waveDirtyUntil) {
-          const curFgW = Math.max(1, fgContainer.clientWidth || vw);
-          const curFgH = Math.max(1, fgContainer.clientHeight || vh);
-          if (curFgW !== fgW || curFgH !== fgH) {
-            fgW = curFgW;
-            fgH = curFgH;
-            fgRenderer.setSize(fgW, fgH, false);
-          }
-          const nextSig = getWaveTextSignature(fgW, fgH, cachedWaveNodes, cachedModalOpen);
-          if (nextSig !== lastTextSig) {
-            lastTextSig = nextSig;
-            cachedHasText = paintWaveTextOverlay(
-              textCanvas,
-              textCtx,
-              fgW,
-              fgH,
-              textDpr,
-              cachedWaveNodes,
-              cachedModalOpen
-            );
-            if (cachedHasText) textTexture.needsUpdate = true;
-          }
-        }
         const fgAspect = fgW / Math.max(1, fgH);
         const targetTextOpacity = cachedHasText ? 1 : 0;
         pointer.textOpacity +=
           (targetTextOpacity - pointer.textOpacity) * (1 - Math.exp(-18 * dt));
 
         if (cachedHasText || pointer.textOpacity > 0.005) {
+          fgContainer.style.visibility = "visible";
           fgSim.resize(fgAspect);
           fgSim.step(pointer.last, pointer.current, force);
           fgUniforms.uRipple.value = fgSim.texture;
@@ -1016,21 +1163,54 @@ export default function ParticleScene() {
           fgWasActive = true;
         } else if (fgWasActive) {
           fgRenderer.clear();
+          fgContainer.style.visibility = "hidden";
           fgWasActive = false;
+        } else {
+          fgContainer.style.visibility = "hidden";
         }
       }
 
       pointer.last.copy(pointer.current);
+      } else if (fgRenderer && fgWasActive) {
+        fgRenderer.clear();
+        fgContainer.style.visibility = "hidden";
+        fgWasActive = false;
+      }
+
+      const keepRunning =
+        !bgOccluded ||
+        cachedHasText ||
+        pointer.textOpacity > 0.005 ||
+        (fgDirtyNow && now < waveDirtyUntil);
+      if (keepRunning) {
+        scheduleTick();
+      } else {
+        paused = true;
+      }
     };
+
+    scheduleTick = () => {
+      if (!cancelled && !document.hidden && !reduced && !rafId) {
+        if (paused) {
+          paused = false;
+          prevTime = performance.now();
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    observeWaveNodes();
 
     const onVisibilityChange = () => {
       if (!document.hidden && !reduced) {
-        prevTime = performance.now();
         markWaveDirty(250);
         scheduleTick();
-      } else if (document.hidden && rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
+      } else if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        paused = true;
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -1049,6 +1229,7 @@ export default function ParticleScene() {
         );
         if (hasText) textTexture.needsUpdate = true;
         fgUniforms.uTextOpacity.value = hasText ? 1 : 0;
+        fgContainer.style.visibility = hasText ? "visible" : "hidden";
         fgRenderer.render(fgScene, fgCam);
       }
     } else {
@@ -1060,6 +1241,7 @@ export default function ParticleScene() {
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
+      waveIo?.disconnect();
       mo?.disconnect();
       unsubScroll();
       unsubOcclusion();

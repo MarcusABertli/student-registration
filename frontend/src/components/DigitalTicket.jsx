@@ -35,7 +35,7 @@ export default function DigitalTicket({ ticket, emailNote }) {
   const primaryName = ticket.team_name
     ? `${ticket.team_name} (${ticket.leader_name || ticket.full_name})`
     : ticket.leader_name || ticket.full_name;
-  const institutionDisplay = ticket.institution_name || ticket.department;
+  const institutionDisplay = ticket.institution_name;
   const whatsappLink = (ticket.whatsapp_invite_link || "").trim();
 
   const handleCopyTicketId = async () => {

@@ -52,15 +52,64 @@ def perform_registration_creation(
     event: Event = validated_data["event"]
     fc = event.form_config if isinstance(event.form_config, dict) else {}
 
+    reg_category = validated_data.pop("category", None)
+
     if payment_status is None:
         if registration_source == Registration.SOURCE_SPOT:
             payment_status = Registration.PAYMENT_SPOT_PAID
+        elif event.day == Event.DAY_ONE:
+            payment_status = Registration.PAYMENT_NOT_REQUIRED
         elif fc.get("payment_required") or validated_data.get("payment_screenshot"):
             payment_status = Registration.PAYMENT_PENDING
         else:
             payment_status = Registration.PAYMENT_NOT_REQUIRED
 
     with transaction.atomic():
+        if participant:
+            changed = False
+            new_name = (validated_data.get("leader_name") or "").strip()
+            new_wa = (validated_data.get("leader_whatsapp") or "").strip()
+            new_inst = (validated_data.get("institution_name") or "").strip()
+            new_cls = (validated_data.get("class_course_dept") or "").strip()
+            new_sem = (validated_data.get("semester") or "").strip()
+            if (
+                registration_source == Registration.SOURCE_SPOT
+                and reg_category in {Participant.CATEGORY_SCHOOL, Participant.CATEGORY_COLLEGE}
+                and participant.category != reg_category
+            ):
+                participant.category = reg_category
+                changed = True
+            if new_name and not participant.full_name:
+                participant.full_name = new_name
+                changed = True
+            if new_wa and new_wa != participant.whatsapp_number:
+                participant.whatsapp_number = new_wa
+                changed = True
+            if new_inst:
+                if participant.category == Participant.CATEGORY_SCHOOL:
+                    if participant.school_name != new_inst:
+                        participant.school_name = new_inst
+                        changed = True
+                elif participant.college_name != new_inst:
+                    participant.college_name = new_inst
+                    changed = True
+            if new_cls:
+                if participant.category == Participant.CATEGORY_SCHOOL:
+                    if participant.student_class != new_cls:
+                        participant.student_class = new_cls
+                        changed = True
+                elif participant.department != new_cls:
+                    participant.department = new_cls
+                    changed = True
+            if participant.category == Participant.CATEGORY_SCHOOL and participant.semester:
+                participant.semester = ""
+                changed = True
+            elif participant.category == Participant.CATEGORY_COLLEGE and new_sem and participant.semester != new_sem:
+                participant.semester = new_sem
+                changed = True
+            if changed:
+                participant.save()
+
         staff_actor = (
             get_staff_profile(request_user)
             if registration_source == Registration.SOURCE_SPOT and request_user
@@ -80,14 +129,23 @@ def perform_registration_creation(
             team_members=validated_data.get("team_members", []),
             class_course_dept=validated_data.get("class_course_dept", ""),
             semester=validated_data.get("semester", ""),
-            payment_screenshot=validated_data.get("payment_screenshot"),
-            payment_reference=validated_data.get("payment_reference", ""),
+            payment_screenshot=(
+                None if event.day == Event.DAY_ONE else validated_data.get("payment_screenshot")
+            ),
+            payment_reference=(
+                "" if event.day == Event.DAY_ONE else validated_data.get("payment_reference", "")
+            ),
             accepted_rules=validated_data.get("accepted_rules", True),
             registration_status=Registration.STATUS_CONFIRMED,
             registration_source=registration_source,
             payment_status=payment_status,
             registered_by_staff=staff_actor,
         )
+        if id_card_files:
+            primary_id = id_card_files[0]
+            reg.id_card.save(primary_id.name, primary_id, save=False)
+        elif participant and participant.id_card:
+            reg.id_card = participant.id_card
         reg.ticket_id = generate_unique_ticket_id(event.id)
         attach_qr_code(reg)
         reg.save()
@@ -343,8 +401,6 @@ class PublicScheduleListView(APIView):
                     "event": e.id,
                     "title": e.title or e.event_name,
                     "category": e.category,
-                    "start_time": e.start_time.isoformat() if e.start_time else None,
-                    "end_time": e.end_time.isoformat() if e.end_time else None,
                     "time_label": e.time,
                     "venue": e.venue,
                     "description": e.description,
@@ -427,7 +483,6 @@ class MyRegistrationsView(APIView):
             return Response([])
         regs = (
             Registration.objects.select_related("event", "participant", "checked_in_by")
-            .prefetch_related("id_card_files")
             .filter(participant=participant, is_deleted=False)
         )
         snapshot = compute_visibility_snapshot(request)

@@ -185,8 +185,8 @@ def generate_ticket_pdf(registration) -> bytes:
 
     leader_name = registration.leader_name or registration.full_name
     leader_email = registration.leader_email or registration.email
-    institution = registration.institution_name or registration.department or "N/A"
-    class_dept = registration.class_course_dept or registration.department or "N/A"
+    institution = registration.institution_name or "N/A"
+    class_dept = registration.class_course_dept or "N/A"
 
     y_cursor -= 26
     info_rows = [

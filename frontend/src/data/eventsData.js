@@ -392,6 +392,7 @@ export function formatEventTeamBadge(event) {
 
 export function hasEventFee(event) {
   if (!event) return false;
+  if (Number(event.day) === 1) return true;
   const raw = event.registration_fee;
   if (raw === null || raw === undefined || raw === "") return false;
   const num = Number(raw);
@@ -400,6 +401,7 @@ export function hasEventFee(event) {
 
 export function formatEventFee(event) {
   if (!event) return "";
+  if (Number(event.day) === 1) return "Free";
   const raw = event.registration_fee;
   if (raw === null || raw === undefined || raw === "") {
     const cleanNote = String(event.fee_note || "").replace(/₹/g, "").trim();
@@ -409,7 +411,7 @@ export function formatEventFee(event) {
   if (Number.isNaN(num)) {
     return String(raw).replace(/₹/g, "").trim();
   }
-  return num === 0 ? "Free Entry" : `₹${num.toFixed(0)}`;
+  return num === 0 ? "Free" : `₹${num.toFixed(0)}`;
 }
 
 export function hasAvailablePhone(coord) {
