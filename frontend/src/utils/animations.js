@@ -1,3 +1,4 @@
+import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -6,7 +7,10 @@ gsap.registerPlugin(ScrollTrigger);
 const scrollSubscribers = new Set();
 let nativeScrollWired = false;
 let nativeRafId = 0;
+let resizeRafId = 0;
 let docResizeObserver = null;
+let lenisInstance = null;
+let lastEmittedState = null;
 
 export function prefersReducedMotion() {
   if (typeof window === "undefined") return false;
@@ -14,7 +18,7 @@ export function prefersReducedMotion() {
 }
 
 export function getLenisInstance() {
-  return null;
+  return lenisInstance;
 }
 
 const bgWaveOccluders = new Set();
@@ -44,62 +48,95 @@ export function subscribeBgWaveOcclusion(listener) {
   };
 }
 
-export function pauseSmoothScroll() {}
+export function pauseSmoothScroll() {
+  if (lenisInstance) {
+    lenisInstance.stop();
+  }
+}
 
-export function resumeSmoothScroll() {}
+export function resumeSmoothScroll() {
+  if (lenisInstance) {
+    lenisInstance.start();
+  }
+}
 
 export function getScrollState() {
   if (typeof window === "undefined") {
     return { scrollY: 0, maxScroll: 0, progress: 0, velocity: 0 };
   }
-  const scrollY = window.scrollY;
+  const scrollY = lenisInstance ? lenisInstance.scroll : window.scrollY;
   const maxScroll = Math.max(
     0,
     document.documentElement.scrollHeight - window.innerHeight
   );
   const progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
-  return { scrollY, maxScroll, progress, velocity: 0 };
+  const velocity = lenisInstance ? lenisInstance.velocity || 0 : 0;
+  return { scrollY, maxScroll, progress, velocity };
 }
 
-function emitScrollSubscribers() {
+function emitScrollSubscribers(force = false) {
   if (!scrollSubscribers.size) return;
   const state = getScrollState();
+  if (
+    !force &&
+    lastEmittedState &&
+    state.scrollY === lastEmittedState.scrollY &&
+    state.maxScroll === lastEmittedState.maxScroll &&
+    state.velocity === lastEmittedState.velocity
+  ) {
+    return;
+  }
+  lastEmittedState = state;
   scrollSubscribers.forEach((fn) => fn(state));
 }
 
 function wireNativeScrollFallback() {
-  if (nativeScrollWired || typeof window === "undefined") return;
-  nativeScrollWired = true;
-  const onNativeScroll = () => {
-    if (nativeRafId) {
-      cancelAnimationFrame(nativeRafId);
-      nativeRafId = 0;
-    }
-    ScrollTrigger.update();
-    emitScrollSubscribers();
-  };
-  const onNativeResize = () => {
-    if (!nativeRafId) {
-      nativeRafId = requestAnimationFrame(() => {
-        nativeRafId = 0;
+  if (typeof window === "undefined") return;
+
+  if (typeof ResizeObserver !== "undefined" && document.body && !docResizeObserver) {
+    const onBodyResize = () => {
+      if (resizeRafId) return;
+      resizeRafId = requestAnimationFrame(() => {
+        resizeRafId = 0;
+        lenisInstance?.resize();
         ScrollTrigger.refresh();
-        emitScrollSubscribers();
+        emitScrollSubscribers(true);
       });
-    }
-  };
-  window.addEventListener("scroll", onNativeScroll, { passive: true });
-  window.addEventListener("resize", onNativeResize, { passive: true });
-  if (typeof ResizeObserver !== "undefined" && document.body) {
-    docResizeObserver = new ResizeObserver(() => {
-      ScrollTrigger.refresh();
-      emitScrollSubscribers();
-    });
+    };
+    docResizeObserver = new ResizeObserver(onBodyResize);
     docResizeObserver.observe(document.body);
   }
+
+  if (nativeScrollWired) return;
+  nativeScrollWired = true;
+
+  const onNativeScroll = () => {
+    if (nativeRafId) return;
+    nativeRafId = requestAnimationFrame(() => {
+      nativeRafId = 0;
+      if (!lenisInstance) {
+        ScrollTrigger.update();
+      }
+      emitScrollSubscribers();
+    });
+  };
+
+  const onNativeResize = () => {
+    if (resizeRafId) return;
+    resizeRafId = requestAnimationFrame(() => {
+      resizeRafId = 0;
+      lenisInstance?.resize();
+      ScrollTrigger.refresh();
+      emitScrollSubscribers(true);
+    });
+  };
+
+  window.addEventListener("scroll", onNativeScroll, { passive: true });
+  window.addEventListener("resize", onNativeResize, { passive: true });
 }
 
 /**
- * Subscribe any scroll-driven section or HUD to one authoritative scroll stream.
+ * Subscribe any scroll-driven section or HUD to one authoritative RAF-coalesced scroll stream.
  */
 export function subscribeScroll(listener) {
   if (typeof listener !== "function") return () => {};
@@ -116,12 +153,39 @@ export function subscribeScroll(listener) {
 }
 
 /**
- * Programmatic scroll helper using native browser scrolling.
+ * Programmatic scroll helper routed through Lenis when active (with native fallback for reduced motion/dashboard).
  */
 export function scrollToTarget(target, options = {}) {
   if (typeof window === "undefined") return;
-  const { immediate = false, offset = 0 } = options;
-  const behavior = immediate || prefersReducedMotion() ? "instant" : "smooth";
+  const { immediate = false, offset = 0, duration } = options;
+  const instant = immediate || prefersReducedMotion();
+
+  if (lenisInstance) {
+    if (instant) {
+      lenisInstance.reset();
+      lenisInstance.resize();
+      lenisInstance.scrollTo(target, {
+        offset,
+        immediate: true,
+        force: true,
+      });
+      if (typeof target === "number" && target + offset <= 0 && window.scrollY > 0) {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+      emitScrollSubscribers(true);
+      return;
+    }
+
+    lenisInstance.resize();
+    lenisInstance.scrollTo(target, {
+      offset,
+      immediate: false,
+      ...(typeof duration === "number" ? { duration } : {}),
+    });
+    return;
+  }
+
+  const behavior = instant ? "instant" : "smooth";
   if (typeof target === "number") {
     window.scrollTo({
       top: Math.max(0, target + offset),
@@ -136,10 +200,66 @@ export function scrollToTarget(target, options = {}) {
 }
 
 /**
- * Native scrolling setup: binds RAF-coalesced native scroll listeners without wheel interception.
+ * Initialize Lenis smooth wheel scrolling synchronized to GSAP's ticker (single RAF clock).
  */
 export function initSmoothWheelScroll() {
-  if (typeof window === "undefined") return () => {};
+  if (typeof window === "undefined" || prefersReducedMotion()) {
+    wireNativeScrollFallback();
+    return () => {};
+  }
+
   wireNativeScrollFallback();
-  return () => {};
+  if (lenisInstance) {
+    return () => {};
+  }
+
+  const lenis = new Lenis({
+    duration: 1.15,
+    easing: (t) => 1 - Math.pow(1 - t, 3),
+    smoothWheel: true,
+    wheelMultiplier: 1,
+    touchMultiplier: 1.4,
+    lerp: 0.1,
+  });
+
+  lenisInstance = lenis;
+
+  let inLenisRaf = false;
+  let lenisScrolledInRaf = false;
+
+  const onLenisScroll = () => {
+    ScrollTrigger.update();
+    if (inLenisRaf) {
+      lenisScrolledInRaf = true;
+    }
+  };
+
+  lenis.on("scroll", onLenisScroll);
+
+  const raf = (time) => {
+    inLenisRaf = true;
+    lenisScrolledInRaf = false;
+    lenis.raf(time * 1000);
+    inLenisRaf = false;
+    if (lenisScrolledInRaf) {
+      if (nativeRafId) {
+        cancelAnimationFrame(nativeRafId);
+        nativeRafId = 0;
+      }
+      emitScrollSubscribers();
+    }
+  };
+
+  gsap.ticker.add(raf);
+  gsap.ticker.lagSmoothing(0);
+
+  return () => {
+    gsap.ticker.remove(raf);
+    lenis.off("scroll", onLenisScroll);
+    lenis.destroy();
+    if (lenisInstance === lenis) {
+      lenisInstance = null;
+    }
+    lastEmittedState = null;
+  };
 }

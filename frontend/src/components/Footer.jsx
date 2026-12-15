@@ -127,7 +127,7 @@ export default function Footer() {
           <p className="font-['Anton',sans-serif] text-base tracking-[0.06em] text-[#eafff6] uppercase">
             {FEST_CONFIG.designedBy}
           </p>
-          <p className="font-sans text-xs text-[#00ff9c]/90">
+       <p className="font-sans text-xs text-[#00ff9c]/90">
             {FEST_CONFIG.associationLine}
           </p>
           <p className="mt-2 font-mono text-[11px] text-[#9dffd6]/50">

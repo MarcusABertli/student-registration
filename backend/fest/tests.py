@@ -710,3 +710,72 @@ class SimplifiedFestModelTests(TestCase):
         staff_profile.save(update_fields=["is_active"])
         suspended_res = self.client.get(reverse("dashboard-overview"))
         self.assertEqual(suspended_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_event_relative_poster_and_long_time_save_in_admin_and_serializer(self):
+        from django.forms import modelform_factory
+        from .serializers import DashboardEventSerializer
+
+        ev = Event.objects.create(
+            event_name="Relative Poster Event",
+            description="Verifies relative poster paths and longer schedule strings save cleanly.",
+            category=Event.CATEGORY_TECHNICAL,
+            day=Event.DAY_ONE,
+            poster="/images/fest/event-robotics.webp",
+            time="Report: 9:00 AM • CBT: 9:30 AM (20 min) • Listening: 10:15 AM (30 min) • Final: 1:00 PM",
+        )
+        ev.full_clean()
+
+        EventAdminForm = modelform_factory(Event, exclude=("slug",))
+        form = EventAdminForm(
+            data={
+                "event_name": ev.event_name,
+                "title": ev.title,
+                "subtitle": "",
+                "description": ev.description,
+                "category": ev.category,
+                "program_group": ev.program_group,
+                "day": ev.day,
+                "date_display": "",
+                "time": ev.time,
+                "venue": ev.venue,
+                "poster": "/images/fest/event-literary.svg",
+                "participation_type": ev.participation_type,
+                "min_team_size": ev.min_team_size,
+                "max_team_size": ev.max_team_size,
+                "is_fixed_team_size": ev.is_fixed_team_size,
+                "team_size": ev.team_size,
+                "prize_pool": ev.prize_pool,
+                "prize_breakdown": "",
+                "rules": "",
+                "rule_sections": "[]",
+                "eligibility": "",
+                "audience": "",
+                "games": "",
+                "highlights": "",
+                "registration_requirements": "",
+                "spot_registration": "",
+                "no_registration_message": "",
+                "is_visible": True,
+                "is_registration_open": True,
+                "form_config": "{}",
+                "whatsapp_invite_link": "",
+                "committee_name": "",
+                "student_coordinators": "[]",
+                "faculty_coordinators": "[]",
+                "display_order": 0,
+            },
+            instance=ev,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        saved = form.save()
+        self.assertEqual(saved.poster, "/images/fest/event-literary.svg")
+
+        ser = DashboardEventSerializer(
+            instance=saved,
+            data={"poster": "/images/fest/event-sports.webp"},
+            partial=True,
+        )
+        self.assertTrue(ser.is_valid(), ser.errors)
+        ser.save()
+        saved.refresh_from_db()
+        self.assertEqual(saved.poster, "/images/fest/event-sports.webp")

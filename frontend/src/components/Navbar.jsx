@@ -151,59 +151,6 @@ export default function Navbar() {
 
       {/* Right Controls: Sound EQ, Ticket Verify, Auth & Doomsday Green CTA */}
       <div className="flex items-center gap-2.5">
-        {/*<div className="relative flex items-center">
-          <button
-            type="button"
-            onClick={togglePlay}
-            aria-label={isPlaying ? "Mute background music" : "Play background music"}
-            title={isPlaying ? "Audio On" : "Audio Off"}
-            className="doom-sound-btn"
-          >
-            <span className={`doom-eq ${isPlaying ? "" : "is-muted"}`} aria-hidden="true">
-              <span />
-              <span />
-              <span />
-              <span />
-            </span>
-            <span className="hidden sm:inline">{isPlaying ? "Sound On" : "Sound"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAudioOpen((prev) => !prev)}
-            aria-label="Adjust volume"
-            className="ml-1 hidden h-[33px] w-6 items-center justify-center rounded-[2px] border border-[#00ff9c]/25 bg-[#04140f]/50 text-[10px] text-[#9dffd6] transition hover:border-[#00ff9c]/60 sm:flex"
-          >
-            ▾
-          </button>
-
-          <AnimatePresence>
-            {audioOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                className="absolute top-11 right-0 z-[120] w-48 rounded-[2px] border border-[#00ff9c]/30 bg-[#020c08]/95 p-3 shadow-2xl backdrop-blur-xl"
-              >
-                <div className="mb-2 flex items-center justify-between font-mono text-[10px] tracking-widest text-[#aebbb5] uppercase">
-                  <span>Soundtrack</span>
-                  <span className="text-[#00ff9c]">{Math.round(volume * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.02"
-                  value={volume}
-                  onChange={(e) => setVolume(Number(e.target.value))}
-                  aria-label="Music volume"
-                  className="w-full accent-[#00ff9c]"
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>*/}
-
         <button
           type="button"
           onClick={() => setLookupOpen((prev) => !prev)}

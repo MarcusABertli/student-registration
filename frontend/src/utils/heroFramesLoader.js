@@ -3,11 +3,32 @@ export const CHAR_FRAME_COUNT = 151;
 
 const FRAME_CACHE_NAME = "vb27-hero-frames-v5";
 const ANCHOR_STEP = 4;
-const WINDOW_AHEAD = 14;
-const WINDOW_BEHIND = 6;
-const MAX_ACTIVE_FETCHES = 3;
 const MAX_ACTIVE_DECODES = 1;
-const MAX_RAM_BLOBS = 140;
+
+function isConstrainedDevice() {
+  if (typeof window === "undefined") return false;
+  const saveData = Boolean(navigator.connection?.saveData);
+  const isMobile =
+    window.innerWidth <= 768 ||
+    Boolean(
+      window.matchMedia?.("(pointer: coarse)")?.matches && window.innerWidth < 900
+    );
+  return saveData || isMobile;
+}
+
+function getLoaderConfig() {
+  const constrained = isConstrainedDevice();
+  return {
+    constrained,
+    windowAhead: constrained ? 8 : 14,
+    windowBehind: constrained ? 4 : 6,
+    maxActiveFetches: constrained ? 2 : 3,
+    decodeWidth: constrained ? 480 : 960,
+    maxCachedBitmaps: constrained ? 70 : 140,
+    maxRamBlobs: constrained ? 70 : 140,
+    skipGlobalSpine: constrained,
+  };
+}
 
 // 23 duplicate bg frame indices mapped canonically to their byte-identical twin file
 const BG_ALIAS_TO_CANONICAL = {
@@ -103,8 +124,7 @@ export function onHeroFrameReady(listener) {
 }
 
 function getDecodeTargetWidth() {
-  if (typeof window === "undefined") return 960;
-  return window.innerWidth <= 768 ? 576 : 960;
+  return getLoaderConfig().decodeWidth;
 }
 
 async function decodeBitmapFromBlob(blob) {
@@ -175,6 +195,7 @@ function loadFallbackImg(url) {
 }
 
 function evictDistantResources(centerIdx) {
+  const { maxCachedBitmaps, maxRamBlobs } = getLoaderConfig();
   const canonCenter = canonicalBgIdx(centerIdx);
   for (let i = 0; i < BG_FRAME_COUNT; i += 1) {
     if (!isAnchorSlot("bg", i) && Math.abs(i - canonCenter) > 20) {
@@ -193,13 +214,61 @@ function evictDistantResources(centerIdx) {
     }
   }
 
+  // Enforce hard cap on cached bitmaps (70 on mobile/save-data, 140 on desktop)
+  const cached = [];
+  for (let i = 0; i < BG_FRAME_COUNT; i += 1) {
+    if (state.bgBitmaps[i]) {
+      const dist = Math.abs(i - canonCenter);
+      const priority =
+        i === 0 || i === BG_FRAME_COUNT - 1 || dist <= 2
+          ? 3
+          : dist <= 20
+            ? 2
+            : isAnchorSlot("bg", i)
+              ? 1
+              : 0;
+      cached.push({ kind: "bg", idx: i, dist, priority });
+    }
+  }
+  for (let i = 0; i < CHAR_FRAME_COUNT; i += 1) {
+    if (state.charBitmaps[i]) {
+      const dist = Math.abs(i - centerIdx);
+      const priority =
+        i === 0 || dist <= 2
+          ? 3
+          : dist <= 20
+            ? 2
+            : isAnchorSlot("char", i)
+              ? 1
+              : 0;
+      cached.push({ kind: "char", idx: i, dist, priority });
+    }
+  }
+  if (cached.length > maxCachedBitmaps) {
+    cached.sort((a, b) => a.priority - b.priority || b.dist - a.dist);
+    let excess = cached.length - maxCachedBitmaps;
+    for (let k = 0; k < cached.length && excess > 0; k += 1) {
+      const item = cached[k];
+      if (item.priority >= 3) continue;
+      if (item.kind === "bg" && state.bgBitmaps[item.idx]) {
+        state.bgBitmaps[item.idx].close?.();
+        state.bgBitmaps[item.idx] = null;
+        excess -= 1;
+      } else if (item.kind === "char" && state.charBitmaps[item.idx]) {
+        state.charBitmaps[item.idx].close?.();
+        state.charBitmaps[item.idx] = null;
+        excess -= 1;
+      }
+    }
+  }
+
   if (state.hasCacheStorage) {
     let ramBlobCount = 0;
     for (let i = 0; i < BG_FRAME_COUNT; i += 1) {
       if (state.bgBlobs[i]) ramBlobCount += 1;
       if (i < CHAR_FRAME_COUNT && state.charBlobs[i]) ramBlobCount += 1;
     }
-    if (ramBlobCount > MAX_RAM_BLOBS) {
+    if (ramBlobCount > maxRamBlobs) {
       for (let i = 0; i < BG_FRAME_COUNT; i += 1) {
         if (Math.abs(i - canonCenter) > 30 && !isAnchorSlot("bg", i)) {
           state.bgBlobs[i] = null;
@@ -247,6 +316,7 @@ function startDecodeSlot(kind, idx) {
       if (bmp) {
         if (isAnchorSlot(kind, idx) || Math.abs(idx - state.focusIdx) <= 30) {
           bitmaps[idx] = bmp;
+          evictDistantResources(state.focusIdx);
           notifyFrameReady(kind, idx);
         } else {
           bmp.close?.();
@@ -292,9 +362,10 @@ function startFetchSlot(kind, idx) {
 }
 
 function pumpQueues() {
+  const { maxActiveFetches } = getLoaderConfig();
   for (let i = 0; i < state.wantedOrder.length; i += 1) {
     if (
-      state.activeFetches >= MAX_ACTIVE_FETCHES &&
+      state.activeFetches >= maxActiveFetches &&
       state.activeDecodes >= MAX_ACTIVE_DECODES
     ) {
       break;
@@ -308,7 +379,7 @@ function pumpQueues() {
       if (state.activeDecodes < MAX_ACTIVE_DECODES) {
         startDecodeSlot(kind, idx);
       }
-    } else if (state.activeFetches < MAX_ACTIVE_FETCHES) {
+    } else if (state.activeFetches < maxActiveFetches) {
       startFetchSlot(kind, idx);
     }
   }
@@ -356,26 +427,29 @@ export function warmHeroBitmapWindow(centerIdx, direction = 1) {
 
   evictDistantResources(clamped);
 
+  const { windowAhead, windowBehind, constrained, skipGlobalSpine } = getLoaderConfig();
+
   const list = [];
   const seen = new Set();
 
   pushWantedPair(list, seen, clamped);
-  for (const step of [2, 4, 6, 8, 12]) {
+  const strides = constrained ? [2, 4, 6, 8] : [2, 4, 6, 8, 12];
+  for (const step of strides) {
     const strideTarget = clamped + dir * step;
     if (strideTarget >= 0 && strideTarget < BG_FRAME_COUNT) {
       pushWantedPair(list, seen, strideTarget);
     }
   }
 
-  const maxSpan = Math.max(WINDOW_AHEAD, WINDOW_BEHIND);
+  const maxSpan = Math.max(windowAhead, windowBehind);
   for (let d = 1; d <= maxSpan; d += 1) {
-    if (d <= WINDOW_AHEAD) {
+    if (d <= windowAhead) {
       const ahead = clamped + dir * d;
       if (ahead >= 0 && ahead < BG_FRAME_COUNT) {
         pushWantedPair(list, seen, ahead);
       }
     }
-    if (d <= WINDOW_BEHIND) {
+    if (d <= windowBehind) {
       const behind = clamped - dir * d;
       if (behind >= 0 && behind < BG_FRAME_COUNT) {
         pushWantedPair(list, seen, behind);
@@ -385,7 +459,9 @@ export function warmHeroBitmapWindow(centerIdx, direction = 1) {
 
   // Keep finale morph frame hot near end of timeline
   pushWantedPair(list, seen, BG_FRAME_COUNT - 1);
-  appendGlobalKeyframeSpine(list, seen);
+  if (!skipGlobalSpine) {
+    appendGlobalKeyframeSpine(list, seen);
+  }
 
   state.wantedOrder = list;
   pumpQueues();
@@ -393,7 +469,7 @@ export function warmHeroBitmapWindow(centerIdx, direction = 1) {
 
 /**
  * Progressive non-blocking entry warmup: seeds initial entry frames 0..6 + finale 151 immediately,
- * then streams the sparse keyframe spine after startup settle without stalling initial frames.
+ * then streams the sparse keyframe spine after startup settle on desktop (skipped on mobile/save-data).
  */
 export function preloadHeroEntryFrames() {
   if (state.entrySeeded) return;
@@ -409,8 +485,12 @@ export function preloadHeroEntryFrames() {
   state.wantedOrder = list;
   pumpQueues();
 
+  if (getLoaderConfig().skipGlobalSpine) {
+    return;
+  }
+
   const scheduleSpine = () => {
-    if (state.warmStarted) return;
+    if (state.warmStarted || getLoaderConfig().skipGlobalSpine) return;
     const spineList = [];
     const spineSeen = new Set();
     for (let i = 0; i <= 8; i += 1) {

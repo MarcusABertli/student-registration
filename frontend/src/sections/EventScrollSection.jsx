@@ -111,10 +111,8 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
     };
 
     let lastProgress = -1;
-    let rafId = 0;
 
     const syncProgress = (force = false) => {
-      rafId = 0;
       const section = sectionRef.current;
       if (!section) return;
       const total = section.offsetHeight - window.innerHeight;
@@ -128,14 +126,8 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
       applyProgress(next);
     };
 
-    const scheduleSync = () => {
-      if (!rafId && !document.hidden) {
-        rafId = requestAnimationFrame(() => syncProgress(false));
-      }
-    };
-
     syncProgress(true);
-    const unsubScroll = subscribeScroll(scheduleSync);
+    const unsubScroll = subscribeScroll(() => syncProgress(false));
     const onResize = () => syncProgress(true);
     window.addEventListener("resize", onResize, { passive: true });
 
@@ -155,7 +147,6 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
 
     window.addEventListener("vibranze:showcase-goto", onGotoEvent);
     return () => {
-      cancelAnimationFrame(rafId);
       setBgWaveOccluded("event-showcase", false);
       unsubScroll();
       window.removeEventListener("resize", onResize);

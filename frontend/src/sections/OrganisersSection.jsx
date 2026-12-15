@@ -54,10 +54,8 @@ export default function OrganisersSection() {
   useEffect(() => {
     if (reduced || !isDesktop) return undefined;
 
-    let rafId = 0;
-
     const update = () => {
-      rafId = 0;
+      if (document.hidden) return;
       const el = sectionRef.current;
       if (!el) return;
       const total = el.offsetHeight - window.innerHeight;
@@ -69,16 +67,9 @@ export default function OrganisersSection() {
       setProgress(next);
     };
 
-    const schedule = () => {
-      if (!rafId && !document.hidden) {
-        rafId = requestAnimationFrame(update);
-      }
-    };
-
     update();
-    const unsubScroll = subscribeScroll(schedule);
+    const unsubScroll = subscribeScroll(update);
     return () => {
-      cancelAnimationFrame(rafId);
       unsubScroll();
     };
   }, [reduced, isDesktop]);

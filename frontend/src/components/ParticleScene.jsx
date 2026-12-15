@@ -104,17 +104,6 @@ const WAVE_FS_SHARED = `
     return v;
   }
 
-  float mFbm3(vec2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 3; i++) {
-      v += a * mNoise(p);
-      p = M_ROT * p;
-      a *= 0.5;
-    }
-    return v;
-  }
-
   vec2 mWarp(vec2 p, float t) {
     return vec2(
       mFbm2(p + vec2(0.0, 0.0) + t * vec2(0.31, 0.17)),
@@ -123,7 +112,7 @@ const WAVE_FS_SHARED = `
   }
 
   float mHeight(vec2 p, vec2 w, float t) {
-    return mFbm3(p + 1.9 * w + vec2(t * 0.11, -t * 0.07));
+    return mFbm2(p + 1.9 * w + vec2(t * 0.11, -t * 0.07));
   }
 
   // Doomsday obsidian titanium + toxic emerald highlight reflection environment
@@ -249,6 +238,8 @@ const WAVE_TEXT_FS = `
   uniform float uTextRefract;
   uniform float uWarp;
   uniform float uWarpDrift;
+  uniform vec2 uTextScrollOffset;
+  uniform vec4 uTextBounds;
 
   varying vec2 vUv;
 
@@ -275,6 +266,45 @@ const WAVE_TEXT_FS = `
   }
 
   void main() {
+    vec2 textUv = vUv + uTextScrollOffset;
+    if (
+      textUv.x < uTextBounds.x ||
+      textUv.x > uTextBounds.z ||
+      textUv.y < uTextBounds.y ||
+      textUv.y > uTextBounds.w ||
+      textUv.x < 0.0 ||
+      textUv.x > 1.0 ||
+      textUv.y < 0.0 ||
+      textUv.y > 1.0
+    ) {
+      gl_FragColor = vec4(0.0);
+      return;
+    }
+
+    // Sample text alpha first and early-out on empty pixels before ripple/noise work
+    float probeA = texture2D(uText, textUv).a;
+    if (probeA < 0.002) {
+      if (uWarp < 0.01) {
+        gl_FragColor = vec4(0.0);
+        return;
+      }
+      vec2 pad = vec2(0.012, 0.012);
+      float nearA = max(
+        max(
+          texture2D(uText, clamp(textUv + vec2(pad.x, 0.0), 0.0, 1.0)).a,
+          texture2D(uText, clamp(textUv - vec2(pad.x, 0.0), 0.0, 1.0)).a
+        ),
+        max(
+          texture2D(uText, clamp(textUv + vec2(0.0, pad.y), 0.0, 1.0)).a,
+          texture2D(uText, clamp(textUv - vec2(0.0, pad.y), 0.0, 1.0)).a
+        )
+      );
+      if (nearA < 0.002) {
+        gl_FragColor = vec4(0.0);
+        return;
+      }
+    }
+
     vec2 scale = vec2(uAspect, 1.0) * 0.8;
     vec2 duv = vec2(0.004) / scale;
     vec3 raw = vec3(
@@ -293,9 +323,19 @@ const WAVE_TEXT_FS = `
     vec2 bend = slope * uTextRefract;
     vec2 melt = warp * 0.036;
 
-    vec4 sr = texture2D(uText, clamp(vUv + bend * 1.65 + melt, 0.0, 1.0));
-    vec4 sg = texture2D(uText, clamp(vUv + bend + melt * 0.72, 0.0, 1.0));
-    vec4 sb = texture2D(uText, clamp(vUv + bend * 0.45 + melt * 0.5, 0.0, 1.0));
+    vec2 uvR = textUv + bend * 1.65 + melt;
+    vec2 uvG = textUv + bend + melt * 0.72;
+    vec2 uvB = textUv + bend * 0.45 + melt * 0.5;
+
+    vec4 sr = (uvR.x >= 0.0 && uvR.x <= 1.0 && uvR.y >= 0.0 && uvR.y <= 1.0)
+      ? texture2D(uText, uvR)
+      : vec4(0.0);
+    vec4 sg = (uvG.x >= 0.0 && uvG.x <= 1.0 && uvG.y >= 0.0 && uvG.y <= 1.0)
+      ? texture2D(uText, uvG)
+      : vec4(0.0);
+    vec4 sb = (uvB.x >= 0.0 && uvB.x <= 1.0 && uvB.y >= 0.0 && uvB.y <= 1.0)
+      ? texture2D(uText, uvB)
+      : vec4(0.0);
 
     float r = sr.a;
     float g = sg.a;
@@ -314,6 +354,41 @@ const WAVE_TEXT_FS = `
     gl_FragColor = vec4(outCol, textA);
   }
 `;
+
+function detectLowPowerGpu(renderer) {
+  if (typeof window === "undefined") return false;
+  const coarseNarrow =
+    Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) && window.innerWidth < 900;
+  if (coarseNarrow) return true;
+  try {
+    const gl = renderer?.getContext?.();
+    if (!gl) return false;
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    const raw = String(
+      (dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : "") ||
+        gl.getParameter(gl.RENDERER) ||
+        ""
+    );
+    if (!raw) return false;
+    const isDiscrete = /\b(geforce|quadro)\b|radeon\s*(rx|pro)\b/i.test(raw);
+    if (isDiscrete) return false;
+    return /intel|iris|uhd|vega|radeon(?:\(tm\))?\s*graphics|mali|adreno|powervr|apple/i.test(
+      raw
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isElementStickyOrFixed(el) {
+  let node = el;
+  while (node && node !== document.body) {
+    const pos = window.getComputedStyle(node).position;
+    if (pos === "sticky" || pos === "fixed") return true;
+    node = node.parentElement;
+  }
+  return false;
+}
 
 function canRenderHalfFloat(renderer) {
   const gl = renderer.getContext();
@@ -514,9 +589,31 @@ function getWaveTextSignature(vw, vh, cachedNodes, modalOpen, visibleNodesSet = 
     const el = cachedNodes[i];
     if (!el.isConnected) continue;
     if (visibleNodesSet && !visibleNodesSet.has(el)) continue;
+    const isImg = el.tagName === "IMG";
+    const isHeroLogo = el.hasAttribute("data-wave-logo");
+    const isWhiteWave = el.classList.contains("doom-white-wave-wordmark");
+    if (isImg && (!el.complete || !el.naturalWidth)) {
+      sig += `|img0`;
+      continue;
+    }
+    const cs = window.getComputedStyle(el);
     const r = el.getBoundingClientRect();
     const opStep = Math.round(getEffectiveWaveOpacity(el) * 25);
-    sig += `|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)},${opStep}:${el.textContent}`;
+    const minTopBound = isHeroLogo || isWhiteWave ? 8 : 64;
+    const inView =
+      r.width > 0 &&
+      r.height > 0 &&
+      r.bottom > minTopBound &&
+      r.top < vh - 8 &&
+      opStep > 0 &&
+      cs.visibility !== "hidden";
+    if (!inView) {
+      sig += `|0`;
+      continue;
+    }
+    const edgeTag = r.bottom > vh ? `b${Math.floor(r.bottom / 16)}` : "f";
+    const label = isImg ? el.currentSrc || el.getAttribute("src") || "img" : el.textContent;
+    sig += `|1,${edgeTag},${Math.round(r.width)},${Math.round(r.height)},${opStep}:${label}`;
   }
   return sig;
 }
@@ -531,7 +628,14 @@ function paintWaveTextOverlay(
   modalOpen,
   visibleNodesSet = null
 ) {
-  if (!ctx) return false;
+  const emptyResult = {
+    hasText: false,
+    bounds: [0, 0, 0, 0],
+    anchorEl: null,
+    anchorTop: 0,
+    isSticky: false,
+  };
+  if (!ctx) return emptyResult;
   const targetW = Math.max(1, Math.round(vw * dpr));
   const targetH = Math.max(1, Math.round(vh * dpr));
   if (textCanvas.width !== targetW || textCanvas.height !== targetH) {
@@ -552,7 +656,7 @@ function paintWaveTextOverlay(
     cachedNodes.forEach((el) => {
       if (el.dataset.waveActive) delete el.dataset.waveActive;
     });
-    return false;
+    return emptyResult;
   }
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -560,6 +664,13 @@ function paintWaveTextOverlay(
   ctx.textBaseline = "alphabetic";
 
   let paintedAny = false;
+  let minX = vw;
+  let minY = vh;
+  let maxX = 0;
+  let maxY = 0;
+  let anchorEl = null;
+  let anchorTop = 0;
+  let anchorSticky = false;
 
   cachedNodes.forEach((el) => {
     if (!el.isConnected || (visibleNodesSet && !visibleNodesSet.has(el))) {
@@ -568,98 +679,142 @@ function paintWaveTextOverlay(
     }
     // Sample native DOM styles cleanly before hiding native ink with data-wave-active
     if (el.dataset.waveActive) delete el.dataset.waveActive;
+    const isImg = el.tagName === "IMG";
+    const isHeroLogo = el.hasAttribute("data-wave-logo");
+    const isWhiteWave = el.classList.contains("doom-white-wave-wordmark");
+    const isMetallicTitle = el.classList.contains("page-metallic-title");
     const cs = window.getComputedStyle(el);
     const rect = el.getBoundingClientRect();
     const elAlpha = getEffectiveWaveOpacity(el);
-    const isReality = el.classList.contains("doom-reality-line");
-    const isWhiteWave = el.classList.contains("doom-white-wave-wordmark");
-    const isMetallicTitle = el.classList.contains("page-metallic-title");
-    const minTopBound = isReality || isWhiteWave ? 8 : 64;
+    const minTopBound = isHeroLogo || isWhiteWave ? 8 : 64;
     const inView =
       rect.width > 0 &&
       rect.height > 0 &&
       rect.bottom > minTopBound &&
       rect.top < vh - 8 &&
       elAlpha > 0.025 &&
-      cs.visibility !== "hidden";
+      cs.visibility !== "hidden" &&
+      (!isImg || (el.complete && el.naturalWidth > 0));
 
     if (!inView) {
       return;
     }
 
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let paintedEl = false;
-    let node;
-    while ((node = walker.nextNode())) {
-      if (!node.nodeValue || !node.nodeValue.trim()) continue;
-      const parentEl = node.parentElement;
-      const parentCs = parentEl ? window.getComputedStyle(parentEl) : cs;
-      const fontStyle = parentCs.fontStyle || "normal";
-      const fontWeight = parentCs.fontWeight || "700";
-      const fontSize = parentCs.fontSize || "48px";
-      const fontFamily = parentCs.fontFamily || '"Orbitron", sans-serif';
-      const upper = parentCs.textTransform === "uppercase";
-      const rawColor = parentCs.color;
-      const resolvedColor =
-        rawColor && rawColor !== "rgba(0, 0, 0, 0)" && rawColor !== "transparent"
-          ? rawColor
-          : "#eafff6";
+    if (isImg) {
+      const nw = el.naturalWidth || 1;
+      const nh = el.naturalHeight || 1;
+      const fitScale = Math.min(rect.width / nw, rect.height / nh);
+      const drawW = nw * fitScale;
+      const drawH = nh * fitScale;
+      const drawX = rect.left + (rect.width - drawW) * 0.5;
+      const drawY = rect.top + (rect.height - drawH) * 0.5;
+      ctx.save();
+      ctx.globalAlpha = elAlpha;
+      ctx.drawImage(el, drawX, drawY, drawW, drawH);
+      ctx.restore();
+      const logoPad = 14;
+      minX = Math.min(minX, drawX - logoPad);
+      minY = Math.min(minY, drawY - logoPad);
+      maxX = Math.max(maxX, drawX + drawW + logoPad);
+      maxY = Math.max(maxY, drawY + drawH + logoPad);
+      paintedEl = true;
+      paintedAny = true;
+    } else {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (!node.nodeValue || !node.nodeValue.trim()) continue;
+        const parentEl = node.parentElement;
+        const parentCs = parentEl ? window.getComputedStyle(parentEl) : cs;
+        const fontStyle = parentCs.fontStyle || "normal";
+        const fontWeight = parentCs.fontWeight || "700";
+        const fontSize = parentCs.fontSize || "48px";
+        const fontFamily = parentCs.fontFamily || '"Orbitron", sans-serif';
+        const upper = parentCs.textTransform === "uppercase";
+        const rawColor = parentCs.color;
+        const resolvedColor =
+          rawColor && rawColor !== "rgba(0, 0, 0, 0)" && rawColor !== "transparent"
+            ? rawColor
+            : "#eafff6";
 
-      ctx.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
-      if ("letterSpacing" in ctx) {
-        ctx.letterSpacing = parentCs.letterSpacing === "normal" ? "0px" : parentCs.letterSpacing;
-      }
-
-      const slices = collectLineSlices(node);
-      for (let i = 0; i < slices.length; i += 1) {
-        const { text, rect: lr } = slices[i];
-        const drawText = upper ? text.toUpperCase() : text;
-        if (!drawText) continue;
-
-        const metrics = ctx.measureText(drawText);
-        const scaleX =
-          metrics.width > 1 && Math.abs(metrics.width - lr.width) > 0.5
-            ? THREE.MathUtils.clamp(lr.width / metrics.width, 0.85, 1.15)
-            : 1;
-        const ascent = metrics.actualBoundingBoxAscent || parseFloat(fontSize) * 0.72;
-        const descent = metrics.actualBoundingBoxDescent || 0;
-        const baselineY = lr.top + lr.height * 0.5 + (ascent - descent) * 0.5;
-
-        let fill;
-        if (isWhiteWave) {
-          fill = "#ffffff";
-        } else if (isMetallicTitle) {
-          const grad = ctx.createLinearGradient(0, lr.top, 0, lr.top + lr.height);
-          grad.addColorStop(0, "#ffffff");
-          grad.addColorStop(0.54, "#9dffd6");
-          grad.addColorStop(1, "#00ff9c");
-          fill = grad;
-        } else {
-          fill = resolvedColor;
+        ctx.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
+        if ("letterSpacing" in ctx) {
+          ctx.letterSpacing = parentCs.letterSpacing === "normal" ? "0px" : parentCs.letterSpacing;
         }
 
-        ctx.save();
-        ctx.globalAlpha = elAlpha;
-        if (isReality) {
-          ctx.shadowColor = "rgba(0, 255, 156, 0.55)";
-          ctx.shadowBlur = 8;
+        const slices = collectLineSlices(node);
+        for (let i = 0; i < slices.length; i += 1) {
+          const { text, rect: lr } = slices[i];
+          const drawText = upper ? text.toUpperCase() : text;
+          if (!drawText) continue;
+
+          const metrics = ctx.measureText(drawText);
+          const scaleX =
+            metrics.width > 1 && Math.abs(metrics.width - lr.width) > 0.5
+              ? THREE.MathUtils.clamp(lr.width / metrics.width, 0.85, 1.15)
+              : 1;
+          const ascent = metrics.actualBoundingBoxAscent || parseFloat(fontSize) * 0.72;
+          const descent = metrics.actualBoundingBoxDescent || 0;
+          const baselineY = lr.top + lr.height * 0.5 + (ascent - descent) * 0.5;
+
+          let fill;
+          if (isWhiteWave) {
+            fill = "#ffffff";
+          } else if (isMetallicTitle) {
+            const grad = ctx.createLinearGradient(0, lr.top, 0, lr.top + lr.height);
+            grad.addColorStop(0, "#ffffff");
+            grad.addColorStop(0.54, "#9dffd6");
+            grad.addColorStop(1, "#00ff9c");
+            fill = grad;
+          } else {
+            fill = resolvedColor;
+          }
+
+          ctx.save();
+          ctx.globalAlpha = elAlpha;
+          ctx.translate(lr.left, baselineY);
+          if (scaleX !== 1) ctx.scale(scaleX, 1);
+          ctx.fillStyle = fill;
+          ctx.fillText(drawText, 0, 0);
+          ctx.restore();
+
+          const glowPad = 4;
+          minX = Math.min(minX, lr.left - glowPad);
+          minY = Math.min(minY, lr.top - glowPad);
+          maxX = Math.max(maxX, lr.left + lr.width + glowPad);
+          maxY = Math.max(maxY, lr.top + lr.height + glowPad);
+          paintedEl = true;
+          paintedAny = true;
         }
-        ctx.translate(lr.left, baselineY);
-        if (scaleX !== 1) ctx.scale(scaleX, 1);
-        ctx.fillStyle = fill;
-        ctx.fillText(drawText, 0, 0);
-        ctx.restore();
-        paintedEl = true;
-        paintedAny = true;
       }
     }
 
     if (paintedEl) {
       el.dataset.waveActive = "1";
+      if (!anchorEl) {
+        anchorEl = el;
+        anchorTop = rect.top;
+        anchorSticky = isElementStickyOrFixed(el);
+      } else if (!anchorSticky && isElementStickyOrFixed(el)) {
+        anchorSticky = true;
+      }
     }
   });
 
-  return paintedAny;
+  if (!paintedAny) return emptyResult;
+  return {
+    hasText: true,
+    bounds: [
+      Math.max(0, minX / Math.max(1, vw) - 0.03),
+      Math.max(0, 1 - maxY / Math.max(1, vh) - 0.03),
+      Math.min(1, maxX / Math.max(1, vw) + 0.03),
+      Math.min(1, 1 - minY / Math.max(1, vh) + 0.03),
+    ],
+    anchorEl,
+    anchorTop,
+    isSticky: anchorSticky,
+  };
 }
 
 export default function ParticleScene() {
@@ -691,6 +846,7 @@ export default function ParticleScene() {
         antialias: false,
         alpha: true,
         premultipliedAlpha: true,
+        preserveDrawingBuffer: true,
         powerPreference: "high-performance",
         depth: false,
         stencil: false,
@@ -698,6 +854,13 @@ export default function ParticleScene() {
       fgRenderer.setClearColor(0x000000, 0);
     } catch {
       fgRenderer = null;
+    }
+
+    let isLowPower = detectLowPowerGpu(bgRenderer);
+    if (isLowPower) {
+      document.documentElement.dataset.lowPower = "1";
+    } else {
+      delete document.documentElement.dataset.lowPower;
     }
 
     const baseDpr = Math.min(window.devicePixelRatio || 1, 1);
@@ -785,6 +948,8 @@ export default function ParticleScene() {
           uTextRefract: { value: 0.085 },
           uWarp: { value: 0 },
           uWarpDrift: { value: 0 },
+          uTextScrollOffset: { value: new THREE.Vector2(0, 0) },
+          uTextBounds: { value: new THREE.Vector4(0, 0, 0, 0) },
         }
       : null;
 
@@ -811,12 +976,25 @@ export default function ParticleScene() {
     let prevScrollY = window.scrollY;
     let fallbackScrollVel = 0;
 
+    let bgScale = isLowPower ? 0.35 : 0.5;
+    let curBgW = 0;
+    let curBgH = 0;
+    let curFgScaledW = 0;
+    let curFgScaledH = 0;
+    let avgRafMs = 16.7;
+    let avgBgWorkMs = 2;
+    let lastRafAt = performance.now();
+    let lastBgRenderAt = 0;
+    let lastScaleAdjustAt = performance.now();
+    let fgRippleActiveUntil = 0;
+
     let cachedWaveNodes = Array.from(document.querySelectorAll("[data-wave-text]"));
     let cachedModalOpen = Boolean(
       document.querySelector('[role="dialog"], [aria-modal="true"]')
     );
     const visibleWaveSet = new Set();
-    let waveDirtyUntil = performance.now() + 400;
+    let waveDirtyUntil = performance.now() + 1200;
+    let lastSigCheckAt = -Infinity;
     let bgOccluded = isBgWaveOccluded();
     let rafId = 0;
     let cancelled = false;
@@ -825,9 +1003,39 @@ export default function ParticleScene() {
     let ambientTimer = 0;
     let lastTextSig = "";
     let cachedHasText = false;
+    let paintedScrollY = window.scrollY;
+    let paintedInfo = {
+      hasText: false,
+      bounds: [0, 0, 0, 0],
+      anchorEl: null,
+      anchorTop: 0,
+      isSticky: false,
+    };
     let fgWasActive = false;
     let pulseFrames = 0;
     let scheduleTick = () => {};
+
+    const applyBgRenderSize = () => {
+      const targetW = Math.max(1, Math.round(vw * bgScale));
+      const targetH = Math.max(1, Math.round(vh * bgScale));
+      if (targetW !== curBgW || targetH !== curBgH) {
+        curBgW = targetW;
+        curBgH = targetH;
+        bgRenderer.setSize(targetW, targetH, false);
+      }
+    };
+
+    const applyFgRenderSize = () => {
+      if (!fgRenderer) return;
+      const fgScale = isLowPower ? 0.5 : 0.75;
+      const targetW = Math.max(1, Math.round(fgW * fgScale));
+      const targetH = Math.max(1, Math.round(fgH * fgScale));
+      if (targetW !== curFgScaledW || targetH !== curFgScaledH) {
+        curFgScaledW = targetW;
+        curFgScaledH = targetH;
+        fgRenderer.setSize(targetW, targetH, false);
+      }
+    };
 
     const markWaveDirty = (ms = 240) => {
       waveDirtyUntil = Math.max(waveDirtyUntil, performance.now() + ms);
@@ -853,6 +1061,7 @@ export default function ParticleScene() {
                 }
               }
               if (changed) {
+                lastSigCheckAt = -Infinity;
                 markWaveDirty(260);
                 scheduleTick();
               }
@@ -865,7 +1074,21 @@ export default function ParticleScene() {
       if (!waveIo) return;
       waveIo.disconnect();
       visibleWaveSet.clear();
-      cachedWaveNodes.forEach((el) => waveIo.observe(el));
+      cachedWaveNodes.forEach((el) => {
+        waveIo.observe(el);
+        if (el.tagName === "IMG" && (!el.complete || !el.naturalWidth) && !el.dataset.waveImgBound) {
+          el.dataset.waveImgBound = "1";
+          el.addEventListener(
+            "load",
+            () => {
+              lastSigCheckAt = -Infinity;
+              markWaveDirty(400);
+              scheduleTick();
+            },
+            { once: true }
+          );
+        }
+      });
     };
 
     const refreshWaveNodes = () => {
@@ -873,6 +1096,7 @@ export default function ParticleScene() {
       cachedModalOpen = Boolean(
         document.querySelector('[role="dialog"], [aria-modal="true"]')
       );
+      lastSigCheckAt = -Infinity;
       observeWaveNodes();
       markWaveDirty(300);
       scheduleTick();
@@ -882,6 +1106,7 @@ export default function ParticleScene() {
       for (let i = 0; i < nodeList.length; i += 1) {
         const node = nodeList[i];
         if (node.nodeType !== 1) continue;
+        if (bgContainer.contains(node) || fgContainer.contains(node)) continue;
         if (
           node.hasAttribute("data-wave-text") ||
           node.getAttribute("role") === "dialog" ||
@@ -896,6 +1121,7 @@ export default function ParticleScene() {
 
     const targetTouchesWaveNode = (target) => {
       if (!target || target.nodeType !== 1) return false;
+      if (bgContainer.contains(target) || fgContainer.contains(target)) return false;
       for (const el of visibleWaveSet) {
         if (el === target || target.contains(el)) return true;
       }
@@ -909,6 +1135,9 @@ export default function ParticleScene() {
             let needDirty = false;
             for (let i = 0; i < mutations.length; i += 1) {
               const m = mutations[i];
+              if (bgContainer.contains(m.target) || fgContainer.contains(m.target)) {
+                continue;
+              }
               if (m.type === "childList") {
                 if (
                   nodeListHasWaveOrDialog(m.addedNodes) ||
@@ -956,8 +1185,18 @@ export default function ParticleScene() {
     const resize = () => {
       vw = Math.max(1, bgContainer.clientWidth || window.innerWidth);
       vh = Math.max(1, bgContainer.clientHeight || window.innerHeight);
+      const nextLowPower = detectLowPowerGpu(bgRenderer);
+      if (nextLowPower !== isLowPower) {
+        isLowPower = nextLowPower;
+        bgScale = isLowPower ? 0.35 : 0.5;
+        if (isLowPower) {
+          document.documentElement.dataset.lowPower = "1";
+        } else {
+          delete document.documentElement.dataset.lowPower;
+        }
+      }
       const aspect = vw / vh;
-      bgRenderer.setSize(vw, vh, false);
+      applyBgRenderSize();
       bgUniforms.uAspect.value = aspect;
       bgSim.resize(aspect);
 
@@ -965,10 +1204,12 @@ export default function ParticleScene() {
         fgW = Math.max(1, fgContainer.clientWidth || vw);
         fgH = Math.max(1, fgContainer.clientHeight || vh);
         const fgAspect = fgW / fgH;
-        fgRenderer.setSize(fgW, fgH, false);
+        applyFgRenderSize();
         fgUniforms.uAspect.value = fgAspect;
         fgSim.resize(fgAspect);
       }
+      lastSigCheckAt = -Infinity;
+      lastTextSig = "";
       markWaveDirty(250);
       scheduleTick();
     };
@@ -985,6 +1226,7 @@ export default function ParticleScene() {
       }
       pointer.lastMoveAt = performance.now();
       if (!bgOccluded || cachedHasText || pointer.textOpacity > 0.005) {
+        fgRippleActiveUntil = Math.max(fgRippleActiveUntil, pointer.lastMoveAt + 1600);
         scheduleTick();
       }
     };
@@ -992,31 +1234,18 @@ export default function ParticleScene() {
     const onScrollUpdate = ({ scrollY }) => {
       fallbackScrollVel = (scrollY - prevScrollY) * 0.45;
       prevScrollY = scrollY;
-      if (!bgOccluded || cachedHasText || pointer.textOpacity > 0.005) {
+      if (!bgOccluded || cachedHasText || pointer.textOpacity > 0.005 || visibleWaveSet.size > 0) {
         markWaveDirty(220);
+        fgRippleActiveUntil = Math.max(fgRippleActiveUntil, performance.now() + 500);
         scheduleTick();
-        return;
-      }
-      if (!waveIo || visibleWaveSet.size > 0) {
-        const curFgW = Math.max(1, fgContainer.clientWidth || vw);
-        const curFgH = Math.max(1, fgContainer.clientHeight || vh);
-        const nextSig = getWaveTextSignature(
-          curFgW,
-          curFgH,
-          cachedWaveNodes,
-          cachedModalOpen,
-          waveIo ? visibleWaveSet : null
-        );
-        if (nextSig !== lastTextSig) {
-          markWaveDirty(220);
-          scheduleTick();
-        }
       }
     };
 
     const onWavePulse = () => {
       pulseFrames = 26;
       pointer.lastMoveAt = performance.now();
+      fgRippleActiveUntil = Math.max(fgRippleActiveUntil, pointer.lastMoveAt + 1600);
+      lastSigCheckAt = -Infinity;
       markWaveDirty(500);
       scheduleTick();
     };
@@ -1044,147 +1273,221 @@ export default function ParticleScene() {
         return;
       }
 
+      const rawRafMs = now - lastRafAt;
+      lastRafAt = now;
+      if (rawRafMs >= 4 && rawRafMs <= 120) {
+        avgRafMs = avgRafMs * 0.9 + rawRafMs * 0.1;
+      }
+
       const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) * 0.001));
       prevTime = now;
 
       let fgDirtyNow = false;
-      if (fgRenderer && fgSim && fgUniforms && now <= waveDirtyUntil) {
+      if (fgRenderer && fgSim && fgUniforms && (now <= waveDirtyUntil || lastTextSig === "")) {
         fgDirtyNow = true;
         const curFgW = Math.max(1, fgContainer.clientWidth || vw);
         const curFgH = Math.max(1, fgContainer.clientHeight || vh);
         if (curFgW !== fgW || curFgH !== fgH) {
           fgW = curFgW;
           fgH = curFgH;
-          fgRenderer.setSize(fgW, fgH, false);
+          applyFgRenderSize();
+          lastSigCheckAt = -Infinity;
         }
-        const nextSig = getWaveTextSignature(
-          fgW,
-          fgH,
-          cachedWaveNodes,
-          cachedModalOpen,
-          waveIo ? visibleWaveSet : null
-        );
-        if (nextSig !== lastTextSig) {
-          lastTextSig = nextSig;
-          cachedHasText = paintWaveTextOverlay(
-            textCanvas,
-            textCtx,
+        // Throttle signature checks to 50ms
+        if (now - lastSigCheckAt >= 50) {
+          lastSigCheckAt = now;
+          const nextSig = getWaveTextSignature(
             fgW,
             fgH,
-            textDpr,
             cachedWaveNodes,
             cachedModalOpen,
             waveIo ? visibleWaveSet : null
           );
-          if (cachedHasText) textTexture.needsUpdate = true;
+          if (nextSig !== lastTextSig) {
+            lastTextSig = nextSig;
+            paintedInfo = paintWaveTextOverlay(
+              textCanvas,
+              textCtx,
+              fgW,
+              fgH,
+              textDpr,
+              cachedWaveNodes,
+              cachedModalOpen,
+              waveIo ? visibleWaveSet : null
+            );
+            cachedHasText = paintedInfo.hasText;
+            paintedScrollY = window.scrollY;
+            fgUniforms.uTextBounds.value.set(...paintedInfo.bounds);
+            fgUniforms.uTextScrollOffset.value.set(0, 0);
+            if (cachedHasText) {
+              textTexture.needsUpdate = true;
+              fgRippleActiveUntil = Math.max(fgRippleActiveUntil, now + 600);
+            }
+          }
         }
       }
+
+      const lenis = getLenisInstance();
+      const scrollVel = lenis ? lenis.velocity : fallbackScrollVel;
+      fallbackScrollVel *= Math.exp(-8 * dt);
 
       const fgActive = Boolean(
         fgRenderer && fgSim && fgUniforms && (cachedHasText || pointer.textOpacity > 0.005)
       );
 
       if (!bgOccluded || fgActive) {
+        const aspect = vw / Math.max(1, vh);
+        const scrollBoost = reduced ? 0 : Math.min(Math.abs(scrollVel) * 0.085, 3.0);
+        pointer.flow += 0.6 * dt * ((reduced ? 0.15 : 1.0) + scrollBoost);
+        pointer.warpDrift += dt * (0.45 + scrollBoost * 0.85);
 
-      const aspect = vw / Math.max(1, vh);
-      const lenis = getLenisInstance();
-      const scrollVel = lenis ? lenis.velocity : fallbackScrollVel;
-      fallbackScrollVel *= Math.exp(-8 * dt);
-
-      const scrollBoost = reduced ? 0 : Math.min(Math.abs(scrollVel) * 0.085, 3.0);
-      pointer.flow += 0.6 * dt * ((reduced ? 0.15 : 1.0) + scrollBoost);
-      pointer.warpDrift += dt * (0.45 + scrollBoost * 0.85);
-
-      if (pulseFrames > 0 && !reduced) {
-        const t = 1 - pulseFrames / 26;
-        const px = 0.14 + t * 0.72;
-        const py = 0.5 + Math.sin(t * Math.PI * 2) * 0.07;
-        pointer.last.set(px - 0.025, py - 0.01);
-        pointer.current.set(px, py);
-        pointer.target.set(px, py);
-        pointer.active = true;
-        pulseFrames -= 1;
-      } else {
-        pointer.current.lerp(pointer.target, 1 - Math.exp(-18 * dt));
-      }
-
-      const moveDist = Math.hypot(
-        (pointer.current.x - pointer.last.x) * aspect,
-        pointer.current.y - pointer.last.y
-      );
-
-      let force = reduced || !pointer.active ? 0 : Math.min(18 * moveDist, 0.3);
-      if (pulseFrames > 0 && !reduced) {
-        force = 0.28;
-      }
-
-      ambientTimer += dt;
-      if (!reduced && now - pointer.lastMoveAt > 1700 && ambientTimer > 2.2) {
-        ambientTimer = 0;
-        const ax = 0.25 + (Math.sin(now * 0.0017) + 1) * 0.25;
-        const ay = 0.28 + (Math.cos(now * 0.0013) + 1) * 0.22;
-        pointer.last.set(ax, ay);
-        pointer.current.set(ax + 0.015, ay - 0.01);
-        force = 0.22;
-      }
-
-      const targetWarp = reduced
-        ? 0
-        : Math.min(Math.abs(scrollVel) * 0.01 + moveDist * 1.4 + (pulseFrames > 0 ? 0.11 : 0), 0.24);
-      pointer.warp += (targetWarp - pointer.warp) * (1 - Math.exp(-10 * dt));
-
-      if (!bgOccluded) {
-        bgSim.resize(aspect);
-        bgSim.step(pointer.last, pointer.current, force);
-        bgUniforms.uRipple.value = bgSim.texture;
-        bgUniforms.uTime.value = pointer.flow;
-        bgUniforms.uAspect.value = aspect;
-        bgUniforms.uWarp.value = Math.max(0.035, pointer.warp);
-        bgUniforms.uWarpDrift.value = pointer.warpDrift;
-        bgRenderer.render(bgScene, bgCam);
-      }
-
-      if (fgRenderer && fgSim && fgUniforms) {
-        const fgAspect = fgW / Math.max(1, fgH);
-        const targetTextOpacity = cachedHasText ? 1 : 0;
-        pointer.textOpacity +=
-          (targetTextOpacity - pointer.textOpacity) * (1 - Math.exp(-18 * dt));
-
-        if (cachedHasText || pointer.textOpacity > 0.005) {
-          fgContainer.style.visibility = "visible";
-          fgSim.resize(fgAspect);
-          fgSim.step(pointer.last, pointer.current, force);
-          fgUniforms.uRipple.value = fgSim.texture;
-          fgUniforms.uAspect.value = fgAspect;
-          fgUniforms.uTextOpacity.value = pointer.textOpacity;
-          fgUniforms.uWarp.value = pointer.warp;
-          fgUniforms.uWarpDrift.value = pointer.warpDrift;
-          fgRenderer.render(fgScene, fgCam);
-          fgWasActive = true;
-        } else if (fgWasActive) {
-          fgRenderer.clear();
-          fgContainer.style.visibility = "hidden";
-          fgWasActive = false;
+        if (pulseFrames > 0 && !reduced) {
+          const t = 1 - pulseFrames / 26;
+          const px = 0.14 + t * 0.72;
+          const py = 0.5 + Math.sin(t * Math.PI * 2) * 0.07;
+          pointer.last.set(px - 0.025, py - 0.01);
+          pointer.current.set(px, py);
+          pointer.target.set(px, py);
+          pointer.active = true;
+          pulseFrames -= 1;
         } else {
-          fgContainer.style.visibility = "hidden";
+          pointer.current.lerp(pointer.target, 1 - Math.exp(-18 * dt));
         }
-      }
 
-      pointer.last.copy(pointer.current);
+        const moveDist = Math.hypot(
+          (pointer.current.x - pointer.last.x) * aspect,
+          pointer.current.y - pointer.last.y
+        );
+
+        let force = reduced || !pointer.active ? 0 : Math.min(18 * moveDist, 0.3);
+        if (pulseFrames > 0 && !reduced) {
+          force = 0.28;
+        }
+
+        if (!bgOccluded) {
+          ambientTimer += dt;
+          if (!reduced && now - pointer.lastMoveAt > 1700 && ambientTimer > 2.2) {
+            ambientTimer = 0;
+            const ax = 0.25 + (Math.sin(now * 0.0017) + 1) * 0.25;
+            const ay = 0.28 + (Math.cos(now * 0.0013) + 1) * 0.22;
+            pointer.last.set(ax, ay);
+            pointer.current.set(ax + 0.015, ay - 0.01);
+            force = 0.22;
+          }
+        }
+
+        const targetWarp = reduced
+          ? 0
+          : Math.min(Math.abs(scrollVel) * 0.01 + moveDist * 1.4 + (pulseFrames > 0 ? 0.11 : 0), 0.24);
+        pointer.warp += (targetWarp - pointer.warp) * (1 - Math.exp(-10 * dt));
+
+        if (!bgOccluded) {
+          const canRenderBg = !isLowPower || now - lastBgRenderAt >= 32;
+          if (canRenderBg) {
+            const bgStart = performance.now();
+            bgSim.resize(aspect);
+            bgSim.step(pointer.last, pointer.current, force);
+            bgUniforms.uRipple.value = bgSim.texture;
+            bgUniforms.uTime.value = pointer.flow;
+            bgUniforms.uAspect.value = aspect;
+            bgUniforms.uWarp.value = Math.max(0.035, pointer.warp);
+            bgUniforms.uWarpDrift.value = pointer.warpDrift;
+            bgRenderer.render(bgScene, bgCam);
+            lastBgRenderAt = now;
+
+            const bgWorkMs = performance.now() - bgStart;
+            avgBgWorkMs = avgBgWorkMs * 0.85 + bgWorkMs * 0.15;
+
+            if (now - lastScaleAdjustAt >= 800) {
+              lastScaleAdjustAt = now;
+              const minScale = isLowPower ? 0.25 : 0.35;
+              const maxScale = isLowPower ? 0.45 : 0.5;
+              if (avgRafMs > 26 || avgBgWorkMs > 10) {
+                const nextScale = Math.max(minScale, Number((bgScale - 0.05).toFixed(2)));
+                if (nextScale !== bgScale) {
+                  bgScale = nextScale;
+                  applyBgRenderSize();
+                }
+              } else if (avgRafMs < 19 && avgBgWorkMs < 4) {
+                const nextScale = Math.min(maxScale, Number((bgScale + 0.05).toFixed(2)));
+                if (nextScale !== bgScale) {
+                  bgScale = nextScale;
+                  applyBgRenderSize();
+                }
+              }
+            }
+          }
+        }
+
+        if (fgRenderer && fgSim && fgUniforms) {
+          const fgAspect = fgW / Math.max(1, fgH);
+          const targetTextOpacity = cachedHasText ? 1 : 0;
+          if (!fgWasActive && cachedHasText && paintedInfo.anchorEl?.hasAttribute("data-wave-logo")) {
+            pointer.textOpacity = 1;
+          } else {
+            pointer.textOpacity +=
+              (targetTextOpacity - pointer.textOpacity) * (1 - Math.exp(-18 * dt));
+          }
+
+          if (cachedHasText || pointer.textOpacity > 0.005) {
+            fgContainer.style.visibility = "visible";
+            if (force > 0.002) {
+              fgRippleActiveUntil = Math.max(fgRippleActiveUntil, now + 1600);
+            }
+            if (paintedInfo.hasText) {
+              if (!paintedInfo.isSticky) {
+                const dy = -(window.scrollY - paintedScrollY);
+                fgUniforms.uTextScrollOffset.value.set(0, dy / Math.max(1, fgH));
+              } else if (paintedInfo.anchorEl?.isConnected) {
+                const dy = paintedInfo.anchorEl.getBoundingClientRect().top - paintedInfo.anchorTop;
+                fgUniforms.uTextScrollOffset.value.set(0, dy / Math.max(1, fgH));
+              }
+            }
+            fgSim.resize(fgAspect);
+            fgSim.step(pointer.last, pointer.current, force);
+            fgUniforms.uRipple.value = fgSim.texture;
+            fgUniforms.uAspect.value = fgAspect;
+            fgUniforms.uTextOpacity.value = pointer.textOpacity;
+            fgUniforms.uWarp.value = pointer.warp;
+            fgUniforms.uWarpDrift.value = pointer.warpDrift;
+            fgRenderer.render(fgScene, fgCam);
+            fgWasActive = true;
+          } else if (fgWasActive) {
+            fgRenderer.clear();
+            fgContainer.style.visibility = "hidden";
+            fgWasActive = false;
+          } else {
+            fgContainer.style.visibility = "hidden";
+          }
+        }
+
+        pointer.last.copy(pointer.current);
       } else if (fgRenderer && fgWasActive) {
         fgRenderer.clear();
         fgContainer.style.visibility = "hidden";
         fgWasActive = false;
       }
 
-      const keepRunning =
-        !bgOccluded ||
-        cachedHasText ||
-        pointer.textOpacity > 0.005 ||
-        (fgDirtyNow && now < waveDirtyUntil);
-      if (keepRunning) {
+      const fgSettling =
+        (fgDirtyNow && now < waveDirtyUntil) ||
+        pulseFrames > 0 ||
+        Math.abs((cachedHasText ? 1 : 0) - pointer.textOpacity) > 0.004 ||
+        pointer.warp > 0.003 ||
+        Math.abs(scrollVel) > 0.05 ||
+        Boolean(lenis && lenis.isScrolling) ||
+        pointer.target.distanceTo(pointer.current) > 0.0005 ||
+        now <= fgRippleActiveUntil;
+
+      if (!bgOccluded || fgSettling) {
         scheduleTick();
       } else {
+        if (fgRenderer && fgSim && fgUniforms && cachedHasText) {
+          pointer.warp = 0;
+          pointer.textOpacity = 1;
+          fgUniforms.uWarp.value = 0;
+          fgUniforms.uTextOpacity.value = 1;
+          fgRenderer.render(fgScene, fgCam);
+        }
         paused = true;
       }
     };
@@ -1194,6 +1497,7 @@ export default function ParticleScene() {
         if (paused) {
           paused = false;
           prevTime = performance.now();
+          lastRafAt = prevTime;
         }
         rafId = requestAnimationFrame(tick);
       }
@@ -1203,6 +1507,7 @@ export default function ParticleScene() {
 
     const onVisibilityChange = () => {
       if (!document.hidden && !reduced) {
+        lastSigCheckAt = -Infinity;
         markWaveDirty(250);
         scheduleTick();
       } else if (document.hidden) {
@@ -1218,7 +1523,7 @@ export default function ParticleScene() {
     if (reduced) {
       bgRenderer.render(bgScene, bgCam);
       if (fgRenderer && fgUniforms) {
-        const hasText = paintWaveTextOverlay(
+        const reducedPaint = paintWaveTextOverlay(
           textCanvas,
           textCtx,
           fgW,
@@ -1227,14 +1532,17 @@ export default function ParticleScene() {
           cachedWaveNodes,
           cachedModalOpen
         );
-        if (hasText) textTexture.needsUpdate = true;
-        fgUniforms.uTextOpacity.value = hasText ? 1 : 0;
-        fgContainer.style.visibility = hasText ? "visible" : "hidden";
+        if (reducedPaint.hasText) textTexture.needsUpdate = true;
+        fgUniforms.uTextBounds.value.set(...reducedPaint.bounds);
+        fgUniforms.uTextScrollOffset.value.set(0, 0);
+        fgUniforms.uTextOpacity.value = reducedPaint.hasText ? 1 : 0;
+        fgContainer.style.visibility = reducedPaint.hasText ? "visible" : "hidden";
         fgRenderer.render(fgScene, fgCam);
       }
     } else {
       bgSim.step(new THREE.Vector2(0.42, 0.5), new THREE.Vector2(0.58, 0.52), 0.26);
       fgSim?.step(new THREE.Vector2(0.42, 0.5), new THREE.Vector2(0.58, 0.52), 0.26);
+      fgRippleActiveUntil = performance.now() + 1600;
       scheduleTick();
     }
 
@@ -1247,6 +1555,7 @@ export default function ParticleScene() {
       unsubOcclusion();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       delete document.documentElement.dataset.crzWave;
+      delete document.documentElement.dataset.lowPower;
       document.querySelectorAll("[data-wave-active]").forEach((el) => {
         delete el.dataset.waveActive;
       });

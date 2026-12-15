@@ -1,24 +1,51 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FEST_CONFIG } from "../utils/festConfig";
-import { prefersReducedMotion } from "../utils/animations";
+import {
+  prefersReducedMotion,
+  setBgWaveOccluded,
+  subscribeScroll,
+} from "../utils/animations";
 
 /**
  * Recreates the Avengers: Doomsday `.timeline-module` + `.cinematic-module` chapter beats.
  */
 export default function DoomsdayTimelineSection() {
   const reduced = prefersReducedMotion();
+  const sectionRef = useRef(null);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return undefined;
+
+    const checkOcclusion = () => {
+      const rect = el.getBoundingClientRect();
+      const coversViewport = rect.top <= 2 && rect.bottom >= window.innerHeight - 2;
+      setBgWaveOccluded("timeline", coversViewport);
+    };
+
+    checkOcclusion();
+    const unsubScroll = subscribeScroll(checkOcclusion);
+    window.addEventListener("resize", checkOcclusion, { passive: true });
+    return () => {
+      setBgWaveOccluded("timeline", false);
+      unsubScroll();
+      window.removeEventListener("resize", checkOcclusion);
+    };
+  }, []);
 
   return (
     <section
       id="timeline-showcase"
+      ref={sectionRef}
       className="relative w-full overflow-hidden bg-[#020503] py-28 sm:py-36"
       aria-label="Road to VIBRANZA 2027"
     >
-      {/* Slow-panning atmospheric backdrop letting Doomsday liquid wave show through */}
+      {/* Atmospheric backdrop */}
       <div className="pointer-events-none absolute inset-0 opacity-20">
         <img
-          src="/images/fest/Vibranza 2K27_ Dark.png"
+          src="/images/fest/Vibranza 2K27_ Dark.webp"
           alt=""
           aria-hidden="true"
           className="h-full w-full object-cover"

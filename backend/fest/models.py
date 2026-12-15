@@ -171,9 +171,13 @@ class Event(models.Model):
     day = models.IntegerField(choices=DAY_CHOICES, default=DAY_ONE)
     event_date = models.DateField(null=True, blank=True)
     date_display = models.CharField(max_length=120, blank=True)
-    time = models.CharField(max_length=60, default="TBA")
+    time = models.CharField(max_length=150, default="TBA")
     venue = models.CharField(max_length=150, default="Christ College Campus, Vizhinjam")
-    poster = models.URLField(max_length=500, blank=True)
+    poster = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text="Relative path or URL to event poster artwork.",
+    )
 
     participation_type = models.CharField(
         max_length=16,

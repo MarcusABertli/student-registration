@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { FEST_CONFIG } from "../utils/festConfig";
 import { setBgWaveOccluded, subscribeScroll } from "../utils/animations";
 import {
@@ -15,130 +15,13 @@ import {
 } from "../utils/heroFramesLoader";
 
 /**
- * VIBRANZA Unified Doomsday Scroll Hero (Stages 3 -> 5):
- *   Zone A (0.00 -> 0.41): Dark Wave Cosmos + Scrolled Reality Beats (wave-reactive emerald ink)
- *   Zone B (0.41 -> 0.56): Pitch-Black Pure White Wave "VIBRANZA" + Dark Shadow Silhouette Man (z-8)
- *   Zone C (0.56 -> 1.00): Illuminated 151-Frame Hero (bgCanvas z-1 -> VIBRANZA z-3 -> lit Doom z-5 -> Orbit/CTA z-9)
+ * VIBRANZA Unified Doomsday Scroll Hero (Zones A -> C):
+ *   Zone A (0.00 -> 0.105): Pitch-Black + Big Bright Silver Wave-Reactive VIBRANZA Logo (fast scroll transition)
+ *   Zone B (0.095 -> 0.478): Pitch-Black Pure White/Silver Wave "VIBRANZA" wordmark
+ *   Zone C (0.448 -> 1.00): Illuminated 151-Frame Hero (bgCanvas z-1 -> VIBRANZA z-3 -> lit Doom z-5 -> Finale/CTA z-9)
  * Smoothness Engine: CacheStorage blobs + off-main-thread downscaled ImageBitmaps + continuous damped RAF lerping.
  */
 const FRAME_COUNT = BG_FRAME_COUNT;
-
-const REALITY_BEATS = [
-  {
-    id: "beat-0",
-    lines: ["REALITY IS UNRAVELING"],
-    start: 0.0,
-    end: 0.056,
-    holdStart: true,
-    chroma: true,
-  },
-  {
-    id: "beat-1",
-    lines: ["THE RIFT OPENS"],
-    start: 0.046,
-    end: 0.106,
-    glow: true,
-  },
-  {
-    id: "beat-2",
-    kicker: "I",
-    lines: ["A NEW THREAT"],
-    start: 0.096,
-    end: 0.156,
-  },
-  {
-    id: "beat-3",
-    kicker: "II",
-    lines: ["THE MULTIVERSE", "IS BREAKING"],
-    start: 0.146,
-    end: 0.208,
-    multiline: true,
-  },
-  {
-    id: "beat-4",
-    kicker: "III",
-    lines: ["THEY ARE COMING"],
-    start: 0.198,
-    end: 0.258,
-  },
-  {
-    id: "beat-5",
-    kicker: "IV",
-    lines: ["ONLY LEGENDS REMAIN"],
-    start: 0.248,
-    end: 0.306,
-  },
-  {
-    id: "beat-6",
-    lines: ["THE END BEGINS"],
-    start: 0.296,
-    end: 0.345,
-    metallic: true,
-  },
-];
-
-const ORBIT_DESTINATIONS = [
-  {
-    id: "events",
-    tick: "01 · EVENTS",
-    title: "Events & Arenas",
-    desc: "25+ inter-school, inter-collegiate & creative competitions across two days.",
-    video: "https://avengers-doomsday-xi.vercel.app/videos/char-doom.mp4",
-    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-doom-poster.jpg",
-    fallbackImg: "/images/fest/event-robotics.webp",
-    to: "/events",
-  },
-  {
-    id: "gallery",
-    tick: "02 · GALLERY",
-    title: "Fest Gallery",
-    desc: "Stage moments, campus visuals, and live leaderboard highlights.",
-    video: "https://avengers-doomsday-xi.vercel.app/videos/char-blackpanther.mp4",
-    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-blackpanther-poster.jpg",
-    fallbackImg: "/images/fest/event-cultural.webp",
-    to: "/gallery",
-  },
-  {
-    id: "team",
-    tick: "03 · TEAM",
-    title: "Organizers & Team",
-    desc: "Patrons, overall coordinator, and 22 faculty event committees.",
-    video: "https://avengers-doomsday-xi.vercel.app/videos/char-cyclops.mp4",
-    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-cyclops-poster.jpg",
-    fallbackImg: "/images/campus/christ-college-main.jpg",
-    to: "/team",
-  },
-  {
-    id: "sponsors",
-    tick: "04 · SPONSORS",
-    title: "Official Sponsors",
-    desc: "Partners and collaborators powering VIBRANZA 2027.",
-    video: "https://avengers-doomsday-xi.vercel.app/videos/char-mystique.mp4",
-    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-mystique-poster.jpg",
-    fallbackImg: "/images/fest/event-arts.webp",
-    to: "/sponsors",
-  },
-  {
-    id: "proshows",
-    tick: "05 · PRO SHOWS",
-    title: "Live Musicals",
-    desc: "DJ Sibin Night & Day 02 Live Mega Musical with Jassi Gift.",
-    video: "https://avengers-doomsday-xi.vercel.app/videos/char-gambit.mp4",
-    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-gambit-poster.jpg",
-    fallbackImg: "/images/fest/dj-sibin.webp",
-    to: "/pro-shows",
-  },
-  {
-    id: "register",
-    tick: "06 · PASSES",
-    title: "Register & Passes",
-    desc: "Verify your student profile and claim your digital QR fest pass.",
-    video: "https://avengers-doomsday-xi.vercel.app/videos/char-namor.mp4",
-    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-namor-poster.jpg",
-    fallbackImg: "/images/fest/register-hero.webp",
-    to: "/register",
-  },
-];
 
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -166,8 +49,8 @@ function drawCoverDrawable(canvas, source, clearFirst = false) {
   const ctx = canvas.getContext("2d", { alpha: clearFirst });
   if (!ctx) return false;
 
-  // Cap DPR at 1.25 for crisp 60fps canvas blits while eliminating redundant full-res raster fill
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+  // Cap DPR at 1 for mobile/integrated-GPU performance while preserving crisp 1:1 canvas blits
+  const dpr = Math.min(window.devicePixelRatio || 1, 1);
   const w = canvas.clientWidth || window.innerWidth;
   const h = canvas.clientHeight || window.innerHeight;
   const targetW = Math.max(1, Math.round(w * dpr));
@@ -193,7 +76,6 @@ export default function VibranzaHeroScroll({
   onExploreEvents,
   onChromeReveal,
 }) {
-  const navigate = useNavigate();
   const sectionRef = useRef(null);
   const bgCanvasRef = useRef(null);
   const charCanvasRef = useRef(null);
@@ -206,22 +88,17 @@ export default function VibranzaHeroScroll({
   const darkVeilRef = useRef(null);
   const glowDepthRef = useRef(null);
   const betweenTitleRef = useRef(null);
-  const realityLayerRef = useRef(null);
-  const realityBeatRefs = useRef([]);
+  const introLogoRef = useRef(null);
   const whiteWaveRef = useRef(null);
   const fgDepthRef = useRef(null);
   const ctaRef = useRef(null);
   const cueRef = useRef(null);
   const scrubFillRef = useRef(null);
   const hudWrapRef = useRef(null);
-  const orbitLayerRef = useRef(null);
-  const orbitCardRefs = useRef([]);
-  const orbitVideoRefs = useRef([]);
-  const heroInViewRef = useRef(true);
 
   const lastPaintedProgressRef = useRef(-1);
   const chromeVisibleRef = useRef(null);
-  const activeBeatRef = useRef(-1);
+  const waveZoneRef = useRef("logo");
   const lastDrawRef = useRef({
     syncIdx: -1,
     bgKey: "",
@@ -356,91 +233,7 @@ export default function VibranzaHeroScroll({
     };
   }, [reduced]);
 
-  const pauseOrbitVideos = () => {
-    orbitVideoRefs.current.forEach((v) => {
-      if (v && !v.paused) v.pause();
-    });
-  };
-
-  const updateOrbitCards = (heroT) => {
-    const layer = orbitLayerRef.current;
-    if (!layer) return;
-
-    const fadeIn = clamp((heroT - 0.12) / 0.08);
-    const fadeOutAtDoomFace = clamp((0.72 - heroT) / 0.09);
-    const layerEnvelope = Math.min(fadeIn, fadeOutAtDoomFace);
-
-    if (layerEnvelope <= 0.005) {
-      layer.style.visibility = "hidden";
-      layer.style.opacity = "0";
-      layer.style.pointerEvents = "none";
-      orbitCardRefs.current.forEach((card) => {
-        if (card) {
-          card.style.visibility = "hidden";
-          card.style.pointerEvents = "none";
-        }
-      });
-      pauseOrbitVideos();
-      return;
-    }
-
-    layer.style.visibility = "visible";
-    layer.style.opacity = layerEnvelope.toFixed(3);
-    layer.style.pointerEvents = layerEnvelope > 0.35 ? "auto" : "none";
-
-    const orbitT = clamp((heroT - 0.12) / 0.6);
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const isMobile = vw < 768;
-    const radiusX = isMobile ? Math.min(vw * 0.4, 210) : Math.min(vw * 0.38, 560);
-    const radiusY = isMobile ? Math.min(vh * 0.12, 85) : Math.min(vh * 0.14, 115);
-    const count = ORBIT_DESTINATIONS.length;
-    const allowPlayback = heroInViewRef.current && !document.hidden;
-    let startedVideoThisTick = false;
-
-    ORBIT_DESTINATIONS.forEach((_, idx) => {
-      const card = orbitCardRefs.current[idx];
-      if (!card) return;
-
-      const angleRad = (idx / count) * Math.PI * 2 + orbitT * Math.PI * 2.1;
-      const sinA = Math.sin(angleRad);
-      const cosA = Math.cos(angleRad);
-      const depth = (cosA + 1) * 0.5;
-      const backVisibility = clamp((cosA + 0.05) / 0.32);
-
-      const tx = sinA * radiusX;
-      const ty = cosA * radiusY + (isMobile ? 40 : 54);
-      const scale = (isMobile ? 0.54 : 0.5) + depth * (isMobile ? 0.4 : 0.5);
-      const rotateY = -sinA * 12.5;
-      const opacity = backVisibility * layerEnvelope;
-      const zIdx = Math.round(depth * 24) + 2;
-      const glow = Math.pow(Math.max(0, cosA), 2);
-
-      const isVisible = opacity > 0.02;
-      card.style.visibility = isVisible ? "visible" : "hidden";
-      card.style.opacity = opacity.toFixed(3);
-      card.style.pointerEvents = opacity > 0.28 ? "auto" : "none";
-      card.style.zIndex = String(zIdx);
-      card.style.setProperty("--glow", glow.toFixed(3));
-      card.style.transform = `translate(-50%, -50%) perspective(1100px) translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0px) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
-
-      const vid = orbitVideoRefs.current[idx];
-      if (vid) {
-        const shouldPlayVideo = allowPlayback && opacity > 0.35 && depth > 0.58;
-        if (shouldPlayVideo) {
-          if (vid.paused && !startedVideoThisTick) {
-            startedVideoThisTick = true;
-            if (vid.preload === "none") vid.preload = "metadata";
-            vid.play().catch(() => {});
-          }
-        } else if (!vid.paused) {
-          vid.pause();
-        }
-      }
-    });
-  };
-
-  // Unified 60fps Damped RAF Timeline Renderer (Reality Beats -> Pitch-Black Silhouette -> 151-Frame Hero)
+  // Unified Damped RAF Timeline Renderer (tau = 0.33s exponential scrub smoothing)
   useEffect(() => {
     if (reduced) return undefined;
     const section = sectionRef.current;
@@ -449,7 +242,15 @@ export default function VibranzaHeroScroll({
     const finaleCanvas = finaleCanvasRef.current;
     if (!section || !bgCanvas || !charCanvas) return undefined;
 
-    let rafId = 0;
+    const SCRUB_TAU = 0.33;
+    const SETTLE_EPSILON = 0.0004;
+
+    let scrubRafId = 0;
+    let frameReadyRafId = 0;
+    let targetProgress = 0;
+    let lastTargetProgress = 0;
+    let displayedProgress = 0;
+    let prevScrubTime = performance.now();
 
     const renderScene = (p) => {
       // Notify App/Home chrome visibility cleanly only on threshold crossings
@@ -459,69 +260,41 @@ export default function VibranzaHeroScroll({
         onChromeReveal?.(chromeOn);
       }
 
-      // 1) Dark Veil: subtle translucent darkness in Zone A -> pure pitch black in Zone B -> fades out into Zone C
+      // 1) Dark Veil: pure pitch black behind Zone A logo & Zone B "VIBRANZA" -> dissolves into Zone C hero
       if (darkVeilRef.current) {
-        const blackMix = smoothstep(0.3, 0.35, p);
         const revealFade = 1 - smoothstep(0.452, 0.492, p);
-        const veilAlpha = lerp(0.58, 1.0, blackMix) * revealFade;
-        const r = Math.round(lerp(1, 0, blackMix));
-        const g = Math.round(lerp(5, 0, blackMix));
-        const b = Math.round(lerp(3, 0, blackMix));
-        darkVeilRef.current.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
-        darkVeilRef.current.style.opacity = veilAlpha.toFixed(3);
-        darkVeilRef.current.style.visibility = veilAlpha > 0.005 ? "visible" : "hidden";
+        darkVeilRef.current.style.backgroundColor = "rgb(0, 0, 0)";
+        darkVeilRef.current.style.opacity = revealFade.toFixed(3);
+        darkVeilRef.current.style.visibility = revealFade > 0.005 ? "visible" : "hidden";
       }
 
-      // 2) Zone A: Dark Reality Sequence Beats (wave-reactive green text)
-      if (realityLayerRef.current) {
-        const realityEnvelope = 1 - smoothstep(0.328, 0.355, p);
-        realityLayerRef.current.style.visibility =
-          realityEnvelope > 0.01 ? "visible" : "hidden";
-
-        let leadingIdx = -1;
-        REALITY_BEATS.forEach((beat, idx) => {
-          const el = realityBeatRefs.current[idx];
-          if (!el) return;
-          const span = beat.end - beat.start;
-          const local = clamp((p - beat.start) / span);
-          const inWindow = p >= beat.start - 0.004 && p <= beat.end + 0.004;
-
-          if (!inWindow || realityEnvelope <= 0.01) {
-            el.style.opacity = "0";
-            el.style.visibility = "hidden";
-            return;
-          }
-
-          let fadeIn = beat.holdStart ? 1 : smoothstep(0, 0.24, local);
-          let fadeOut = 1 - smoothstep(0.72, 1.0, local);
-          const op = fadeIn * fadeOut * realityEnvelope;
-          if (op > 0.45) leadingIdx = idx;
-
-          const translateY = beat.holdStart
-            ? -local * 34
-            : (1 - smoothstep(0, 0.35, local)) * 38 - smoothstep(0.68, 1, local) * 32;
-          const sc = 0.94 + smoothstep(0, 0.42, local) * 0.08 + local * 0.04;
-
-          el.style.visibility = op > 0.02 ? "visible" : "hidden";
-          el.style.opacity = op.toFixed(3);
-          el.style.transform = `translate3d(0, ${translateY.toFixed(1)}px, 0) scale(${sc.toFixed(4)})`;
-        });
-
-        if (leadingIdx >= 0 && activeBeatRef.current !== leadingIdx) {
-          activeBeatRef.current = leadingIdx;
-          window.dispatchEvent(new Event("vb27:wave-pulse"));
-        }
+      // 2) Zone A: Big Bright Silver Wave-Reactive VIBRANZA Logo (short scroll span -> quickly reveals "VIBRANZA" text)
+      if (introLogoRef.current) {
+        const logoOut = 1 - smoothstep(0.068, 0.105, p);
+        const logoT = smoothstep(0.0, 0.105, p);
+        const logoScale = lerp(1.0, 1.06, logoT);
+        const logoY = lerp(0, -16, logoT);
+        introLogoRef.current.style.visibility = logoOut > 0.008 ? "visible" : "hidden";
+        introLogoRef.current.style.opacity = logoOut.toFixed(3);
+        introLogoRef.current.style.transform = `translate3d(0, ${logoY.toFixed(1)}px, 0) scale(${logoScale.toFixed(4)})`;
       }
 
-      // 3) Zone B: Pitch-Black Large Bright Pure White Wave "VIBRANZA"
+      // 3) Zone B: Pitch-Black Large Bright Pure White Wave "VIBRANZA" (0.098 -> 0.478)
       if (whiteWaveRef.current) {
-        const waveIn = smoothstep(0.34, 0.375, p);
-        const waveOut = 1 - smoothstep(0.445, 0.478, p);
+        const waveIn = smoothstep(0.098, 0.138, p);
+        const waveOut = 1 - smoothstep(0.438, 0.478, p);
         const waveOp = Math.min(waveIn, waveOut);
-        const waveScale = lerp(0.95, 1.05, smoothstep(0.34, 0.465, p));
+        const waveT = smoothstep(0.098, 0.465, p);
+        const waveScale = lerp(0.95, 1.05, waveT);
         whiteWaveRef.current.style.visibility = waveOp > 0.01 ? "visible" : "hidden";
         whiteWaveRef.current.style.opacity = waveOp.toFixed(3);
-        whiteWaveRef.current.style.transform = `translate3d(0, ${lerp(18, -14, smoothstep(0.34, 0.465, p)).toFixed(1)}px, 0) scale(${waveScale.toFixed(4)})`;
+        whiteWaveRef.current.style.transform = `translate3d(0, ${lerp(18, -14, waveT).toFixed(1)}px, 0) scale(${waveScale.toFixed(4)})`;
+      }
+
+      const nextZone = p >= 0.098 ? "wordmark" : "logo";
+      if (waveZoneRef.current !== nextZone) {
+        waveZoneRef.current = nextZone;
+        window.dispatchEvent(new Event("vb27:wave-pulse"));
       }
 
       // 4) Zone C: Illuminated Hero (151 dual bg/char frames -> Comic-Ink Finale Morph into frame_0152.webp)
@@ -536,13 +309,6 @@ export default function VibranzaHeroScroll({
         prevFrameIdxRef.current = frameIdx;
       }
       activeRenderStateRef.current = { heroReveal, frameIdx, morphT };
-
-      if (p >= 0.2) {
-        warmHeroBitmapWindow(
-          heroT > 0.82 ? BG_FRAME_COUNT - 1 : frameIdx,
-          scrollDirRef.current
-        );
-      }
 
       if (bgDepthRef.current) {
         bgDepthRef.current.style.visibility = heroReveal > 0.008 ? "visible" : "hidden";
@@ -664,30 +430,123 @@ export default function VibranzaHeroScroll({
         ctaRef.current.style.transform = `translate3d(0, ${((1 - o) * 28).toFixed(1)}px, 0)`;
         ctaRef.current.style.pointerEvents = o > 0.5 ? "auto" : "none";
       }
-
-      updateOrbitCards(heroT);
     };
 
-    const syncAndRender = (force = false) => {
-      if (document.hidden) return;
+    const computeTargetProgress = () => {
       const rect = section.getBoundingClientRect();
       const total = section.offsetHeight - window.innerHeight;
-      const p = total > 0 ? clamp(-rect.top / total) : 0;
-
-      // Mark ParticleScene background occluded cleanly during pitch-black Zone B and opaque Zone C
-      const coversViewport = rect.top <= 2 && rect.bottom >= window.innerHeight - 2;
-      setBgWaveOccluded("hero", coversViewport && ((p >= 0.35 && p <= 0.451) || p >= 0.492));
-
-      if (!force && Math.abs(p - lastPaintedProgressRef.current) < 0.0001) {
-        return;
-      }
-      lastPaintedProgressRef.current = p;
-      renderScene(p);
+      return total > 0 ? clamp(-rect.top / total) : 0;
     };
 
-    // Pre-size Zone C canvases up front so entering Zone C mid-scroll never reallocates backing stores
+    const warmAtTarget = (tp, prevTp) => {
+      if (tp < 0.2) return;
+      const tHeroT = clamp((tp - 0.46) / 0.54);
+      const tScrubT = clamp(tHeroT / 0.9);
+      const tFrameIdx = Math.min(
+        CHAR_FRAME_COUNT - 1,
+        Math.round(tScrubT * (CHAR_FRAME_COUNT - 1))
+      );
+      const dir = tp === prevTp ? scrollDirRef.current : tp > prevTp ? 1 : -1;
+      warmHeroBitmapWindow(
+        tHeroT > 0.82 ? BG_FRAME_COUNT - 1 : tFrameIdx,
+        dir
+      );
+    };
+
+    // Occlude ParticleScene background continuously while opaque pitch-black Zone A/B or Zone C covers viewport (no gaps)
+    const updateHeroOcclusion = () => {
+      const rect = section.getBoundingClientRect();
+      const coversViewport = rect.top <= 2 && rect.bottom >= window.innerHeight - 2;
+      const nextEl = section.nextElementSibling;
+      const bridgesToOpaqueNext =
+        Boolean(nextEl && nextEl.id === "event-showcase") &&
+        rect.top <= 2 &&
+        rect.bottom > 0 &&
+        (() => {
+          const nr = nextEl.getBoundingClientRect();
+          return nr.top <= rect.bottom + 2 && nr.bottom >= window.innerHeight - 2;
+        })();
+      setBgWaveOccluded("hero", coversViewport || bridgesToOpaqueNext);
+    };
+
+    const snapNow = () => {
+      if (scrubRafId) {
+        cancelAnimationFrame(scrubRafId);
+        scrubRafId = 0;
+      }
+      const nextP = computeTargetProgress();
+      lastTargetProgress = targetProgress;
+      targetProgress = nextP;
+      displayedProgress = nextP;
+      warmAtTarget(nextP, lastTargetProgress);
+      lastPaintedProgressRef.current = nextP;
+      renderScene(displayedProgress);
+      updateHeroOcclusion(displayedProgress);
+    };
+
+    const stepScrub = (now) => {
+      scrubRafId = 0;
+      if (document.hidden) return;
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - prevScrubTime) * 0.001));
+      prevScrubTime = now;
+
+      const diff = targetProgress - displayedProgress;
+      if (Math.abs(diff) < SETTLE_EPSILON) {
+        displayedProgress = targetProgress;
+      } else {
+        displayedProgress += diff * (1 - Math.exp(-dt / SCRUB_TAU));
+        if (Math.abs(targetProgress - displayedProgress) < SETTLE_EPSILON) {
+          displayedProgress = targetProgress;
+        }
+      }
+
+      if (
+        Math.abs(displayedProgress - lastPaintedProgressRef.current) >= 0.0001 ||
+        displayedProgress === targetProgress
+      ) {
+        lastPaintedProgressRef.current = displayedProgress;
+        renderScene(displayedProgress);
+      }
+      updateHeroOcclusion(displayedProgress);
+
+      if (displayedProgress !== targetProgress) {
+        scrubRafId = requestAnimationFrame(stepScrub);
+      }
+    };
+
+    const scheduleScrub = () => {
+      if (!scrubRafId && !document.hidden && displayedProgress !== targetProgress) {
+        prevScrubTime = performance.now();
+        scrubRafId = requestAnimationFrame(stepScrub);
+      }
+    };
+
+    const onScroll = () => {
+      if (document.hidden) return;
+      const nextP = computeTargetProgress();
+      lastTargetProgress = targetProgress;
+      targetProgress = nextP;
+      warmAtTarget(targetProgress, lastTargetProgress);
+      if (Math.abs(targetProgress - displayedProgress) < SETTLE_EPSILON) {
+        if (scrubRafId) {
+          cancelAnimationFrame(scrubRafId);
+          scrubRafId = 0;
+        }
+        if (displayedProgress !== targetProgress) {
+          displayedProgress = targetProgress;
+          lastPaintedProgressRef.current = displayedProgress;
+          renderScene(displayedProgress);
+        }
+        updateHeroOcclusion(displayedProgress);
+        return;
+      }
+      scheduleScrub();
+    };
+
+    // Pre-size Zone C canvases up front at DPR 1
     const syncCanvasDimensions = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1);
       [bgCanvas, charCanvas, finaleCanvas].forEach((cvs) => {
         if (!cvs) return;
         const w = cvs.clientWidth || window.innerWidth;
@@ -702,28 +561,12 @@ export default function VibranzaHeroScroll({
     };
     syncCanvasDimensions();
 
-    // Initial synchronous paint right on entry (handles top, mid-page refresh, and hash anchors)
-    syncAndRender(true);
+    // First paint snaps immediately (no lag)
+    snapNow();
 
-    // Execute directly in authoritative scroll vsync stream (eliminates 1-frame tear behind Lenis)
-    const unsubScroll = subscribeScroll(() => syncAndRender(false));
+    const unsubScroll = subscribeScroll(onScroll);
 
-    const sectionIo =
-      typeof IntersectionObserver !== "undefined"
-        ? new IntersectionObserver(
-            ([entry]) => {
-              heroInViewRef.current = Boolean(entry?.isIntersecting);
-              if (!heroInViewRef.current) {
-                pauseOrbitVideos();
-              } else {
-                updateOrbitCards(clamp((lastPaintedProgressRef.current - 0.46) / 0.54));
-              }
-            },
-            { threshold: 0 }
-          )
-        : null;
-    sectionIo?.observe(section);
-
+    // Frame-ready redraws redraw strictly at smoothed displayedProgress (never snap)
     const unsubFrameReady = onHeroFrameReady(({ kind, idx }) => {
       const cur = activeRenderStateRef.current;
       if (cur.heroReveal <= 0.008) return;
@@ -734,10 +577,10 @@ export default function VibranzaHeroScroll({
         (isNeededFinale && !lastDrawRef.current.finaleExact) ||
         Math.abs(idx - cur.frameIdx) <= 2
       ) {
-        if (!rafId && !document.hidden) {
-          rafId = requestAnimationFrame(() => {
-            rafId = 0;
-            syncAndRender(true);
+        if (!frameReadyRafId && !document.hidden) {
+          frameReadyRafId = requestAnimationFrame(() => {
+            frameReadyRafId = 0;
+            renderScene(displayedProgress);
           });
         }
       }
@@ -753,26 +596,32 @@ export default function VibranzaHeroScroll({
         exactDrawn: false,
         finaleExact: false,
       };
-      syncAndRender(true);
+      snapNow();
     };
+    const onHashChange = () => {
+      snapNow();
+    };
+    const onVisibilityChange = () => {
+      if (!document.hidden && displayedProgress !== targetProgress) {
+        scheduleScrub();
+      }
+    };
+
     window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("hashchange", onHashChange, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
-      cancelAnimationFrame(rafId);
-      sectionIo?.disconnect();
+      cancelAnimationFrame(scrubRafId);
+      cancelAnimationFrame(frameReadyRafId);
       setBgWaveOccluded("hero", false);
-      pauseOrbitVideos();
       unsubScroll();
       unsubFrameReady();
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("hashchange", onHashChange);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [reduced, onChromeReveal]);
-
-  const handleOrbitCardClick = (item) => {
-    if (item.to) {
-      navigate(item.to);
-    }
-  };
 
   if (reduced) {
     return (
@@ -834,11 +683,11 @@ export default function VibranzaHeroScroll({
           <HeroBetweenTitle />
         </div>
 
-        {/* Zone A / B Veil (z-4): Translucent Dark Cosmos in Zone A -> Pure Pitch Black (#000) in Zone B -> Dissolves for Hero */}
+        {/* Zone A / B Veil (z-4): Pure Pitch Black (#000) behind Logo & VIBRANZA Wordmark -> Dissolves for Hero */}
         <div
           ref={darkVeilRef}
           className="pointer-events-none absolute inset-0 z-[4] will-change-[opacity]"
-          style={{ backgroundColor: "rgb(1, 5, 3)", opacity: 0.58 }}
+          style={{ backgroundColor: "rgb(0, 0, 0)", opacity: 1 }}
           aria-hidden="true"
         />
 
@@ -884,43 +733,28 @@ export default function VibranzaHeroScroll({
         {/* Subtle Bottom Vignette Blending Into Next Section */}
         <div className="vhero-shade z-[5]" aria-hidden="true" />
 
-        {/* Zone A (z-6 inside Stage 1): Scrolled Reality Beats (rendered via ParticleScene fgRef z-7 with emerald wave ripple) */}
+        {/* Zone A (z-6 inside Stage 1 -> wave-reactive at z-7 via ParticleScene fgRef): Big Bright Silver VIBRANZA Logo on Black */}
         <div
-          ref={realityLayerRef}
-          className="pointer-events-none absolute inset-0 z-[6] flex items-center justify-center overflow-hidden px-6"
-          aria-live="off"
+          ref={introLogoRef}
+          className="pointer-events-none absolute inset-0 z-[6] flex items-center justify-center px-4 will-change-[transform,opacity]"
+          style={{
+            paddingBottom: "8vh",
+            visibility: "visible",
+            opacity: 1,
+            transform: "translate3d(0, 0px, 0) scale(1)",
+          }}
         >
-          {REALITY_BEATS.map((beat, idx) => (
-            <div
-              key={beat.id}
-              ref={(el) => {
-                realityBeatRefs.current[idx] = el;
-              }}
-              className="doom-reality-beat absolute max-w-6xl"
-              style={{
-                opacity: idx === 0 ? 1 : 0,
-                visibility: idx === 0 ? "visible" : "hidden",
-              }}
-            >
-              {beat.kicker && (
-                <span className="doom-reality-kicker">{beat.kicker}</span>
-              )}
-              {beat.lines.map((line) => (
-                <span
-                  key={line}
-                  data-wave-text
-                  data-text={line}
-                  className={`doom-reality-line ${
-                    beat.multiline ? "is-multiline" : ""
-                  } ${beat.chroma ? "is-chroma" : ""} ${
-                    beat.metallic ? "is-metallic" : ""
-                  }`}
-                >
-                  {line}
-                </span>
-              ))}
-            </div>
-          ))}
+          <img
+            data-wave-text
+            data-wave-logo
+            src="/images/fest/vibranza-hero-logo.webp"
+            alt="VIBRANZA 2027"
+            loading="eager"
+            decoding="sync"
+            fetchpriority="high"
+            style={{ width: "min(88vw, 72vh, 760px)", height: "auto" }}
+            className="relative object-contain select-none"
+          />
         </div>
 
         {/* Zone B (z-6 inside Stage 1 -> painted at z-7 by ParticleScene fgRef): Large Pure White Wave VIBRANZA */}
@@ -935,68 +769,12 @@ export default function VibranzaHeroScroll({
         </div>
       </div>
 
-      {/* Sticky Stage 2 Overlay (z-9): Orbiting Navigation Cards, Hero CTAs & Minimal HUD */}
+      {/* Sticky Stage 2 Overlay (z-9): Hero CTAs & Minimal HUD */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{ zIndex: 9 }}
       >
         <div className="sticky top-0 h-[100svh] overflow-hidden">
-          <div
-            ref={orbitLayerRef}
-            className="absolute inset-0"
-            style={{ visibility: "hidden", opacity: 0, pointerEvents: "none" }}
-            aria-label="VIBRANZA quick section orbit"
-          >
-            {ORBIT_DESTINATIONS.map((item, idx) => (
-              <button
-                key={item.id}
-                ref={(el) => {
-                  orbitCardRefs.current[idx] = el;
-                }}
-                type="button"
-                onClick={() => handleOrbitCardClick(item)}
-                style={{ visibility: "hidden" }}
-                className="doom-orbit-card group pointer-events-auto"
-              >
-                <img
-                  src={item.fallbackImg}
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-                <video
-                  ref={(el) => {
-                    orbitVideoRefs.current[idx] = el;
-                  }}
-                  src={item.video}
-                  poster={item.poster}
-                  muted
-                  loop
-                  playsInline
-                  disablePictureInPicture
-                  preload="none"
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    background:
-                      "linear-gradient(rgba(0,0,0,0) 42%, rgba(0,10,7,0.45) 72%, rgba(0,10,7,0.92) 100%), radial-gradient(120% 100% at 50% 0, rgba(0,0,0,0) 58%, rgba(0,0,0,0.4) 100%)",
-                  }}
-                />
-                <div className="doom-orbit-frame" />
-                <div className="doom-orbit-tick">
-                  <span className="doom-orbit-dot" />
-                  <span>{item.tick}</span>
-                </div>
-                <div className="doom-orbit-info">
-                  <div className="doom-orbit-name">{item.title}</div>
-                  <div className="doom-orbit-desc">{item.desc}</div>
-                </div>
-              </button>
-            ))}
-          </div>
-
           <div
             ref={fgDepthRef}
             className="pointer-events-none absolute inset-0 will-change-transform"
@@ -1026,12 +804,12 @@ export default function VibranzaHeroScroll({
             <div ref={hudWrapRef} className="doom-hero-ui" style={{ opacity: 0 }}>
               <div className="hidden flex-col gap-1 sm:flex">
                 <span className="doom-hero-kicker">
-                  Phase 01 · {FEST_CONFIG.collegeShort}
+                  {FEST_CONFIG.collegeShort}
                 </span>
-                <span className="doom-hero-line">VIBRANZA 2027 · DOOMSDAY EDITION</span>
+                <span className="doom-hero-line">VIBRANZA 2027</span>
               </div>
               <div className="doom-hero-scrub ml-auto">
-                <span className="doom-hero-scrub-label">Scroll to orbit &amp; reveal</span>
+                <span className="doom-hero-scrub-label">Scroll to reveal</span>
                 <span className="doom-scrub-track">
                   <span
                     ref={scrubFillRef}

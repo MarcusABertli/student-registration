@@ -165,7 +165,6 @@ export default function DoomsdayReelSection() {
 
     let cachedMaxShift = 0;
     let lastProgress = -1;
-    let rafId = 0;
 
     const measure = () => {
       const track = trackRef.current;
@@ -178,7 +177,7 @@ export default function DoomsdayReelSection() {
     };
 
     const update = () => {
-      rafId = 0;
+      if (document.hidden) return;
       const section = sectionRef.current;
       const track = trackRef.current;
       if (!section || !track) return;
@@ -191,12 +190,6 @@ export default function DoomsdayReelSection() {
       track.style.transform = `translate3d(${(-progress * cachedMaxShift).toFixed(1)}px, 0, 0)`;
       if (fillRef.current) {
         fillRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
-      }
-    };
-
-    const schedule = () => {
-      if (!rafId && !document.hidden) {
-        rafId = requestAnimationFrame(update);
       }
     };
 
@@ -214,10 +207,9 @@ export default function DoomsdayReelSection() {
         : null;
     if (ro && trackRef.current) ro.observe(trackRef.current);
 
-    const unsubScroll = subscribeScroll(schedule);
+    const unsubScroll = subscribeScroll(update);
     window.addEventListener("resize", onResize, { passive: true });
     return () => {
-      cancelAnimationFrame(rafId);
       ro?.disconnect();
       unsubScroll();
       window.removeEventListener("resize", onResize);

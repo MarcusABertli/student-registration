@@ -121,7 +121,7 @@ export default function TeamPage() {
         <div className="mx-auto mt-14 max-w-6xl px-4">
           {/* Tier 1: Senior Leadership & Patrons */}
           <section className="mb-12">
-            <TeamSectionHeading code="TIER 01 // LEADERSHIP" label="SENIOR LEADERSHIP & PATRONS" />
+            <TeamSectionHeading code="LEADERSHIP" label="SENIOR LEADERSHIP & PATRONS" />
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {SENIOR_LEADERSHIP.map((person) => (
                 <OrganizerProfileCard key={person.id} person={person} />
@@ -131,7 +131,7 @@ export default function TeamPage() {
 
           {/* Tier 2: Overall Coordinator */}
           <section className="mb-12">
-            <TeamSectionHeading code="TIER 02 // COORDINATION" label="OVERALL COORDINATOR" />
+            <TeamSectionHeading code="COORDINATION" label="GENERAL CONVENER" />
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {OVERALL_COORDINATORS.map((person) => (
                 <OrganizerProfileCard key={person.id} person={person} />
@@ -141,7 +141,7 @@ export default function TeamPage() {
 
           {/* Tier 3: All 21 Event Committees */}
           <section>
-            <TeamSectionHeading code="TIER 03 // ARENAS" label="EVENT COMMITTEE IN-CHARGES" />
+            <TeamSectionHeading code="ARENAS" label="EVENT COMMITTEE IN-CHARGES" />
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {FEST_COMMITTEES.map((c) => {
                 const members = c.members || [
