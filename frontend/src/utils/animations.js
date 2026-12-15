@@ -15,7 +15,6 @@ export function prefersReducedMotion() {
 }
 
 let lenisInstance = null;
-let lenisRafId = 0;
 
 export function getLenisInstance() {
   return lenisInstance;
@@ -82,7 +81,9 @@ function wireNativeScrollFallback() {
     if (nativeRafId) return;
     nativeRafId = requestAnimationFrame(() => {
       nativeRafId = 0;
-      ScrollTrigger.update();
+      // With Lenis active, ScrollTrigger updates from lenis.on("scroll")
+      // on the GSAP ticker — do not update it twice per frame.
+      if (!lenisInstance) ScrollTrigger.update();
       emitScrollSubscribers();
     });
   };
@@ -169,14 +170,13 @@ export function initSmoothWheelScroll() {
     lerp: 0.1,
   });
   lenisInstance = lenis;
-  lenis.on("scroll", () => ScrollTrigger.update());
-  const raf = (time) => {
-    lenis.raf(time);
-    lenisRafId = requestAnimationFrame(raf);
-  };
-  lenisRafId = requestAnimationFrame(raf);
+  // Synchronize GSAP and Lenis on one clock, like the reference site.
+  lenis.on("scroll", ScrollTrigger.update);
+  const raf = (time) => lenis.raf(time * 1000);
+  gsap.ticker.add(raf);
+  gsap.ticker.lagSmoothing(0);
   return () => {
-    cancelAnimationFrame(lenisRafId);
+    gsap.ticker.remove(raf);
     lenis.destroy();
     if (lenisInstance === lenis) lenisInstance = null;
   };
