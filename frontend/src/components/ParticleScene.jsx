@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { markParticleSceneReady } from "../utils/homeIntroState";
 import {
   getLenisInstance,
   isBgWaveOccluded,
@@ -837,6 +838,7 @@ export default function ParticleScene() {
         stencil: false,
       });
     } catch {
+      markParticleSceneReady();
       return undefined;
     }
 
@@ -1422,7 +1424,12 @@ export default function ParticleScene() {
         if (fgRenderer && fgSim && fgUniforms) {
           const fgAspect = fgW / Math.max(1, fgH);
           const targetTextOpacity = cachedHasText ? 1 : 0;
-          if (!fgWasActive && cachedHasText && paintedInfo.anchorEl?.hasAttribute("data-wave-logo")) {
+          if (
+            !fgWasActive &&
+            cachedHasText &&
+            (paintedInfo.anchorEl?.hasAttribute("data-wave-logo") ||
+              paintedInfo.anchorEl?.classList.contains("doom-white-wave-wordmark"))
+          ) {
             pointer.textOpacity = 1;
           } else {
             pointer.textOpacity +=
@@ -1545,6 +1552,7 @@ export default function ParticleScene() {
       fgRippleActiveUntil = performance.now() + 1600;
       scheduleTick();
     }
+    markParticleSceneReady();
 
     return () => {
       cancelled = true;

@@ -203,6 +203,8 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
                   src={src}
                   alt=""
                   aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
                   draggable={false}
                   className="doom-story-bg"
                 />

@@ -24,6 +24,7 @@ function AvatarImage({ photo, alt, initials, className = "text-xl" }) {
       src={photo}
       alt={alt}
       loading="lazy"
+      decoding="async"
       onError={() => setFailed(true)}
       className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
     />
@@ -286,19 +287,9 @@ export default function OrganisersSection() {
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="hidden font-mono text-[10px] tracking-[0.2em] text-[#9dffd6]/65 uppercase lg:inline">
-                HOLD &amp; SPIN WHEEL · HOVER SIDE CARDS
-              </span>
               <span className="font-mono text-xs font-bold tracking-[0.22em] text-[#00ff9c]">
                 {String(activeCommitteeIdx + 1).padStart(2, "0")} / {String(FEST_COMMITTEES.length).padStart(2, "0")}
               </span>
-              <button
-                type="button"
-                onClick={() => scrollToStage(0.42)}
-                className="doom-sound-btn px-3.5 py-2 text-[10px]"
-              >
-                ↑ View Patrons
-              </button>
             </div>
           </div>
 
@@ -449,9 +440,7 @@ export default function OrganisersSection() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-col items-start gap-2.5">
-                      <span className="font-['Anton',sans-serif] text-[clamp(2.5rem,4.2vw,4rem)] leading-[0.85] text-[#00ff9c]">
-                        {String(idx + 1).padStart(2, "0")}
-                      </span>
+                     
                       <div
                         className={`relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-[#04140f] shadow-xl sm:h-20 sm:w-20 ${
                           isPrimary ? "border-[#00ff9c]" : "border-[#9dffd6]/75"

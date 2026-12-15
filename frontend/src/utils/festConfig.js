@@ -43,8 +43,8 @@ export const FEST_CONFIG = {
   ],
 
   contact: {
-    email: "ccvvibranza2027@gmail.com",
-    phone: "+91 95269 59525",
+    email: "christfest.ccv@gmail.com",
+    phone: "+91 70127 23972",
     hours: "Christ College Vizhinjam • Campus Help Desk",
     instagram: "https://instagram.com",
     youtube: "https://youtube.com",

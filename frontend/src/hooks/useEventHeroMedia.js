@@ -1,25 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useSiteAssets } from "./useSiteAssets";
 import { OFFICIAL_COMPETITIONS_FALLBACK } from "../data/eventsData";
 
-let cachedEmbeddedPhotos = null;
-let loadPromise = null;
+export const HERO_PHOTO_COUNT = 24;
 
-function loadHeroPhotos() {
-  if (cachedEmbeddedPhotos) return Promise.resolve(cachedEmbeddedPhotos);
-  if (!loadPromise) {
-    loadPromise = import("../assets/heroPhotos")
-      .then((mod) => {
-        cachedEmbeddedPhotos = mod.HERO_PHOTOS || [];
-        return cachedEmbeddedPhotos;
-      })
-      .catch(() => {
-        cachedEmbeddedPhotos = [];
-        return [];
-      });
-  }
-  return loadPromise;
-}
+export const HERO_PHOTO_URLS = Array.from(
+  { length: HERO_PHOTO_COUNT },
+  (_, i) => `/images/hero-photos/hero-photo-${String(i + 1).padStart(2, "0")}.webp`
+);
 
 const SLUG_INDEX_MAP = new Map();
 const ID_INDEX_MAP = new Map();
@@ -39,25 +27,13 @@ OFFICIAL_COMPETITIONS_FALLBACK.forEach((ev, idx) => {
  */
 export function useEventHeroMedia() {
   const assets = useSiteAssets();
-  const [embeddedPhotos, setEmbeddedPhotos] = useState(() => cachedEmbeddedPhotos || []);
-
-  useEffect(() => {
-    let active = true;
-    if (cachedEmbeddedPhotos) return undefined;
-    loadHeroPhotos().then((list) => {
-      if (active) setEmbeddedPhotos(list);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const photos = useMemo(
     () =>
-      embeddedPhotos.map(
+      HERO_PHOTO_URLS.map(
         (fallback, i) => assets?.[`hero-photo-${String(i + 1).padStart(2, "0")}`] || fallback
       ),
-    [embeddedPhotos, assets]
+    [assets]
   );
 
   const getEventHeroIndex = (event, fallbackIdx = 0) => {

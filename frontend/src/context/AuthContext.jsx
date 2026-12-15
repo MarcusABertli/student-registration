@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import {
   fetchCurrentSession,
+  getCachedVisibilitySnapshot,
   getSiteConfigAndVisibility,
   getStoredToken,
   logoutSession,
   setStoredToken,
 } from "../api/client";
-import { firebaseClientSignOut } from "../utils/firebaseClient";
 
 const AuthContext = createContext(null);
 
@@ -17,7 +17,7 @@ export function AuthProvider({ children }) {
   const [scopedEventIds, setScopedEventIds] = useState(null);
   const [participant, setParticipant] = useState(null);
   const [registeredEventIds, setRegisteredEventIds] = useState([]);
-  const [visibilityConfig, setVisibilityConfig] = useState(null);
+  const [visibilityConfig, setVisibilityConfig] = useState(() => getCachedVisibilitySnapshot());
   const [authLoading, setAuthLoading] = useState(Boolean(getStoredToken()));
 
   const [heroAuthOpen, setHeroAuthOpen] = useState(false);
@@ -65,9 +65,14 @@ export function AuthProvider({ children }) {
     }
   }, [applySessionPayload, clearSessionState]);
 
-  const refreshVisibility = useCallback(async () => {
+  const refreshVisibility = useCallback(async (forceRefresh = false) => {
     try {
-      const snap = await getSiteConfigAndVisibility();
+      const snap = await getSiteConfigAndVisibility({
+        forceRefresh,
+        onBackgroundUpdate: (fresh) => {
+          if (fresh) setVisibilityConfig(fresh);
+        },
+      });
       setVisibilityConfig(snap);
       return snap;
     } catch {
@@ -111,7 +116,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
-    await Promise.allSettled([logoutSession(), firebaseClientSignOut()]);
+    await Promise.allSettled([
+      logoutSession(),
+      import("../utils/firebaseClient").then((m) => m.firebaseClientSignOut()),
+    ]);
     clearSessionState();
   }, [clearSessionState]);
 

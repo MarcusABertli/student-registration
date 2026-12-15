@@ -10,7 +10,6 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import Navbar from "../components/Navbar";
 import ParticipantAuthPanel from "../components/ParticipantAuthPanel";
 import RegisterCubeMosaicBackground from "../components/RegisterCubeMosaicBackground";
 import RegistrationForm from "../components/RegistrationForm";
@@ -73,7 +72,6 @@ export default function RegisterPage() {
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#020504] text-[#eafff6]">
       <RegisterCubeMosaicBackground />
-      <Navbar />
 
       <main className="relative z-[2] mx-auto flex min-h-screen w-full max-w-[1440px] items-center justify-center px-4 pt-20 pb-10 sm:px-8 lg:justify-end lg:pr-12">
         <div className="w-full max-w-lg lg:max-w-[520px]">

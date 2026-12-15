@@ -113,7 +113,7 @@ export default function Footer() {
               <Link to="/gallery">Gallery</Link>
               <Link to="/sponsors">Sponsors</Link>
               <Link to="/team">Organisers &amp; Team</Link>
-              <Link to="/contact">Contact &amp; Register</Link>
+              <Link to="/contact">Contact</Link>
             </div>
           </nav>
         </div>

@@ -43,15 +43,15 @@ const GALLERY_PHOTO_FRAMES = [
   },
 ];
 
-// Frame 6 onward: looping Doomsday motion clips from avengers-doomsday-xi.vercel.app
+// Frame 6 onward: self-hosted looping Doomsday motion clips
 const DOOMSDAY_GIF_FRAMES = [
   {
     key: "gal-gif-6",
     category: "DOOMSDAY MOTION // 06",
     title: "DOOMSDAY AWAKENS",
     caption: "Cinematic multiverse atmosphere — Day 01 & Day 02 arenas.",
-    video: "https://avengers-doomsday-xi.vercel.app/videos/char-doom.mp4",
-    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-doom-poster.jpg",
+    video: "/videos/char-doom.mp4",
+    poster: "/videos/char-doom-poster.jpg",
     image: "/images/fest/event-sports.webp",
   },
   {
@@ -59,8 +59,8 @@ const DOOMSDAY_GIF_FRAMES = [
     category: "DOOMSDAY MOTION // 07",
     title: "SPOTLIGHT ARENA",
     caption: "High-intensity stage battles across Christ College campus.",
-    video: "https://avengers-doomsday-xi.vercel.app/videos/char-blackpanther.mp4",
-    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-blackpanther-poster.jpg",
+    video: "/videos/char-blackpanther.mp4",
+    poster: "/videos/char-blackpanther-poster.jpg",
     image: "/images/campus/christ-college-portico.jpg",
   },
   {
@@ -68,8 +68,8 @@ const DOOMSDAY_GIF_FRAMES = [
     category: "DOOMSDAY MOTION // 08",
     title: "TECH & STRATEGY",
     caption: "Precision coding, management & quizzing championships.",
-    video: "https://avengers-doomsday-xi.vercel.app/videos/char-cyclops.mp4",
-    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-cyclops-poster.jpg",
+    video: "/videos/char-cyclops.mp4",
+    poster: "/videos/char-cyclops-poster.jpg",
     image: "/images/fest/event-arts.webp",
   },
   {
@@ -77,8 +77,8 @@ const DOOMSDAY_GIF_FRAMES = [
     category: "DOOMSDAY MOTION // 09",
     title: "CREATIVE VISIONS",
     caption: "Photography, film edits, fashion & visual storytelling.",
-    video: "https://avengers-doomsday-xi.vercel.app/videos/char-mystique.mp4",
-    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-mystique-poster.jpg",
+    video: "/videos/char-mystique.mp4",
+    poster: "/videos/char-mystique-poster.jpg",
     image: "/images/campus/christ-college-sign.jpg",
   },
   {
@@ -86,8 +86,8 @@ const DOOMSDAY_GIF_FRAMES = [
     category: "DOOMSDAY MOTION // 10",
     title: "NIGHT FINALE",
     caption: "DJ Sibin & Live Mega Musical experience.",
-    video: "https://avengers-doomsday-xi.vercel.app/videos/char-gambit.mp4",
-    poster: "https://avengers-doomsday-xi.vercel.app/videos/char-gambit-poster.jpg",
+    video: "/videos/char-gambit.mp4",
+    poster: "/videos/char-gambit-poster.jpg",
     image: "/images/fest/dj-sibin.webp",
   },
 ];
@@ -228,8 +228,33 @@ export default function DoomsdayReelSection() {
     const visibleSet = new Set();
 
     const syncVideos = () => {
+      const lowPowerOrMobile =
+        document.documentElement.dataset.lowPower === "1" ||
+        window.innerWidth <= 768 ||
+        Boolean(window.matchMedia?.("(pointer: coarse)")?.matches && window.innerWidth < 900);
+
+      let frontVideo = null;
+      if (lowPowerOrMobile && sectionInView && !document.hidden && visibleSet.size > 0) {
+        const viewCenterX = window.innerWidth * 0.5;
+        let bestDist = Infinity;
+        videos.forEach((v) => {
+          if (!visibleSet.has(v)) return;
+          const r = v.getBoundingClientRect();
+          const dist = Math.abs(r.left + r.width * 0.5 - viewCenterX);
+          if (dist < bestDist) {
+            bestDist = dist;
+            frontVideo = v;
+          }
+        });
+      }
+
       videos.forEach((v) => {
-        if (sectionInView && visibleSet.has(v) && !document.hidden) {
+        const shouldPlay =
+          sectionInView &&
+          visibleSet.has(v) &&
+          !document.hidden &&
+          (!lowPowerOrMobile || v === frontVideo);
+        if (shouldPlay) {
           if (v.preload === "none") v.preload = "metadata";
           if (v.paused) v.play().catch(() => {});
         } else if (!v.paused) {
@@ -316,6 +341,7 @@ export default function DoomsdayReelSection() {
                     src={frame.image}
                     alt={frame.title}
                     loading="lazy"
+                    decoding="async"
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
                 )}

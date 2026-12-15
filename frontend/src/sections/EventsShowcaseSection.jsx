@@ -4,7 +4,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { FEST_CONFIG } from "../utils/festConfig";
 import { getEventVisualMeta } from "../data/eventsData";
-import { useSiteAssets } from "../hooks/useSiteAssets";
+import { useEventHeroMedia } from "../hooks/useEventHeroMedia";
 import { prefersReducedMotion } from "../utils/animations";
 import { triggerWheelHaptic } from "../utils/haptics";
 
@@ -92,27 +92,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
     downSlot: null,
   });
 
-  const assets = useSiteAssets();
-  const [embeddedPhotos, setEmbeddedPhotos] = useState([]);
-
-  // Load the exact same superhero photo pack used by EventScrollSection
-  useEffect(() => {
-    let mounted = true;
-    import("../assets/heroPhotos").then((m) => {
-      if (mounted) setEmbeddedPhotos(m.HERO_PHOTOS || []);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const photos = useMemo(
-    () =>
-      embeddedPhotos.map(
-        (fallback, i) => assets?.[`hero-photo-${String(i + 1).padStart(2, "0")}`] || fallback
-      ),
-    [embeddedPhotos, assets]
-  );
+  const { photos } = useEventHeroMedia();
 
   // Preserve each event's exact global index so card image & EventScrollSection match 1:1
   const items = useMemo(() => {
@@ -618,7 +598,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
                   }`}
                 >
                   <div className="card-image-wrapper">
-                    <img src={imgSrc} alt={title} loading="lazy" draggable={false} />
+                    <img src={imgSrc} alt={title} loading="lazy" decoding="async" draggable={false} />
                     <div
                       className={`absolute inset-0 transition-opacity duration-300 ${
                         isActive || isHovered

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import EventModal from "../components/EventModal";
 import VibranzaHeroScroll from "../sections/VibranzaHeroScroll";
@@ -9,35 +8,32 @@ import EventsShowcaseSection from "../sections/EventsShowcaseSection";
 import DoomsdayTimelineSection from "../sections/DoomsdayTimelineSection";
 import OrganisersSection from "../sections/OrganisersSection";
 import { useEventsData } from "../hooks/useEventsData";
-import { prefersReducedMotion, scrollToTarget } from "../utils/animations";
+import { scrollToTarget } from "../utils/animations";
+import { shouldRunHomeIntro } from "../utils/homeIntroState";
 
 export default function HomePage() {
   const { events } = useEventsData();
   const [activeEvent, setActiveEvent] = useState(null);
-  const [chromeRevealed, setChromeRevealed] = useState(() =>
-    typeof window !== "undefined" &&
-    (prefersReducedMotion() || Boolean(window.location.hash))
-  );
 
   // Keep Navbar, ChatAssistant & top scroll bar tucked away only during initial Zone A/B silhouette beats
   useEffect(() => {
-    if (!chromeRevealed) {
+    if (shouldRunHomeIntro()) {
       document.documentElement.dataset.vb27Cinematic = "1";
     } else {
       delete document.documentElement.dataset.vb27Cinematic;
     }
-  }, [chromeRevealed]);
-
-  // Restore chrome visibility when navigating away to another route
-  useEffect(
-    () => () => {
+    return () => {
       delete document.documentElement.dataset.vb27Cinematic;
-    },
-    []
-  );
+    };
+  }, []);
 
+  // Mutate attribute directly so toggling chrome mid-intro never re-renders all below-fold sections
   const handleChromeReveal = useCallback((visible) => {
-    setChromeRevealed(visible);
+    if (visible) {
+      delete document.documentElement.dataset.vb27Cinematic;
+    } else {
+      document.documentElement.dataset.vb27Cinematic = "1";
+    }
   }, []);
 
   const handleExploreEvents = useCallback(() => {
@@ -48,7 +44,6 @@ export default function HomePage() {
 
   return (
     <div className="relative min-h-screen bg-transparent text-[#eafff6]">
-      <Navbar />
       <main className="relative flex flex-col overflow-x-clip">
         <VibranzaHeroScroll
           onExploreEvents={handleExploreEvents}

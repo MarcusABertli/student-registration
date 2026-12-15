@@ -5,12 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/images/ccv-badge.png" />
     <title>VIBRANZA 2027 — Unleash The Vibe. Ignite The Vibranza | Christ College, Vizhinjam</title>
+    <link rel="preload" as="image" href="/images/fest/vibranza-hero-logo.webp" fetchpriority="high" />
+    <link rel="preload" as="image" href="/hero-bg-frames/frame_0152.webp" media="(max-width: 767px)" fetchpriority="low" />
+    <link rel="preload" as="image" href="/hero-bg-frames/frame_0001.webp" media="(min-width: 768px)" fetchpriority="low" />
+    <link rel="preload" as="image" href="/hero-char-frames/frame_0001.webp" media="(min-width: 768px)" fetchpriority="low" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Anton&family=Chakra+Petch:wght@400;500;600;700&family=Manrope:wght@300;400;500;600;700;800&family=Orbitron:wght@400;500;600;700;800;900&display=swap"
-      rel="stylesheet"
+      id="vb27-google-fonts"
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Chakra+Petch:wght@400;600;700&family=Manrope:wght@400;500;600;700&family=Orbitron:wght@400;600;700;800;900&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
+      onerror="this.dataset.fontError='1';this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Anton&family=Chakra+Petch:wght@400;600;700&family=Manrope:wght@400;500;600;700&family=Orbitron:wght@400;600;700;800;900&display=swap"
+      />
+    </noscript>
   </head>
   <body class="bg-black text-[#eafff6] antialiased selection:bg-[#00ff9c]/30 selection:text-white">
     <div id="root"></div>

@@ -1,27 +1,61 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { FEST_CONFIG } from "../utils/festConfig";
-import { setBgWaveOccluded, subscribeScroll } from "../utils/animations";
+import {
+  lockScroll,
+  prefersReducedMotion,
+  scrollToTarget,
+  setBgWaveOccluded,
+  subscribeScroll,
+  unlockScroll,
+} from "../utils/animations";
+import {
+  isHeroPlaybackStarted,
+  markHeroSceneMounted,
+  markHomeIntroCompleted,
+  shouldRunHomeIntro,
+  subscribeHeroPlaybackStarted,
+} from "../utils/homeIntroState";
 import {
   BG_FRAME_COUNT,
   CHAR_FRAME_COUNT,
   bgFrameSrc,
-  charFrameSrc,
+  canonicalBgIdx,
+  ensureHeroFinaleFrame,
   getHeroBgOnlyFrame,
   getSynchronizedHeroFrames,
+  isHeroBufferRangeReady,
+  isHeroFramePairSettledOrErrored,
+  isMobileHeroViewport,
   onHeroFrameReady,
-  preloadHeroEntryFrames,
+  prepareHeroIntroReadiness,
   warmHeroBitmapWindow,
 } from "../utils/heroFramesLoader";
 
 /**
- * VIBRANZA Unified Doomsday Scroll Hero (Zones A -> C):
- *   Zone A (0.00 -> 0.105): Pitch-Black + Big Bright Silver Wave-Reactive VIBRANZA Logo (fast scroll transition)
- *   Zone B (0.095 -> 0.478): Pitch-Black Pure White/Silver Wave "VIBRANZA" wordmark
- *   Zone C (0.448 -> 1.00): Illuminated 151-Frame Hero (bgCanvas z-1 -> VIBRANZA z-3 -> lit Doom z-5 -> Finale/CTA z-9)
- * Smoothness Engine: CacheStorage blobs + off-main-thread downscaled ImageBitmaps + continuous damped RAF lerping.
+ * VIBRANZA Unified Doomsday Hero (Time-Driven Intro -> 100svh Finale Rest):
+ *   Zone A (0.00 -> 0.105): Pitch-Black + Big Bright Silver Wave-Reactive VIBRANZA Logo
+ *   Zone B (0.098 -> 0.478): Pitch-Black Pure White/Silver Wave "VIBRANZA" wordmark
+ *   Zone C (0.448 -> 1.00): Illuminated 151-Frame Hero -> Comic-Ink Finale Morph into frame_0152.webp
+ * Desktop plays Zone A (~1.5s) -> Zone B (~1.5s) -> Zone C frames (~4s) -> resting finale.
+ * Mobile (max-width: 767px) skips the 151-frame sequence and transitions directly from Zone B -> frame_0152.webp.
  */
-const FRAME_COUNT = BG_FRAME_COUNT;
+const INTRO_LOGO_DURATION_MS = 1500;
+const INTRO_TEXT_DURATION_MS = 1500;
+const INTRO_FRAMES_DURATION_MS = 4000;
+const INTRO_TOTAL_DURATION_MS =
+  INTRO_LOGO_DURATION_MS + INTRO_TEXT_DURATION_MS + INTRO_FRAMES_DURATION_MS;
+
+const MOBILE_LOGO_DURATION_MS = 1500;
+const MOBILE_TEXT_DURATION_MS = 1500;
+const MOBILE_FINALE_FADE_MS = 650;
+const MOBILE_INTRO_TOTAL_DURATION_MS =
+  MOBILE_LOGO_DURATION_MS + MOBILE_TEXT_DURATION_MS + MOBILE_FINALE_FADE_MS;
+
+const ZONE_A_END_P = 0.102;
+const ZONE_B_END_P = 0.46;
+const BUFFER_STALL_TIMEOUT_MS = 3500;
+const MAX_TOTAL_BUFFER_STALL_MS = 5000;
 
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -29,6 +63,19 @@ const smoothstep = (edge0, edge1, x) => {
   const t = clamp((x - edge0) / (edge1 - edge0));
   return t * t * (3 - 2 * t);
 };
+
+function desktopElapsedToProgress(elapsedMs) {
+  if (elapsedMs <= 0) return 0;
+  if (elapsedMs <= INTRO_LOGO_DURATION_MS) {
+    return lerp(0, ZONE_A_END_P, elapsedMs / INTRO_LOGO_DURATION_MS);
+  }
+  const afterLogo = elapsedMs - INTRO_LOGO_DURATION_MS;
+  if (afterLogo <= INTRO_TEXT_DURATION_MS) {
+    return lerp(ZONE_A_END_P, ZONE_B_END_P, afterLogo / INTRO_TEXT_DURATION_MS);
+  }
+  const frameElapsed = afterLogo - INTRO_TEXT_DURATION_MS;
+  return lerp(ZONE_B_END_P, 1, clamp(frameElapsed / INTRO_FRAMES_DURATION_MS));
+}
 
 function getSourceDims(source) {
   if (!source) return { w: 0, h: 0 };
@@ -96,7 +143,6 @@ export default function VibranzaHeroScroll({
   const scrubFillRef = useRef(null);
   const hudWrapRef = useRef(null);
 
-  const lastPaintedProgressRef = useRef(-1);
   const chromeVisibleRef = useRef(null);
   const waveZoneRef = useRef("logo");
   const lastDrawRef = useRef({
@@ -109,20 +155,56 @@ export default function VibranzaHeroScroll({
   });
   const prevFrameIdxRef = useRef(0);
   const scrollDirRef = useRef(1);
-  const activeRenderStateRef = useRef({ heroReveal: 0, frameIdx: 0, morphT: 0 });
+  const activeRenderStateRef = useRef({
+    heroReveal: 0,
+    frameIdx: 0,
+    morphT: 0,
+    mobileDirectFinale: false,
+  });
 
-  const reduced =
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = prefersReducedMotion();
 
-  // Immediate progressive seed of Zone C entry + 2-frame keyframe spine (non-blocking)
+  // Notify loading screen that hero canvases/DOM are mounted
   useEffect(() => {
-    if (reduced) return undefined;
-    preloadHeroEntryFrames();
-    return undefined;
-  }, [reduced]);
+    markHeroSceneMounted();
+  }, []);
 
-  // 3D pointer parallax: lockstep across bgCanvas, lit charCanvas, pauses when offscreen or settled
+  // Occlusion tracking for reduced-motion static finale
+  useEffect(() => {
+    if (!reduced) return undefined;
+    markHomeIntroCompleted();
+    unlockScroll("hero-intro");
+    onChromeReveal?.(true);
+
+    const section = sectionRef.current;
+    if (!section) return undefined;
+
+    const updateOcclusion = () => {
+      const rect = section.getBoundingClientRect();
+      const coversViewport = rect.top <= 2 && rect.bottom >= window.innerHeight - 2;
+      const nextEl = section.nextElementSibling;
+      const bridgesToOpaqueNext =
+        Boolean(nextEl && nextEl.id === "event-showcase") &&
+        rect.top <= 2 &&
+        rect.bottom > 0 &&
+        (() => {
+          const nr = nextEl.getBoundingClientRect();
+          return nr.top <= rect.bottom + 2 && nr.bottom >= window.innerHeight - 2;
+        })();
+      setBgWaveOccluded("hero", coversViewport || bridgesToOpaqueNext);
+    };
+
+    updateOcclusion();
+    const unsubScroll = subscribeScroll(updateOcclusion);
+    window.addEventListener("resize", updateOcclusion, { passive: true });
+    return () => {
+      setBgWaveOccluded("hero", false);
+      unsubScroll();
+      window.removeEventListener("resize", updateOcclusion);
+    };
+  }, [reduced, onChromeReveal]);
+
+  // 3D pointer parallax: lockstep across bgCanvas, lit charCanvas, finaleCanvas; pauses when offscreen or settled
   useEffect(() => {
     if (reduced || typeof window === "undefined") return undefined;
     const finePointer = window.matchMedia("(pointer: fine)").matches;
@@ -233,7 +315,7 @@ export default function VibranzaHeroScroll({
     };
   }, [reduced]);
 
-  // Unified Damped RAF Timeline Renderer (tau = 0.33s exponential scrub smoothing)
+  // Unified Time-Driven Intro Timeline Renderer (or immediate final comic frame on return visits)
   useEffect(() => {
     if (reduced) return undefined;
     const section = sectionRef.current;
@@ -242,23 +324,59 @@ export default function VibranzaHeroScroll({
     const finaleCanvas = finaleCanvasRef.current;
     if (!section || !bgCanvas || !charCanvas) return undefined;
 
-    const SCRUB_TAU = 0.33;
-    const SETTLE_EPSILON = 0.0004;
+    lastDrawRef.current = {
+      syncIdx: -1,
+      bgKey: "",
+      charKey: "",
+      finaleKey: "",
+      exactDrawn: false,
+      finaleExact: false,
+    };
 
-    let scrubRafId = 0;
+    const runTimedIntro = shouldRunHomeIntro();
+    const isMobileIntro = isMobileHeroViewport();
+
+    let introRafId = 0;
     let frameReadyRafId = 0;
-    let targetProgress = 0;
-    let lastTargetProgress = 0;
-    let displayedProgress = 0;
-    let prevScrubTime = performance.now();
+    let unsubPlayback = () => {};
+    let introFinished = !runTimedIntro;
+    let elapsedMs = 0;
+    let currentProgress = runTimedIntro ? 0 : 1;
+    let mobileTransitionU = runTimedIntro ? 0 : 1;
+    let inMobileFinalePhase = false;
+    let bufferingPaused = false;
+    let bufferPauseStartedAt = 0;
+    let totalBufferStallMs = 0;
+    let lastWarmedIdx = -1;
+    let prewarmedFrame0 = false;
+    let prevFrameTime = performance.now();
+
+    const setChrome = (on) => {
+      if (chromeVisibleRef.current !== on) {
+        chromeVisibleRef.current = on;
+        onChromeReveal?.(on);
+      }
+    };
+
+    const drawFinaleOnly = () => {
+      if (!finaleCanvas) return false;
+      const finaleIdx = BG_FRAME_COUNT - 1;
+      const finaleFrame = getHeroBgOnlyFrame(finaleIdx);
+      lastDrawRef.current.finaleExact = finaleFrame.exact;
+      if (!finaleFrame.source) return false;
+      const fBmp =
+        typeof ImageBitmap !== "undefined" && finaleFrame.source instanceof ImageBitmap;
+      const nextFinaleKey = `${finaleFrame.resolvedIdx}:${fBmp ? "bmp" : "img"}:${window.innerWidth}x${window.innerHeight}`;
+      if (lastDrawRef.current.finaleKey !== nextFinaleKey) {
+        if (drawCoverDrawable(finaleCanvas, finaleFrame.source, false)) {
+          lastDrawRef.current.finaleKey = nextFinaleKey;
+        }
+      }
+      return true;
+    };
 
     const renderScene = (p) => {
-      // Notify App/Home chrome visibility cleanly only on threshold crossings
-      const chromeOn = p >= 0.45;
-      if (chromeVisibleRef.current !== chromeOn) {
-        chromeVisibleRef.current = chromeOn;
-        onChromeReveal?.(chromeOn);
-      }
+      setChrome(p >= 0.45);
 
       // 1) Dark Veil: pure pitch black behind Zone A logo & Zone B "VIBRANZA" -> dissolves into Zone C hero
       if (darkVeilRef.current) {
@@ -268,7 +386,7 @@ export default function VibranzaHeroScroll({
         darkVeilRef.current.style.visibility = revealFade > 0.005 ? "visible" : "hidden";
       }
 
-      // 2) Zone A: Big Bright Silver Wave-Reactive VIBRANZA Logo (short scroll span -> quickly reveals "VIBRANZA" text)
+      // 2) Zone A: Big Bright Silver Wave-Reactive VIBRANZA Logo
       if (introLogoRef.current) {
         const logoOut = 1 - smoothstep(0.068, 0.105, p);
         const logoT = smoothstep(0.0, 0.105, p);
@@ -308,7 +426,12 @@ export default function VibranzaHeroScroll({
         scrollDirRef.current = frameIdx > prevFrameIdxRef.current ? 1 : -1;
         prevFrameIdxRef.current = frameIdx;
       }
-      activeRenderStateRef.current = { heroReveal, frameIdx, morphT };
+      activeRenderStateRef.current = {
+        heroReveal,
+        frameIdx,
+        morphT,
+        mobileDirectFinale: false,
+      };
 
       if (bgDepthRef.current) {
         bgDepthRef.current.style.visibility = heroReveal > 0.008 ? "visible" : "hidden";
@@ -326,6 +449,26 @@ export default function VibranzaHeroScroll({
 
       if (heroReveal <= 0.008) {
         lastDrawRef.current.syncIdx = -1;
+        // Pre-warm frame 0 onto GPU canvases behind opaque darkVeil before Zone C reveals
+        if (!isMobileIntro && !prewarmedFrame0 && p >= 0.34) {
+          const preSync = getSynchronizedHeroFrames(0, -1, 1, true);
+          if (preSync.resolvedIdx === 0 && preSync.bgSource && preSync.charSource) {
+            prewarmedFrame0 = true;
+            const sizeSig = `${window.innerWidth}x${window.innerHeight}`;
+            const bgBmp =
+              typeof ImageBitmap !== "undefined" && preSync.bgSource instanceof ImageBitmap;
+            const charBmp =
+              typeof ImageBitmap !== "undefined" && preSync.charSource instanceof ImageBitmap;
+            if (drawCoverDrawable(bgCanvas, preSync.bgSource, false)) {
+              lastDrawRef.current.bgKey = `${canonicalBgIdx(0)}:${bgBmp ? "bmp" : "img"}:${sizeSig}`;
+            }
+            if (drawCoverDrawable(charCanvas, preSync.charSource, true)) {
+              lastDrawRef.current.charKey = `0:${charBmp ? "bmp" : "img"}:${sizeSig}`;
+            }
+            lastDrawRef.current.syncIdx = 0;
+            lastDrawRef.current.exactDrawn = true;
+          }
+        }
       } else {
         const needChar = morphT < 0.995;
         const sync = getSynchronizedHeroFrames(
@@ -341,7 +484,7 @@ export default function VibranzaHeroScroll({
           const sizeSig = `${window.innerWidth}x${window.innerHeight}`;
           const bgBmp =
             typeof ImageBitmap !== "undefined" && sync.bgSource instanceof ImageBitmap;
-          const nextBgKey = `${sync.resolvedIdx}:${bgBmp ? "bmp" : "img"}:${sizeSig}`;
+          const nextBgKey = `${canonicalBgIdx(sync.resolvedIdx)}:${bgBmp ? "bmp" : "img"}:${sizeSig}`;
           if (lastDrawRef.current.bgKey !== nextBgKey) {
             if (drawCoverDrawable(bgCanvas, sync.bgSource, false)) {
               lastDrawRef.current.bgKey = nextBgKey;
@@ -358,6 +501,12 @@ export default function VibranzaHeroScroll({
               }
             }
           }
+        } else {
+          // Extreme fallback if no motion pair has decoded yet: keep finale bg visible rather than blank black
+          const finaleFallback = getHeroBgOnlyFrame(BG_FRAME_COUNT - 1);
+          if (finaleFallback.source) {
+            drawCoverDrawable(bgCanvas, finaleFallback.source, false);
+          }
         }
       }
 
@@ -368,27 +517,12 @@ export default function VibranzaHeroScroll({
         finaleLayerRef.current.style.opacity = (morphT * heroReveal).toFixed(3);
 
         if (finaleVis) {
-          const finaleIdx = BG_FRAME_COUNT - 1;
-          const finaleFrame = getHeroBgOnlyFrame(finaleIdx);
-          lastDrawRef.current.finaleExact = finaleFrame.exact;
-          const fBmp =
-            typeof ImageBitmap !== "undefined" && finaleFrame.source instanceof ImageBitmap;
-          if (finaleFrame.source) {
-            const nextFinaleKey = `${finaleFrame.resolvedIdx}:${fBmp ? "bmp" : "img"}:${window.innerWidth}x${window.innerHeight}`;
-            if (lastDrawRef.current.finaleKey !== nextFinaleKey) {
-              if (drawCoverDrawable(finaleCanvas, finaleFrame.source, false)) {
-                lastDrawRef.current.finaleKey = nextFinaleKey;
-              }
-            }
-          }
+          drawFinaleOnly();
 
           const morphZoom = lerp(1.048, 1.0, morphT);
           const flash = Math.sin(morphT * Math.PI);
           finaleLayerRef.current.style.transform = `scale(${morphZoom.toFixed(4)})`;
-          finaleLayerRef.current.style.filter =
-            morphT < 0.992
-              ? `contrast(${lerp(1.26, 1.0, morphT).toFixed(3)}) brightness(${(1 + flash * 0.24).toFixed(3)})`
-              : "none";
+          finaleLayerRef.current.style.filter = "none";
 
           if (finalePulseRef.current) {
             finalePulseRef.current.style.opacity = (flash * 0.65).toFixed(3);
@@ -412,12 +546,6 @@ export default function VibranzaHeroScroll({
         betweenTitleRef.current.style.transform = `translate3d(${px.toFixed(1)}px, ${(py - heroT * 82).toFixed(1)}px, 0) scale(${(1 - heroT * 0.14).toFixed(4)})`;
       }
 
-      // Bottom Scroll Cue shows right at start of Reality Beats & gently exits once scrolling
-      if (cueRef.current) {
-        const cueOp = 1 - smoothstep(0.015, 0.065, p);
-        cueRef.current.style.opacity = cueOp.toFixed(3);
-      }
-
       if (hudWrapRef.current) {
         hudWrapRef.current.style.opacity = heroReveal.toFixed(3);
       }
@@ -430,30 +558,102 @@ export default function VibranzaHeroScroll({
         ctaRef.current.style.transform = `translate3d(0, ${((1 - o) * 28).toFixed(1)}px, 0)`;
         ctaRef.current.style.pointerEvents = o > 0.5 ? "auto" : "none";
       }
+      if (cueRef.current) {
+        const cueOp = introFinished ? 1 : clamp((heroT - 0.92) / 0.08);
+        cueRef.current.style.opacity = cueOp.toFixed(3);
+        cueRef.current.style.pointerEvents = cueOp > 0.5 ? "auto" : "none";
+      }
     };
 
-    const computeTargetProgress = () => {
-      const rect = section.getBoundingClientRect();
-      const total = section.offsetHeight - window.innerHeight;
-      return total > 0 ? clamp(-rect.top / total) : 0;
+    // Mobile & direct finale resting renderer: never touches 0..150 frame sequence
+    const renderDirectFinale = (u) => {
+      setChrome(true);
+      activeRenderStateRef.current = {
+        heroReveal: 1,
+        frameIdx: BG_FRAME_COUNT - 1,
+        morphT: 1,
+        mobileDirectFinale: true,
+      };
+
+      if (introLogoRef.current) {
+        introLogoRef.current.style.visibility = "hidden";
+        introLogoRef.current.style.opacity = "0";
+      }
+      if (whiteWaveRef.current) {
+        const waveOut = 1 - smoothstep(0.0, 0.45, u);
+        whiteWaveRef.current.style.visibility = waveOut > 0.01 ? "visible" : "hidden";
+        whiteWaveRef.current.style.opacity = waveOut.toFixed(3);
+      }
+      if (darkVeilRef.current) {
+        const veilOut = 1 - smoothstep(0.05, 0.88, u);
+        darkVeilRef.current.style.backgroundColor = "rgb(0, 0, 0)";
+        darkVeilRef.current.style.opacity = veilOut.toFixed(3);
+        darkVeilRef.current.style.visibility = veilOut > 0.005 ? "visible" : "hidden";
+      }
+      if (betweenTitleRef.current) {
+        betweenTitleRef.current.style.visibility = "hidden";
+        betweenTitleRef.current.style.opacity = "0";
+      }
+      if (bgDepthRef.current) {
+        bgDepthRef.current.style.visibility = "hidden";
+        bgDepthRef.current.style.opacity = "0";
+      }
+      if (charDepthRef.current) {
+        charDepthRef.current.style.visibility = "hidden";
+        charDepthRef.current.style.opacity = "0";
+      }
+
+      const finaleIn = smoothstep(0.05, 0.85, u);
+      if (glowDepthRef.current) {
+        glowDepthRef.current.style.visibility = finaleIn > 0.008 ? "visible" : "hidden";
+        glowDepthRef.current.style.opacity = finaleIn.toFixed(3);
+      }
+
+      if (finaleLayerRef.current && finaleCanvas) {
+        finaleLayerRef.current.style.visibility = finaleIn > 0.005 ? "visible" : "hidden";
+        finaleLayerRef.current.style.opacity = finaleIn.toFixed(3);
+        drawFinaleOnly();
+        const morphZoom = lerp(1.03, 1.0, smoothstep(0.05, 1.0, u));
+        finaleLayerRef.current.style.transform = `scale(${morphZoom.toFixed(4)})`;
+        finaleLayerRef.current.style.filter = "none";
+
+        if (finalePulseRef.current) {
+          const flash = Math.sin(u * Math.PI);
+          finalePulseRef.current.style.opacity = (flash * 0.45).toFixed(3);
+          finalePulseRef.current.style.transform = `translate(-50%, -50%) scale(${lerp(0.4, 1.7, u).toFixed(3)})`;
+        }
+      }
+
+      const uiIn = smoothstep(0.3, 1.0, u);
+      if (hudWrapRef.current) {
+        hudWrapRef.current.style.opacity = uiIn.toFixed(3);
+      }
+      if (scrubFillRef.current) {
+        scrubFillRef.current.style.transform = "scaleX(1)";
+      }
+      if (ctaRef.current) {
+        ctaRef.current.style.opacity = uiIn.toFixed(3);
+        ctaRef.current.style.transform = `translate3d(0, ${((1 - uiIn) * 20).toFixed(1)}px, 0)`;
+        ctaRef.current.style.pointerEvents = uiIn > 0.5 ? "auto" : "none";
+      }
+      if (cueRef.current) {
+        const cueIn = smoothstep(0.6, 1.0, u);
+        cueRef.current.style.opacity = cueIn.toFixed(3);
+        cueRef.current.style.pointerEvents = cueIn > 0.5 ? "auto" : "none";
+      }
     };
 
-    const warmAtTarget = (tp, prevTp) => {
-      if (tp < 0.2) return;
-      const tHeroT = clamp((tp - 0.46) / 0.54);
-      const tScrubT = clamp(tHeroT / 0.9);
-      const tFrameIdx = Math.min(
-        CHAR_FRAME_COUNT - 1,
-        Math.round(tScrubT * (CHAR_FRAME_COUNT - 1))
-      );
-      const dir = tp === prevTp ? scrollDirRef.current : tp > prevTp ? 1 : -1;
-      warmHeroBitmapWindow(
-        tHeroT > 0.82 ? BG_FRAME_COUNT - 1 : tFrameIdx,
-        dir
-      );
+    const renderCurrentState = () => {
+      if (introFinished) {
+        renderDirectFinale(1);
+      } else if (isMobileIntro && inMobileFinalePhase) {
+        renderDirectFinale(mobileTransitionU);
+      } else {
+        renderScene(currentProgress);
+      }
     };
 
-    // Occlude ParticleScene background continuously while opaque pitch-black Zone A/B or Zone C covers viewport (no gaps)
+    // Occlude ParticleScene background continuously while hero or bridge to EventScrollSection covers viewport
     const updateHeroOcclusion = () => {
       const rect = section.getBoundingClientRect();
       const coversViewport = rect.top <= 2 && rect.bottom >= window.innerHeight - 2;
@@ -469,79 +669,16 @@ export default function VibranzaHeroScroll({
       setBgWaveOccluded("hero", coversViewport || bridgesToOpaqueNext);
     };
 
-    const snapNow = () => {
-      if (scrubRafId) {
-        cancelAnimationFrame(scrubRafId);
-        scrubRafId = 0;
-      }
-      const nextP = computeTargetProgress();
-      lastTargetProgress = targetProgress;
-      targetProgress = nextP;
-      displayedProgress = nextP;
-      warmAtTarget(nextP, lastTargetProgress);
-      lastPaintedProgressRef.current = nextP;
-      renderScene(displayedProgress);
-      updateHeroOcclusion(displayedProgress);
-    };
-
-    const stepScrub = (now) => {
-      scrubRafId = 0;
-      if (document.hidden) return;
-
-      const dt = Math.min(0.05, Math.max(0.001, (now - prevScrubTime) * 0.001));
-      prevScrubTime = now;
-
-      const diff = targetProgress - displayedProgress;
-      if (Math.abs(diff) < SETTLE_EPSILON) {
-        displayedProgress = targetProgress;
-      } else {
-        displayedProgress += diff * (1 - Math.exp(-dt / SCRUB_TAU));
-        if (Math.abs(targetProgress - displayedProgress) < SETTLE_EPSILON) {
-          displayedProgress = targetProgress;
-        }
-      }
-
-      if (
-        Math.abs(displayedProgress - lastPaintedProgressRef.current) >= 0.0001 ||
-        displayedProgress === targetProgress
-      ) {
-        lastPaintedProgressRef.current = displayedProgress;
-        renderScene(displayedProgress);
-      }
-      updateHeroOcclusion(displayedProgress);
-
-      if (displayedProgress !== targetProgress) {
-        scrubRafId = requestAnimationFrame(stepScrub);
-      }
-    };
-
-    const scheduleScrub = () => {
-      if (!scrubRafId && !document.hidden && displayedProgress !== targetProgress) {
-        prevScrubTime = performance.now();
-        scrubRafId = requestAnimationFrame(stepScrub);
-      }
-    };
-
-    const onScroll = () => {
-      if (document.hidden) return;
-      const nextP = computeTargetProgress();
-      lastTargetProgress = targetProgress;
-      targetProgress = nextP;
-      warmAtTarget(targetProgress, lastTargetProgress);
-      if (Math.abs(targetProgress - displayedProgress) < SETTLE_EPSILON) {
-        if (scrubRafId) {
-          cancelAnimationFrame(scrubRafId);
-          scrubRafId = 0;
-        }
-        if (displayedProgress !== targetProgress) {
-          displayedProgress = targetProgress;
-          lastPaintedProgressRef.current = displayedProgress;
-          renderScene(displayedProgress);
-        }
-        updateHeroOcclusion(displayedProgress);
-        return;
-      }
-      scheduleScrub();
+    const finishIntro = () => {
+      introFinished = true;
+      currentProgress = 1;
+      mobileTransitionU = 1;
+      inMobileFinalePhase = false;
+      renderDirectFinale(1);
+      markHomeIntroCompleted();
+      setChrome(true);
+      unlockScroll("hero-intro");
+      updateHeroOcclusion();
     };
 
     // Pre-size Zone C canvases up front at DPR 1
@@ -561,26 +698,167 @@ export default function VibranzaHeroScroll({
     };
     syncCanvasDimensions();
 
-    // First paint snaps immediately (no lag)
-    snapNow();
+    if (!runTimedIntro) {
+      // Returning to `/` within same session or landing from another route: rest directly on final comic frame
+      ensureHeroFinaleFrame();
+      markHomeIntroCompleted();
+      unlockScroll("hero-intro");
+      renderDirectFinale(1);
+      updateHeroOcclusion();
+    } else {
+      lockScroll("hero-intro");
+      setChrome(false);
+      setBgWaveOccluded("hero", true);
+      prepareHeroIntroReadiness({ mobile: isMobileIntro });
+      renderScene(0);
+    }
 
-    const unsubScroll = subscribeScroll(onScroll);
+    const warmForwardForProgress = (tp) => {
+      if (isMobileIntro || tp < 0.15) return;
+      const tHeroT = clamp((tp - 0.46) / 0.54);
+      const tScrubT = clamp(tHeroT / 0.9);
+      const tFrameIdx = Math.min(
+        CHAR_FRAME_COUNT - 1,
+        Math.round(tScrubT * (CHAR_FRAME_COUNT - 1))
+      );
+      const targetIdx = tHeroT > 0.85 ? BG_FRAME_COUNT - 1 : tFrameIdx;
+      if (targetIdx === lastWarmedIdx) return;
+      lastWarmedIdx = targetIdx;
+      warmHeroBitmapWindow(targetIdx, 1, true);
+    };
 
-    // Frame-ready redraws redraw strictly at smoothed displayedProgress (never snap)
+    const stepIntroClock = (now) => {
+      introRafId = 0;
+      if (introFinished) return;
+
+      if (document.hidden) {
+        prevFrameTime = now;
+        return;
+      }
+
+      const dtMs = Math.min(50, Math.max(0, now - prevFrameTime));
+      prevFrameTime = now;
+
+      if (isMobileIntro) {
+        elapsedMs = Math.min(MOBILE_INTRO_TOTAL_DURATION_MS, elapsedMs + dtMs);
+        const zoneBEndMs = MOBILE_LOGO_DURATION_MS + MOBILE_TEXT_DURATION_MS;
+        if (elapsedMs < zoneBEndMs) {
+          inMobileFinalePhase = false;
+          currentProgress =
+            elapsedMs <= MOBILE_LOGO_DURATION_MS
+              ? lerp(0, ZONE_A_END_P, elapsedMs / MOBILE_LOGO_DURATION_MS)
+              : lerp(
+                  ZONE_A_END_P,
+                  ZONE_B_END_P,
+                  (elapsedMs - MOBILE_LOGO_DURATION_MS) / MOBILE_TEXT_DURATION_MS
+                );
+          renderScene(currentProgress);
+        } else {
+          inMobileFinalePhase = true;
+          mobileTransitionU = clamp(
+            (elapsedMs - zoneBEndMs) / MOBILE_FINALE_FADE_MS
+          );
+          renderDirectFinale(mobileTransitionU);
+        }
+
+        if (elapsedMs >= MOBILE_INTRO_TOTAL_DURATION_MS) {
+          finishIntro();
+        } else {
+          introRafId = requestAnimationFrame(stepIntroClock);
+        }
+        return;
+      }
+
+      // Desktop time-driven sequence (Logo ~1.5s -> Text ~1.5s -> 151 Frames ~4s -> Finale)
+      const candidateElapsed = Math.min(INTRO_TOTAL_DURATION_MS, elapsedMs + dtMs);
+      const candidateP = desktopElapsedToProgress(candidateElapsed);
+      warmForwardForProgress(candidateP);
+
+      const zoneBEndMs = INTRO_LOGO_DURATION_MS + INTRO_TEXT_DURATION_MS;
+      if (candidateElapsed >= zoneBEndMs) {
+        const cHeroT = clamp((candidateP - 0.46) / 0.54);
+        const cScrubT = clamp(cHeroT / 0.9);
+        const cFrameIdx = Math.min(
+          CHAR_FRAME_COUNT - 1,
+          Math.round(cScrubT * (CHAR_FRAME_COUNT - 1))
+        );
+        const cMorphT = smoothstep(0.885, 0.985, cHeroT);
+        const needChar = cMorphT < 0.995;
+
+        if (cMorphT < 0.995) {
+          if (!bufferingPaused) {
+            if (
+              totalBufferStallMs < MAX_TOTAL_BUFFER_STALL_MS &&
+              !isHeroFramePairSettledOrErrored(cFrameIdx, needChar)
+            ) {
+              bufferingPaused = true;
+              bufferPauseStartedAt = now;
+              warmHeroBitmapWindow(cFrameIdx, 1, true);
+              introRafId = requestAnimationFrame(stepIntroClock);
+              return;
+            }
+          } else {
+            const recovered = isHeroBufferRangeReady(cFrameIdx, 1, needChar);
+            const stallElapsed = now - bufferPauseStartedAt;
+            const hitTotalBudget = totalBufferStallMs + stallElapsed >= MAX_TOTAL_BUFFER_STALL_MS;
+            if (!recovered && stallElapsed < BUFFER_STALL_TIMEOUT_MS && !hitTotalBudget) {
+              warmHeroBitmapWindow(cFrameIdx, 1, true);
+              introRafId = requestAnimationFrame(stepIntroClock);
+              return;
+            }
+            totalBufferStallMs += stallElapsed;
+            bufferingPaused = false;
+          }
+        }
+      }
+
+      elapsedMs = candidateElapsed;
+      currentProgress = candidateP;
+      renderScene(currentProgress);
+
+      if (elapsedMs >= INTRO_TOTAL_DURATION_MS) {
+        finishIntro();
+      } else {
+        introRafId = requestAnimationFrame(stepIntroClock);
+      }
+    };
+
+    const startIntroPlayback = () => {
+      if (introFinished || introRafId) return;
+      prevFrameTime = performance.now();
+      introRafId = requestAnimationFrame(stepIntroClock);
+    };
+
+    if (runTimedIntro) {
+      if (isHeroPlaybackStarted()) {
+        startIntroPlayback();
+      } else {
+        unsubPlayback = subscribeHeroPlaybackStarted(startIntroPlayback);
+      }
+    }
+
+    const unsubScroll = subscribeScroll(() => {
+      if (introFinished) {
+        updateHeroOcclusion();
+      }
+    });
+
     const unsubFrameReady = onHeroFrameReady(({ kind, idx }) => {
       const cur = activeRenderStateRef.current;
-      if (cur.heroReveal <= 0.008) return;
+      if (cur.heroReveal <= 0.008 && !introFinished) return;
       const isNeededFinale =
-        kind === "bg" && cur.morphT > 0.005 && idx === BG_FRAME_COUNT - 1;
+        kind === "bg" &&
+        (introFinished || cur.mobileDirectFinale || cur.morphT > 0.005) &&
+        idx === BG_FRAME_COUNT - 1;
       if (
+        isNeededFinale ||
         !lastDrawRef.current.exactDrawn ||
-        (isNeededFinale && !lastDrawRef.current.finaleExact) ||
         Math.abs(idx - cur.frameIdx) <= 2
       ) {
         if (!frameReadyRafId && !document.hidden) {
           frameReadyRafId = requestAnimationFrame(() => {
             frameReadyRafId = 0;
-            renderScene(displayedProgress);
+            renderCurrentState();
           });
         }
       }
@@ -596,57 +874,107 @@ export default function VibranzaHeroScroll({
         exactDrawn: false,
         finaleExact: false,
       };
-      snapNow();
+      renderCurrentState();
+      if (introFinished) {
+        updateHeroOcclusion();
+      }
     };
-    const onHashChange = () => {
-      snapNow();
-    };
+
     const onVisibilityChange = () => {
-      if (!document.hidden && displayedProgress !== targetProgress) {
-        scheduleScrub();
+      if (!document.hidden && !introFinished && isHeroPlaybackStarted() && !introRafId) {
+        prevFrameTime = performance.now();
+        introRafId = requestAnimationFrame(stepIntroClock);
       }
     };
 
     window.addEventListener("resize", onResize, { passive: true });
-    window.addEventListener("hashchange", onHashChange, { passive: true });
+    window.addEventListener("orientationchange", onResize, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
-      cancelAnimationFrame(scrubRafId);
+      cancelAnimationFrame(introRafId);
       cancelAnimationFrame(frameReadyRafId);
-      setBgWaveOccluded("hero", false);
+      unsubPlayback();
       unsubScroll();
       unsubFrameReady();
+      setBgWaveOccluded("hero", false);
+      if (!introFinished) {
+        unlockScroll("hero-intro");
+      }
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("orientationchange", onResize);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [reduced, onChromeReveal]);
 
+  const handleScrollDown = () => {
+    const nextEl = sectionRef.current?.nextElementSibling;
+    if (nextEl) {
+      scrollToTarget(nextEl, { duration: 1.0 });
+    } else if (typeof window !== "undefined") {
+      scrollToTarget(window.innerHeight, { duration: 1.0 });
+    }
+  };
+
   if (reduced) {
     return (
-      <section id="hero" className="vhero vhero--static bg-black">
+      <section
+        id="hero"
+        ref={sectionRef}
+        className="vhero-scroll relative overflow-hidden bg-black"
+      >
         <img
-          className="vhero-video z-[1]"
-          src={bgFrameSrc(74)}
-          alt=""
-          aria-hidden="true"
+          className="vhero-canvas z-[5]"
+          src={bgFrameSrc(BG_FRAME_COUNT - 1)}
+          alt="VIBRANZA 2027 finale hero"
         />
-        <div className="pointer-events-none absolute inset-0 z-[3] flex flex-col items-center justify-center px-4 text-center">
-          <HeroBetweenTitle />
+        <div className="vhero-shade z-[5]" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-0 z-[9]">
+          <div
+            className="vhero-cta"
+            style={{ opacity: 1, pointerEvents: "auto", transform: "translate3d(0, 0, 0)" }}
+          >
+            <h2>{FEST_CONFIG.tagline}</h2>
+            <p>{FEST_CONFIG.datesLabel}</p>
+            <div className="hero-buttons-new">
+              <Link to="/register" className="doom-cta px-8 py-4 text-xs">
+                REGISTER NOW
+              </Link>
+              <button
+                type="button"
+                onClick={onExploreEvents}
+                className="doom-sound-btn px-8 py-4 text-xs"
+              >
+                EXPLORE EVENTS
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleScrollDown}
+            aria-label="Scroll down to events"
+            className="doom-scroll-cue"
+            style={{ opacity: 1, pointerEvents: "auto" }}
+          >
+            <span className="doom-scroll-cue-label">Scroll down</span>
+            <span className="doom-mouse" aria-hidden="true" />
+          </button>
+
+          <div className="doom-hero-ui hidden sm:flex" style={{ opacity: 1 }}>
+            <div className="hidden flex-col gap-1 sm:flex">
+              <span className="doom-hero-kicker">{FEST_CONFIG.collegeShort}</span>
+              <span className="doom-hero-line">VIBRANZA 2027</span>
+            </div>
+          </div>
         </div>
-        <img
-          className="vhero-video z-[5]"
-          src={charFrameSrc(74)}
-          alt="Doctor Doom foreground"
-        />
       </section>
     );
   }
 
   return (
     <section id="hero" ref={sectionRef} className="vhero-scroll">
-      {/* Sticky Stage 1 (z-5): Dark Reality Text Nodes + White Wave Source + Illuminated 151-Frame Hero */}
+      {/* Stage 1 (z-5): Dark Reality Text Nodes + White Wave Source + Illuminated 151-Frame Hero */}
       <div className="vhero-sticky z-[5]">
         {/* Layer 1 (z-1): Background 151 Frames */}
         <div
@@ -713,7 +1041,7 @@ export default function VibranzaHeroScroll({
         >
           <div
             ref={finaleLayerRef}
-            className="absolute inset-0 will-change-[transform,opacity,filter]"
+            className="absolute inset-0 will-change-[transform,opacity]"
             style={{ visibility: "hidden", opacity: 0 }}
           >
             <canvas ref={finaleCanvasRef} className="vhero-canvas" />
@@ -751,7 +1079,7 @@ export default function VibranzaHeroScroll({
             alt="VIBRANZA 2027"
             loading="eager"
             decoding="sync"
-            fetchpriority="high"
+            fetchPriority="high"
             style={{ width: "min(88vw, 72vh, 760px)", height: "auto" }}
             className="relative object-contain select-none"
           />
@@ -769,7 +1097,7 @@ export default function VibranzaHeroScroll({
         </div>
       </div>
 
-      {/* Sticky Stage 2 Overlay (z-9): Hero CTAs & Minimal HUD */}
+      {/* Stage 2 Overlay (z-9): Hero CTAs & Minimal HUD */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{ zIndex: 9 }}
@@ -779,10 +1107,17 @@ export default function VibranzaHeroScroll({
             ref={fgDepthRef}
             className="pointer-events-none absolute inset-0 will-change-transform"
           >
-            <div ref={cueRef} className="doom-scroll-cue" aria-hidden="true">
-              <span className="doom-scroll-cue-label">Scroll to begin</span>
-              <span className="doom-mouse" />
-            </div>
+            <button
+              ref={cueRef}
+              type="button"
+              onClick={handleScrollDown}
+              aria-label="Scroll down to events"
+              className="doom-scroll-cue"
+              style={{ opacity: 0, pointerEvents: "none" }}
+            >
+              <span className="doom-scroll-cue-label">Scroll down</span>
+              <span className="doom-mouse" aria-hidden="true" />
+            </button>
 
             <div ref={ctaRef} className="vhero-cta">
               <h2>{FEST_CONFIG.tagline}</h2>
@@ -801,23 +1136,14 @@ export default function VibranzaHeroScroll({
               </div>
             </div>
 
-            <div ref={hudWrapRef} className="doom-hero-ui" style={{ opacity: 0 }}>
+            <div ref={hudWrapRef} className="doom-hero-ui hidden sm:flex" style={{ opacity: 0 }}>
               <div className="hidden flex-col gap-1 sm:flex">
                 <span className="doom-hero-kicker">
                   {FEST_CONFIG.collegeShort}
                 </span>
                 <span className="doom-hero-line">VIBRANZA 2027</span>
               </div>
-              <div className="doom-hero-scrub ml-auto">
-                <span className="doom-hero-scrub-label">Scroll to reveal</span>
-                <span className="doom-scrub-track">
-                  <span
-                    ref={scrubFillRef}
-                    className="doom-scrub-fill"
-                    style={{ transform: "scaleX(0)" }}
-                  />
-                </span>
-              </div>
+              
             </div>
           </div>
         </div>

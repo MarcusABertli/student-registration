@@ -1,9 +1,15 @@
+import { isHeroSceneMounted, subscribeHeroSceneMounted } from "./homeIntroState";
+
 export const BG_FRAME_COUNT = 152;
 export const CHAR_FRAME_COUNT = 151;
 
-const FRAME_CACHE_NAME = "vb27-hero-frames-v5";
+// Starter buffer ahead of playhead on desktop: 36 frame pairs (~0.95s Zone C lead on top of ~3s Logo+Text background loading)
+export const STARTER_BUFFER_PAIRS = 36;
+export const INTRO_READINESS_TIMEOUT_MS = 8000;
+export const HERO_LOGO_SRC = "/images/fest/vibranza-hero-logo.webp";
+
+const FRAME_CACHE_NAME = "vb27-hero-frames-v6";
 const ANCHOR_STEP = 4;
-const MAX_ACTIVE_DECODES = 1;
 
 function isConstrainedDevice() {
   if (typeof window === "undefined") return false;
@@ -16,13 +22,19 @@ function isConstrainedDevice() {
   return saveData || isMobile;
 }
 
+export function isMobileHeroViewport() {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia?.("(max-width: 767px)")?.matches ?? window.innerWidth <= 767;
+}
+
 function getLoaderConfig() {
   const constrained = isConstrainedDevice();
   return {
     constrained,
-    windowAhead: constrained ? 8 : 14,
+    windowAhead: constrained ? 8 : 18,
     windowBehind: constrained ? 4 : 6,
     maxActiveFetches: constrained ? 2 : 3,
+    maxActiveDecodes: constrained ? 1 : 2,
     decodeWidth: constrained ? 480 : 960,
     maxCachedBitmaps: constrained ? 70 : 140,
     maxRamBlobs: constrained ? 70 : 140,
@@ -95,6 +107,8 @@ const state = {
   direction: 1,
   warmStarted: false,
   entrySeeded: false,
+  finaleOnlySeeded: false,
+  mobileIntroMode: false,
 
   bgBlobs: new Array(BG_FRAME_COUNT),
   charBlobs: new Array(CHAR_FRAME_COUNT),
@@ -102,6 +116,8 @@ const state = {
   charFallbackImgs: new Array(CHAR_FRAME_COUNT),
   bgBitmaps: new Array(BG_FRAME_COUNT),
   charBitmaps: new Array(CHAR_FRAME_COUNT),
+  bgStatus: new Array(BG_FRAME_COUNT).fill("idle"), // "idle" | "ready" | "error"
+  charStatus: new Array(CHAR_FRAME_COUNT).fill("idle"),
 
   inFlightFetch: new Map(), // key "bg:12" | "char:12" -> Promise
   wantedOrder: [],
@@ -109,10 +125,139 @@ const state = {
   activeDecodes: 0,
   decodingKeys: new Set(),
   readyListeners: new Set(),
+
+  readiness: {
+    started: false,
+    mobile: false,
+    starterPairs: STARTER_BUFFER_PAIRS,
+    logoSettled: false,
+    logoOk: false,
+    fontsSettled: false,
+    finaleSettled: false,
+    starterPairsReady: 0,
+    progress: 0,
+    done: false,
+    timedOut: false,
+    hasError: false,
+    timeoutId: 0,
+    listeners: new Set(),
+    promise: null,
+    resolvePromise: null,
+  },
 };
+
+function getReadinessSnapshot() {
+  const r = state.readiness;
+  return {
+    started: r.started,
+    mobile: r.mobile,
+    starterPairs: r.starterPairs,
+    logoSettled: r.logoSettled,
+    logoOk: r.logoOk,
+    fontsSettled: r.fontsSettled,
+    finaleSettled: r.finaleSettled,
+    starterPairsReady: r.starterPairsReady,
+    progress: r.progress,
+    done: r.done,
+    timedOut: r.timedOut,
+    hasError: r.hasError,
+  };
+}
+
+function isSlotReady(kind, logicalIdx) {
+  if (kind === "char") {
+    const ci = clampCharIdx(logicalIdx);
+    return Boolean(state.charBitmaps[ci] || state.charFallbackImgs[ci]);
+  }
+  const bi = canonicalBgIdx(logicalIdx);
+  return Boolean(state.bgBitmaps[bi] || state.bgFallbackImgs[bi]);
+}
+
+function isSlotSettled(kind, logicalIdx) {
+  if (kind === "char") {
+    const ci = clampCharIdx(logicalIdx);
+    return isSlotReady("char", ci) || state.charStatus[ci] === "error";
+  }
+  const bi = canonicalBgIdx(logicalIdx);
+  return isSlotReady("bg", bi) || state.bgStatus[bi] === "error";
+}
+
+function isSlotError(kind, logicalIdx) {
+  if (kind === "char") {
+    return state.charStatus[clampCharIdx(logicalIdx)] === "error";
+  }
+  return state.bgStatus[canonicalBgIdx(logicalIdx)] === "error";
+}
+
+function emitReadiness() {
+  const snap = getReadinessSnapshot();
+  state.readiness.listeners.forEach((fn) => fn(snap));
+}
+
+function recomputeReadiness() {
+  const r = state.readiness;
+  if (!r.started || r.done) return;
+
+  const finaleBgIdx = canonicalBgIdx(BG_FRAME_COUNT - 1);
+  r.finaleSettled = isSlotSettled("bg", finaleBgIdx);
+  if (isSlotError("bg", finaleBgIdx)) r.hasError = true;
+
+  let settledUnits = 0;
+  let totalUnits = 0;
+
+  if (r.mobile) {
+    totalUnits = 4; // logo (1) + fonts (1) + finale (2)
+    if (r.logoSettled) settledUnits += 1;
+    if (r.fontsSettled) settledUnits += 1;
+    if (r.finaleSettled) settledUnits += 2;
+  } else {
+    const pairCount = r.starterPairs;
+    let readyPairs = 0;
+    let settledPairHalfUnits = 0;
+    for (let i = 0; i < pairCount; i += 1) {
+      const bgDone = isSlotSettled("bg", i);
+      const charDone = isSlotSettled("char", i);
+      if (isSlotError("bg", i) || isSlotError("char", i)) {
+        r.hasError = true;
+      }
+      if (bgDone) settledPairHalfUnits += 0.5;
+      if (charDone) settledPairHalfUnits += 0.5;
+      if (bgDone && charDone) readyPairs += 1;
+    }
+    r.starterPairsReady = readyPairs;
+
+    // Weight: logo(2) + fonts(2) + finale(3) + starterPairs
+    totalUnits = 7 + pairCount;
+    if (r.logoSettled) settledUnits += 2;
+    if (r.fontsSettled) settledUnits += 2;
+    if (r.finaleSettled) settledUnits += 3;
+    settledUnits += settledPairHalfUnits;
+  }
+
+  const allCountedSettled =
+    r.logoSettled &&
+    r.fontsSettled &&
+    r.finaleSettled &&
+    (r.mobile || r.starterPairsReady >= r.starterPairs);
+
+  if (allCountedSettled) {
+    r.progress = 1;
+    r.done = true;
+    if (r.timeoutId) {
+      clearTimeout(r.timeoutId);
+      r.timeoutId = 0;
+    }
+    emitReadiness();
+    r.resolvePromise?.(getReadinessSnapshot());
+  } else {
+    r.progress = Math.min(0.99, totalUnits > 0 ? settledUnits / totalUnits : 0);
+    emitReadiness();
+  }
+}
 
 function notifyFrameReady(kind, idx) {
   state.readyListeners.forEach((fn) => fn({ kind, idx }));
+  recomputeReadiness();
 }
 
 export function onHeroFrameReady(listener) {
@@ -123,16 +268,33 @@ export function onHeroFrameReady(listener) {
   };
 }
 
+export function subscribeHeroIntroReadiness(listener) {
+  if (typeof listener !== "function") return () => {};
+  state.readiness.listeners.add(listener);
+  listener(getReadinessSnapshot());
+  return () => {
+    state.readiness.listeners.delete(listener);
+  };
+}
+
 function getDecodeTargetWidth() {
   return getLoaderConfig().decodeWidth;
 }
 
 async function decodeBitmapFromBlob(blob) {
   if (typeof createImageBitmap !== "function" || !blob) return null;
-  const resizeWidth = getDecodeTargetWidth();
+  const { constrained, decodeWidth } = getLoaderConfig();
+  if (!constrained) {
+    // Motion frames on disk are already 960px wide; avoid slow software rescaler path on desktop
+    try {
+      return await createImageBitmap(blob);
+    } catch {
+      return null;
+    }
+  }
   try {
     return await createImageBitmap(blob, {
-      resizeWidth,
+      resizeWidth: decodeWidth,
       resizeQuality: "medium",
     });
   } catch {
@@ -186,10 +348,11 @@ function loadFallbackImg(url) {
     const img = new Image();
     img.decoding = "async";
     img.src = url;
-    if (img.complete) resolve(img);
-    else {
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(img);
+    if (img.complete) {
+      resolve(img.naturalWidth > 0 ? img : null);
+    } else {
+      img.onload = () => resolve(img.naturalWidth > 0 ? img : null);
+      img.onerror = () => resolve(null);
     }
   });
 }
@@ -198,7 +361,8 @@ function evictDistantResources(centerIdx) {
   const { maxCachedBitmaps, maxRamBlobs } = getLoaderConfig();
   const canonCenter = canonicalBgIdx(centerIdx);
   for (let i = 0; i < BG_FRAME_COUNT; i += 1) {
-    if (!isAnchorSlot("bg", i) && Math.abs(i - canonCenter) > 20) {
+    const outsideWindow = i < canonCenter - 6 || i > canonCenter + 64;
+    if (!isAnchorSlot("bg", i) && outsideWindow) {
       if (state.bgBitmaps[i]) {
         state.bgBitmaps[i].close?.();
         state.bgBitmaps[i] = null;
@@ -206,7 +370,8 @@ function evictDistantResources(centerIdx) {
     }
   }
   for (let i = 0; i < CHAR_FRAME_COUNT; i += 1) {
-    if (!isAnchorSlot("char", i) && Math.abs(i - centerIdx) > 20) {
+    const outsideWindow = i < centerIdx - 6 || i > centerIdx + 64;
+    if (!isAnchorSlot("char", i) && outsideWindow) {
       if (state.charBitmaps[i]) {
         state.charBitmaps[i].close?.();
         state.charBitmaps[i] = null;
@@ -222,7 +387,7 @@ function evictDistantResources(centerIdx) {
       const priority =
         i === 0 || i === BG_FRAME_COUNT - 1 || dist <= 2
           ? 3
-          : dist <= 20
+          : i >= canonCenter - 6 && i <= canonCenter + 64
             ? 2
             : isAnchorSlot("bg", i)
               ? 1
@@ -236,7 +401,7 @@ function evictDistantResources(centerIdx) {
       const priority =
         i === 0 || dist <= 2
           ? 3
-          : dist <= 20
+          : i >= centerIdx - 6 && i <= centerIdx + 64
             ? 2
             : isAnchorSlot("char", i)
               ? 1
@@ -269,11 +434,12 @@ function evictDistantResources(centerIdx) {
       if (i < CHAR_FRAME_COUNT && state.charBlobs[i]) ramBlobCount += 1;
     }
     if (ramBlobCount > maxRamBlobs) {
+      // Only evict blobs strictly BEHIND playhead so forward blobs remain hot in RAM
       for (let i = 0; i < BG_FRAME_COUNT; i += 1) {
-        if (Math.abs(i - canonCenter) > 30 && !isAnchorSlot("bg", i)) {
+        if (i < canonCenter - 12 && !isAnchorSlot("bg", i)) {
           state.bgBlobs[i] = null;
         }
-        if (i < CHAR_FRAME_COUNT && Math.abs(i - centerIdx) > 30 && !isAnchorSlot("char", i)) {
+        if (i < CHAR_FRAME_COUNT && i < centerIdx - 12 && !isAnchorSlot("char", i)) {
           state.charBlobs[i] = null;
         }
       }
@@ -288,6 +454,7 @@ function getSlotArrays(kind) {
       bitmaps: state.charBitmaps,
       blobs: state.charBlobs,
       fallbacks: state.charFallbackImgs,
+      status: state.charStatus,
       srcFn: charFrameSrc,
     };
   }
@@ -296,45 +463,67 @@ function getSlotArrays(kind) {
     bitmaps: state.bgBitmaps,
     blobs: state.bgBlobs,
     fallbacks: state.bgFallbackImgs,
+    status: state.bgStatus,
     srcFn: bgFrameSrc,
   };
 }
 
+function isWithinDecodeWindow(kind, idx) {
+  const focus = kind === "bg" ? canonicalBgIdx(state.focusIdx) : state.focusIdx;
+  return isAnchorSlot(kind, idx) || (idx >= focus - 6 && idx <= focus + 64);
+}
+
 function startDecodeSlot(kind, idx) {
-  const { bitmaps, blobs } = getSlotArrays(kind);
+  const { bitmaps, blobs, fallbacks, status, srcFn } = getSlotArrays(kind);
+  const { maxActiveDecodes } = getLoaderConfig();
   const key = `${kind}:${idx}`;
-  if (bitmaps[idx] || !blobs[idx] || state.decodingKeys.has(key)) return;
-  if (state.activeDecodes >= MAX_ACTIVE_DECODES) return;
+  if (bitmaps[idx] || fallbacks[idx] || !blobs[idx] || state.decodingKeys.has(key)) return;
+  if (!isWithinDecodeWindow(kind, idx)) return;
+  if (state.activeDecodes >= maxActiveDecodes) return;
 
   state.decodingKeys.add(key);
   state.activeDecodes += 1;
 
   decodeBitmapFromBlob(blobs[idx])
-    .then((bmp) => {
+    .then(async (bmp) => {
       state.decodingKeys.delete(key);
       state.activeDecodes -= 1;
       if (bmp) {
-        if (isAnchorSlot(kind, idx) || Math.abs(idx - state.focusIdx) <= 30) {
+        if (isWithinDecodeWindow(kind, idx)) {
           bitmaps[idx] = bmp;
+          status[idx] = "ready";
           evictDistantResources(state.focusIdx);
           notifyFrameReady(kind, idx);
         } else {
           bmp.close?.();
         }
+      } else {
+        const img = await loadFallbackImg(srcFn(idx));
+        if (img) {
+          fallbacks[idx] = img;
+          status[idx] = "ready";
+        } else {
+          status[idx] = "error";
+        }
+        notifyFrameReady(kind, idx);
       }
       pumpQueues();
     })
     .catch(() => {
       state.decodingKeys.delete(key);
       state.activeDecodes -= 1;
+      status[idx] = "error";
+      recomputeReadiness();
       pumpQueues();
     });
 }
 
 function startFetchSlot(kind, idx) {
-  const { blobs, fallbacks, srcFn } = getSlotArrays(kind);
+  const { blobs, fallbacks, status, srcFn } = getSlotArrays(kind);
   const key = `${kind}:${idx}`;
-  if (blobs[idx] || fallbacks[idx] || state.inFlightFetch.has(key)) return false;
+  if (blobs[idx] || fallbacks[idx] || status[idx] === "error" || state.inFlightFetch.has(key)) {
+    return false;
+  }
 
   const url = srcFn(idx);
   state.activeFetches += 1;
@@ -346,11 +535,19 @@ function startFetchSlot(kind, idx) {
         pumpQueues();
       } else {
         const img = await loadFallbackImg(url);
-        fallbacks[idx] = img;
+        if (img) {
+          fallbacks[idx] = img;
+          status[idx] = "ready";
+        } else {
+          status[idx] = "error";
+        }
         notifyFrameReady(kind, idx);
       }
     })
-    .catch(() => {})
+    .catch(() => {
+      status[idx] = "error";
+      recomputeReadiness();
+    })
     .finally(() => {
       state.activeFetches -= 1;
       state.inFlightFetch.delete(key);
@@ -362,21 +559,21 @@ function startFetchSlot(kind, idx) {
 }
 
 function pumpQueues() {
-  const { maxActiveFetches } = getLoaderConfig();
+  const { maxActiveFetches, maxActiveDecodes } = getLoaderConfig();
   for (let i = 0; i < state.wantedOrder.length; i += 1) {
     if (
       state.activeFetches >= maxActiveFetches &&
-      state.activeDecodes >= MAX_ACTIVE_DECODES
+      state.activeDecodes >= maxActiveDecodes
     ) {
       break;
     }
 
     const { kind, idx } = state.wantedOrder[i];
-    const { bitmaps, blobs, fallbacks } = getSlotArrays(kind);
-    if (bitmaps[idx] || fallbacks[idx]) continue;
+    const { bitmaps, blobs, fallbacks, status } = getSlotArrays(kind);
+    if (bitmaps[idx] || fallbacks[idx] || status[idx] === "error") continue;
 
     if (blobs[idx]) {
-      if (state.activeDecodes < MAX_ACTIVE_DECODES) {
+      if (state.activeDecodes < maxActiveDecodes && isWithinDecodeWindow(kind, idx)) {
         startDecodeSlot(kind, idx);
       }
     } else if (state.activeFetches < maxActiveFetches) {
@@ -400,6 +597,15 @@ function pushWantedPair(list, seen, logicalIdx) {
   }
 }
 
+function pushWantedBgOnly(list, seen, logicalIdx) {
+  const bgIdx = canonicalBgIdx(logicalIdx);
+  const bgKey = `bg:${bgIdx}`;
+  if (!seen.has(bgKey)) {
+    seen.add(bgKey);
+    list.push({ kind: "bg", idx: bgIdx });
+  }
+}
+
 function appendGlobalKeyframeSpine(list, seen) {
   // Coarse 8-frame pairs first so every part of timeline stays populated quickly
   for (let a = 0; a < BG_FRAME_COUNT; a += 8) {
@@ -413,9 +619,13 @@ function appendGlobalKeyframeSpine(list, seen) {
 }
 
 /**
- * Prioritize paired bg + char fetch/decode around current scroll frame & direction.
+ * Prioritize paired bg + char fetch/decode around current frame & direction.
+ * Never downloads 0..150 when running in mobile-finale-only mode.
  */
-export function warmHeroBitmapWindow(centerIdx, direction = 1) {
+export function warmHeroBitmapWindow(centerIdx, direction = 1, sequentialForward = false) {
+  if (state.mobileIntroMode && centerIdx < BG_FRAME_COUNT - 1) {
+    return;
+  }
   const clamped = clampBgIdx(centerIdx);
   const dir = direction < 0 ? -1 : 1;
   if (state.warmStarted && state.focusIdx === clamped && state.direction === dir) {
@@ -431,6 +641,13 @@ export function warmHeroBitmapWindow(centerIdx, direction = 1) {
 
   const list = [];
   const seen = new Set();
+
+  if (state.mobileIntroMode) {
+    pushWantedBgOnly(list, seen, BG_FRAME_COUNT - 1);
+    state.wantedOrder = list;
+    pumpQueues();
+    return;
+  }
 
   pushWantedPair(list, seen, clamped);
   const strides = constrained ? [2, 4, 6, 8] : [2, 4, 6, 8, 12];
@@ -458,8 +675,12 @@ export function warmHeroBitmapWindow(centerIdx, direction = 1) {
   }
 
   // Keep finale morph frame hot near end of timeline
-  pushWantedPair(list, seen, BG_FRAME_COUNT - 1);
-  if (!skipGlobalSpine) {
+  pushWantedBgOnly(list, seen, BG_FRAME_COUNT - 1);
+  if (sequentialForward && dir > 0) {
+    for (let i = clamped + windowAhead + 1; i < BG_FRAME_COUNT - 1; i += 1) {
+      pushWantedPair(list, seen, i);
+    }
+  } else if (!skipGlobalSpine) {
     appendGlobalKeyframeSpine(list, seen);
   }
 
@@ -468,46 +689,223 @@ export function warmHeroBitmapWindow(centerIdx, direction = 1) {
 }
 
 /**
- * Progressive non-blocking entry warmup: seeds initial entry frames 0..6 + finale 151 immediately,
- * then streams the sparse keyframe spine after startup settle on desktop (skipped on mobile/save-data).
+ * Ensures ONLY the final comic frame (frame_0152.webp) is loaded.
+ * Used on mobile viewports, reduced-motion, or returning visits to `/`.
+ */
+export function ensureHeroFinaleFrame() {
+  state.finaleOnlySeeded = true;
+  if (isMobileHeroViewport()) {
+    state.mobileIntroMode = true;
+  }
+  const list = [];
+  const seen = new Set();
+  pushWantedBgOnly(list, seen, BG_FRAME_COUNT - 1);
+  state.wantedOrder = list;
+  pumpQueues();
+}
+
+function preloadLogoForIntro() {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") {
+      resolve(true);
+      return;
+    }
+    const img = new Image();
+    img.decoding = "sync";
+    img.src = HERO_LOGO_SRC;
+    const finish = (ok) => {
+      if (ok && typeof img.decode === "function") {
+        img.decode().catch(() => {}).finally(() => resolve(true));
+      } else {
+        resolve(ok);
+      }
+    };
+    if (img.complete) {
+      finish(img.naturalWidth > 0);
+    } else {
+      img.onload = () => finish(img.naturalWidth > 0);
+      img.onerror = () => resolve(false);
+    }
+  });
+}
+
+function waitForFontsForIntro() {
+  if (typeof document === "undefined" || !document.fonts) {
+    return Promise.resolve();
+  }
+  const waitFontLink = new Promise((resolve) => {
+    const linkEl = document.getElementById("vb27-google-fonts");
+    if (
+      !linkEl ||
+      linkEl.rel === "stylesheet" ||
+      linkEl.sheet ||
+      linkEl.dataset.fontError === "1"
+    ) {
+      resolve();
+      return;
+    }
+    const done = () => resolve();
+    linkEl.addEventListener("load", done, { once: true });
+    linkEl.addEventListener("error", done, { once: true });
+    setTimeout(done, 1200);
+  });
+
+  return waitFontLink.then(() =>
+    Promise.race([
+      Promise.allSettled([
+        document.fonts.ready,
+        document.fonts.load('900 48px "Orbitron"'),
+        document.fonts.load('700 16px "Chakra Petch"'),
+      ]),
+      new Promise((resolve) => setTimeout(resolve, 1200)),
+    ])
+  );
+}
+
+/**
+ * Prepares intro readiness and exposes real progress + completion for the Home loading screen.
+ * Counts: logo, fonts ready, finale frame, and (on desktop only) STARTER_BUFFER_PAIRS frame pairs.
+ * On mobile (<= 767px), loads ONLY logo + fonts + finale frame (never 0..150).
+ */
+export function prepareHeroIntroReadiness(options = {}) {
+  const mobile =
+    typeof options.mobile === "boolean" ? options.mobile : isMobileHeroViewport();
+  const timeoutMs =
+    typeof options.timeoutMs === "number"
+      ? options.timeoutMs
+      : INTRO_READINESS_TIMEOUT_MS;
+
+  const r = state.readiness;
+  if (r.started) {
+    return r.promise;
+  }
+
+  r.started = true;
+  r.mobile = mobile;
+  r.starterPairs = mobile ? 0 : STARTER_BUFFER_PAIRS;
+  state.mobileIntroMode = mobile;
+
+  r.promise = new Promise((resolve) => {
+    r.resolvePromise = resolve;
+  });
+
+  // Safety timeout: never hang forever on loading screen
+  r.timeoutId = setTimeout(() => {
+    if (r.done) return;
+    r.timedOut = true;
+    r.progress = 1;
+    r.done = true;
+    r.timeoutId = 0;
+    emitReadiness();
+    r.resolvePromise?.(getReadinessSnapshot());
+  }, timeoutMs);
+
+  // 1) Count logo
+  preloadLogoForIntro().then((ok) => {
+    r.logoSettled = true;
+    r.logoOk = ok;
+    if (!ok) r.hasError = true;
+    recomputeReadiness();
+  });
+
+  // 2) Count fonts ready
+  waitForFontsForIntro().then(() => {
+    r.fontsSettled = true;
+    recomputeReadiness();
+  });
+
+  // 3) Queue finale immediately, then stream desktop starter buffer once HomePage hero mounts (avoids starving lazy JS chunks on slow links)
+  state.entrySeeded = true;
+  const finaleOnlyList = [];
+  const finaleSeen = new Set();
+  pushWantedBgOnly(finaleOnlyList, finaleSeen, BG_FRAME_COUNT - 1);
+  state.wantedOrder = finaleOnlyList;
+  pumpQueues();
+  recomputeReadiness();
+
+  if (!mobile) {
+    let pairsQueued = false;
+    const queueDesktopFrames = () => {
+      if (pairsQueued || r.done) return;
+      pairsQueued = true;
+      const list = [];
+      const seen = new Set();
+      pushWantedBgOnly(list, seen, BG_FRAME_COUNT - 1);
+      for (let i = 0; i < STARTER_BUFFER_PAIRS; i += 1) {
+        pushWantedPair(list, seen, i);
+      }
+      if (!getLoaderConfig().skipGlobalSpine) {
+        for (let i = STARTER_BUFFER_PAIRS; i < BG_FRAME_COUNT - 1; i += 1) {
+          pushWantedPair(list, seen, i);
+        }
+      }
+      state.wantedOrder = list;
+      pumpQueues();
+      recomputeReadiness();
+    };
+
+    if (isHeroSceneMounted()) {
+      queueDesktopFrames();
+    } else {
+      const unsubMounted = subscribeHeroSceneMounted(() => {
+        unsubMounted();
+        queueDesktopFrames();
+      });
+      setTimeout(() => {
+        unsubMounted();
+        queueDesktopFrames();
+      }, 1500);
+    }
+  }
+
+  return r.promise;
+}
+
+/**
+ * Progressive non-blocking entry warmup. On mobile (<=767px), seeds ONLY finale frame.
  */
 export function preloadHeroEntryFrames() {
+  if (isMobileHeroViewport()) {
+    ensureHeroFinaleFrame();
+    return;
+  }
   if (state.entrySeeded) return;
   state.entrySeeded = true;
 
   const list = [];
   const seen = new Set();
-  for (let i = 0; i <= 6; i += 1) {
+  pushWantedBgOnly(list, seen, BG_FRAME_COUNT - 1);
+  for (let i = 0; i < STARTER_BUFFER_PAIRS; i += 1) {
     pushWantedPair(list, seen, i);
   }
-  pushWantedPair(list, seen, BG_FRAME_COUNT - 1);
+  if (!getLoaderConfig().skipGlobalSpine) {
+    for (let i = STARTER_BUFFER_PAIRS; i < BG_FRAME_COUNT - 1; i += 1) {
+      pushWantedPair(list, seen, i);
+    }
+  }
 
   state.wantedOrder = list;
   pumpQueues();
+}
 
-  if (getLoaderConfig().skipGlobalSpine) {
-    return;
+export function isHeroFramePairReady(logicalIdx, needChar = true) {
+  if (!isSlotReady("bg", logicalIdx)) return false;
+  if (needChar && !isSlotReady("char", logicalIdx)) return false;
+  return true;
+}
+
+export function isHeroFramePairSettledOrErrored(logicalIdx, needChar = true) {
+  if (!isSlotSettled("bg", logicalIdx)) return false;
+  if (needChar && !isSlotSettled("char", logicalIdx)) return false;
+  return true;
+}
+
+export function isHeroBufferRangeReady(fromIdx, lookahead = 2, needChar = true) {
+  const end = Math.min(CHAR_FRAME_COUNT - 1, fromIdx + lookahead);
+  for (let i = fromIdx; i <= end; i += 1) {
+    if (!isHeroFramePairSettledOrErrored(i, needChar)) return false;
   }
-
-  const scheduleSpine = () => {
-    if (state.warmStarted || getLoaderConfig().skipGlobalSpine) return;
-    const spineList = [];
-    const spineSeen = new Set();
-    for (let i = 0; i <= 8; i += 1) {
-      pushWantedPair(spineList, spineSeen, i);
-    }
-    appendGlobalKeyframeSpine(spineList, spineSeen);
-    state.wantedOrder = spineList;
-    pumpQueues();
-  };
-
-  if (typeof window !== "undefined") {
-    if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(scheduleSpine, { timeout: 2400 });
-    } else {
-      window.setTimeout(scheduleSpine, 1200);
-    }
-  }
+  return true;
 }
 
 function getReadySlot(kind, logicalIdx) {
@@ -522,8 +920,8 @@ function getReadySlot(kind, logicalIdx) {
 /**
  * Resolve single-frame draw sources with strict bg/char synchronization and monotonic flow:
  * - Both layers ALWAYS come from the exact same logical frame index so Doom never doubles/desyncs.
- * - While scrolling forward (or backward), scan ONLY between targetIdx and lastDrawnIdx so frames
- *   never jump backwards when scrolling forward or overshoot ahead of the user's scroll position.
+ * - While playing forward (or backward), scan ONLY between targetIdx and lastDrawnIdx so frames
+ *   never jump backwards when advancing or overshoot ahead of the playhead.
  */
 export function getSynchronizedHeroFrames(targetIdx, lastDrawnIdx = -1, scrollDir = 1, needChar = true) {
   const clampedTarget = clampCharIdx(targetIdx);
@@ -555,7 +953,7 @@ export function getSynchronizedHeroFrames(targetIdx, lastDrawnIdx = -1, scrollDi
     }
   }
 
-  // Initial paint or direct scrollbar teleport before intermediate frames exist:
+  // Initial paint or fallback before intermediate frames exist:
   // search outward for closest synchronized pair
   for (let d = 1; d < CHAR_FRAME_COUNT; d += 1) {
     if (clampedTarget - d >= 0) {
@@ -575,6 +973,9 @@ export function getHeroBgOnlyFrame(idx) {
   const clamped = clampBgIdx(idx);
   const direct = getReadySlot("bg", clamped);
   if (direct) return { source: direct, resolvedIdx: canonicalBgIdx(clamped), exact: true };
+  if (state.mobileIntroMode) {
+    return { source: null, resolvedIdx: -1, exact: false };
+  }
   for (let d = 1; d <= 24; d += 1) {
     if (clamped - d >= 0) {
       const s = getReadySlot("bg", clamped - d);

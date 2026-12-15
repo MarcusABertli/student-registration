@@ -97,6 +97,7 @@ export default function HudEventCard({
             src={resolvedSrc}
             alt={displayName}
             loading="lazy"
+            decoding="async"
             draggable={false}
             className="cogni-card-img"
           />

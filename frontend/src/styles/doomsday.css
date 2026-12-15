@@ -286,16 +286,25 @@
 
 .doom-scroll-cue {
   position: absolute;
-  bottom: clamp(1.4rem, 4vh, 2.6rem);
+  bottom: clamp(1rem, 3.2vh, 2rem);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 6;
-  display: flex;
+  z-index: 8;
+  display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.65rem;
-  pointer-events: none;
-  color: var(--doom-silver);
+  gap: 0.45rem;
+  padding: 0.35rem 0.75rem;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: var(--doom-mint);
+  transition: opacity 0.35s ease, transform 0.25s ease, color 0.25s ease;
+}
+
+.doom-scroll-cue:hover {
+  color: #ffffff;
+  transform: translateX(-50%) translateY(2px);
 }
 
 .doom-scroll-cue-label {
@@ -1008,7 +1017,6 @@ html[data-crz-wave="ready"] [data-wave-text] *::selection {
 html[data-vb27-cinematic="1"] .vb27-chrome-hidden {
   opacity: 0 !important;
   pointer-events: none !important;
-  visibility: hidden !important;
 }
 
 

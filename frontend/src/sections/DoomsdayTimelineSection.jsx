@@ -48,6 +48,8 @@ export default function DoomsdayTimelineSection() {
           src="/images/fest/Vibranza 2K27_ Dark.webp"
           alt=""
           aria-hidden="true"
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover"
         />
       </div>

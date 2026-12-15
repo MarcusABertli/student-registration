@@ -52,10 +52,98 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-// Site Config & Visibility
-export async function getSiteConfigAndVisibility() {
-  const response = await apiClient.get("/visibility/");
-  return response.data;
+const VISIBILITY_CACHE_KEY = "vb27_visibility_cache_v1";
+const VISIBILITY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
+const VISIBILITY_BG_STALE_MS = 15 * 1000; // background refresh if cached entry is >15s old
+
+let visibilityMemCache = null;
+let visibilityInFlight = null;
+
+function readVisibilityCache() {
+  if (visibilityMemCache && visibilityMemCache.data) {
+    return visibilityMemCache;
+  }
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(VISIBILITY_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.data && Number.isFinite(parsed.fetchedAt)) {
+      visibilityMemCache = parsed;
+      return parsed;
+    }
+  } catch {
+    // Ignore storage parse errors
+  }
+  return null;
+}
+
+function writeVisibilityCache(data) {
+  const entry = { data, fetchedAt: Date.now() };
+  visibilityMemCache = entry;
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.setItem(VISIBILITY_CACHE_KEY, JSON.stringify(entry));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return entry;
+}
+
+export function getCachedVisibilitySnapshot() {
+  const cached = readVisibilityCache();
+  if (!cached) return null;
+  if (Date.now() - cached.fetchedAt >= VISIBILITY_CACHE_TTL_MS) return null;
+  return cached.data;
+}
+
+export function invalidateVisibilityCache() {
+  visibilityMemCache = null;
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.removeItem(VISIBILITY_CACHE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
+function fetchVisibilityFromNetwork() {
+  if (!visibilityInFlight) {
+    visibilityInFlight = apiClient
+      .get("/visibility/")
+      .then((response) => {
+        writeVisibilityCache(response.data);
+        return response.data;
+      })
+      .finally(() => {
+        visibilityInFlight = null;
+      });
+  }
+  return visibilityInFlight;
+}
+
+// Site Config & Visibility (in-memory + sessionStorage TTL cache with background refresh)
+export async function getSiteConfigAndVisibility(options = {}) {
+  const { forceRefresh = false, onBackgroundUpdate } = options;
+  if (!forceRefresh) {
+    const cached = readVisibilityCache();
+    if (cached) {
+      const age = Date.now() - cached.fetchedAt;
+      if (age < VISIBILITY_CACHE_TTL_MS) {
+        if (age >= VISIBILITY_BG_STALE_MS) {
+          fetchVisibilityFromNetwork()
+            .then((fresh) => {
+              onBackgroundUpdate?.(fresh);
+            })
+            .catch(() => {});
+        }
+        return cached.data;
+      }
+    }
+  }
+  return fetchVisibilityFromNetwork();
 }
 
 // Participant & Staff Auth

@@ -48,14 +48,81 @@ export function subscribeBgWaveOcclusion(listener) {
   };
 }
 
+let smoothScrollPausedCount = 0;
+const scrollLocks = new Set();
+let blockScrollListenersAttached = false;
+
+const preventScrollEvent = (e) => {
+  if (scrollLocks.size > 0) {
+    e.preventDefault();
+  }
+};
+
+function syncScrollLocks() {
+  if (typeof document === "undefined") return;
+  const locked = scrollLocks.size > 0;
+  if (locked) {
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    if (!blockScrollListenersAttached) {
+      blockScrollListenersAttached = true;
+      window.addEventListener("wheel", preventScrollEvent, { passive: false });
+      window.addEventListener("touchmove", preventScrollEvent, { passive: false });
+    }
+    if (lenisInstance) {
+      lenisInstance.stop();
+    }
+  } else {
+    document.documentElement.style.overflow = "";
+    document.body.style.overflow = "";
+    if (blockScrollListenersAttached) {
+      blockScrollListenersAttached = false;
+      window.removeEventListener("wheel", preventScrollEvent);
+      window.removeEventListener("touchmove", preventScrollEvent);
+    }
+    if (lenisInstance && smoothScrollPausedCount === 0) {
+      lenisInstance.resize();
+      lenisInstance.start();
+    }
+    ScrollTrigger.refresh();
+    requestAnimationFrame(() => {
+      if (scrollLocks.size === 0 && smoothScrollPausedCount === 0) {
+        lenisInstance?.resize();
+        lenisInstance?.start();
+        ScrollTrigger.refresh();
+      }
+    });
+  }
+}
+
+export function lockScroll(sourceKey) {
+  if (!sourceKey) return;
+  scrollLocks.add(sourceKey);
+  syncScrollLocks();
+}
+
+export function unlockScroll(sourceKey) {
+  if (!sourceKey) return;
+  if (!scrollLocks.has(sourceKey)) return;
+  scrollLocks.delete(sourceKey);
+  syncScrollLocks();
+}
+
+export function isScrollLocked() {
+  return scrollLocks.size > 0 || smoothScrollPausedCount > 0;
+}
+
 export function pauseSmoothScroll() {
+  smoothScrollPausedCount += 1;
   if (lenisInstance) {
     lenisInstance.stop();
   }
 }
 
 export function resumeSmoothScroll() {
-  if (lenisInstance) {
+  smoothScrollPausedCount = Math.max(0, smoothScrollPausedCount - 1);
+  if (lenisInstance && smoothScrollPausedCount === 0 && scrollLocks.size === 0) {
+    lenisInstance.resize();
     lenisInstance.start();
   }
 }
@@ -223,6 +290,9 @@ export function initSmoothWheelScroll() {
   });
 
   lenisInstance = lenis;
+  if (scrollLocks.size > 0 || smoothScrollPausedCount > 0) {
+    lenis.stop();
+  }
 
   let inLenisRaf = false;
   let lenisScrolledInRaf = false;

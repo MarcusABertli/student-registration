@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
-import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import DigitalTicket from "../components/DigitalTicket";
 import { getTicketById } from "../api/client";
@@ -38,8 +37,6 @@ export default function TicketPage() {
 
   return (
     <div className="relative min-h-screen bg-transparent text-[#eafff6]">
-      <Navbar />
-
       <main className="relative z-[2] mx-auto max-w-4xl px-4 pt-28 pb-20 sm:px-6">
         <Link
           to="/"

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Hexagon, Loader2, Search, Sparkles, X } from "lucide-react";
-import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import HudEventCard from "../components/HudEventCard";
 import EventModal from "../components/EventModal";
@@ -282,7 +281,7 @@ function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
 
   return (
     <section className="mx-auto mb-14 max-w-[1440px] px-4 sm:px-[5vw]">
-      {/* Cognizance 2027 Section Header Row */}
+      {/* Section Header Row */}
       <div className="mb-6 flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#00ff9c]/60 bg-[#041810] text-[#00ff9c] shadow-[0_0_16px_rgba(0,255,156,0.2)]">
@@ -303,11 +302,7 @@ function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
         <div className="hidden h-[1px] flex-1 bg-gradient-to-r from-[#00ff9c]/45 via-[#00ff9c]/15 to-transparent sm:block" />
 
         <div className="ml-auto flex items-center gap-2">
-          {isOverflowing && (
-            <span className="mr-2 hidden rounded-[2px] border border-[#00ff9c]/30 bg-[#00ff9c]/10 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.18em] text-[#9dffd6] uppercase sm:inline">
-              HOLD &amp; SPIN WHEEL
-            </span>
-          )}
+          
           <span className="mr-2 hidden font-mono text-[10px] tracking-[0.22em] text-[#9dffd6]/70 uppercase md:inline">
             {events.length} {events.length === 1 ? "EVENT" : "EVENTS"}
           </span>
@@ -519,8 +514,6 @@ export default function EventsPage() {
 
   return (
     <div className="relative min-h-screen bg-transparent text-[#eafff6]">
-      <Navbar />
-
       <main className="relative z-[2] pt-28 pb-16">
         <div className="mb-8 px-4 text-center">
           <p className="font-mono text-xs font-bold tracking-[0.28em] text-[#00ff9c] uppercase">

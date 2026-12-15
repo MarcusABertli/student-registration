@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Loader2, LogIn, ShieldCheck } from "lucide-react";
-import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { staffLogin } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -45,8 +44,6 @@ export default function LoginPage() {
 
   return (
     <div className="relative min-h-screen bg-transparent text-[#eafff6]">
-      <Navbar />
-
       <main className="relative z-[2] mx-auto flex min-h-[82vh] max-w-md flex-col justify-center px-4 pt-28 pb-16">
         <div className="rounded-[4px] border border-[#00ff9c]/40 bg-[#030f0a] p-6 shadow-[0_0_50px_rgba(0,255,156,0.16)] sm:p-8">
           <div className="mb-6 text-center">
