@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Hexagon, Loader2, Search, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Hexagon, Loader2, Sparkles } from "lucide-react";
+import gsap from "gsap";
 import Footer from "../components/Footer";
 import HudEventCard from "../components/HudEventCard";
+import ShowcaseFlairButton from "../components/ShowcaseFlairButton";
 import EventModal from "../components/EventModal";
 import LiveMusicalSection from "../sections/LiveMusicalSection";
 import { useEventsData } from "../hooks/useEventsData";
@@ -13,7 +15,16 @@ import {
   groupOfficialEvents,
 } from "../data/eventsData";
 import { FEST_CONFIG } from "../utils/festConfig";
-import { triggerWheelHaptic } from "../utils/haptics";
+import { prefersReducedMotion } from "../utils/animations";
+
+const mod = (n, m) => ((n % m) + m) % m;
+
+function shortestCircularDelta(fromPos, toIndex, length) {
+  if (!length) return 0;
+  let d = mod(toIndex - mod(fromPos, length), length);
+  if (d > length / 2) d -= length;
+  return d;
+}
 
 const TABS = [
   { key: "all", label: "All Tracks" },
@@ -49,11 +60,305 @@ const TRACK_TO_TAB = {
   live_musical: "live_musical",
 };
 
+function MobileEventShowcase({ events, onSelect, onActiveIndexChange }) {
+  const reduced = prefersReducedMotion();
+  const { getEventHeroImage } = useEventHeroMedia();
+  const viewportRef = useRef(null);
+  const slotRefs = useRef([]);
+  const wheelPosRef = useRef(0);
+  const activeIdxRef = useRef(0);
+  const tweenRef = useRef(null);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const dragRef = useRef({
+    active: false,
+    pointerId: null,
+    lastX: 0,
+    totalMove: 0,
+    downIdx: null,
+    isTouch: false,
+  });
+
+  const count = events.length;
+
+  const renderMobileSlots = useCallback(
+    (pos) => {
+      const viewport = viewportRef.current;
+      if (!viewport || !count) return;
+      const vw = viewport.clientWidth || window.innerWidth;
+      if (!vw) return;
+
+      const cardW = 256;
+      const stepPx = 155;
+      const centerX = (vw - cardW) * 0.5;
+      const nextIdx = mod(Math.round(pos), count);
+
+      if (nextIdx !== activeIdxRef.current) {
+        activeIdxRef.current = nextIdx;
+        setActiveIdx(nextIdx);
+        onActiveIndexChange?.(nextIdx);
+      }
+
+      for (let i = 0; i < count; i += 1) {
+        const el = slotRefs.current[i];
+        if (!el) continue;
+
+        let delta = count === 1 ? 0 : mod(i - pos, count);
+        if (count > 1 && delta > count / 2) delta -= count;
+
+        const absD = Math.abs(delta);
+        const x = centerX + delta * stepPx;
+        const y = delta === 0 ? -4 : Math.min(20, absD * 5);
+        const z = -absD * 34;
+        const rotateY = Math.max(-28, Math.min(28, -delta * 6.5));
+        const scale = Math.max(0.74, 1.06 - absD * 0.075);
+
+        let opacity = 1;
+        if (absD > 0.92) {
+          opacity = 0;
+        } else if (absD > 0.12) {
+          opacity = Math.max(0, 1 - (absD - 0.12) / 0.8);
+        }
+
+        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+        el.style.zIndex = String(Math.max(1, 80 - Math.round(absD * 6)));
+        el.style.opacity = opacity.toFixed(3);
+        el.style.pointerEvents = opacity > 0.2 ? "auto" : "none";
+      }
+    },
+    [count, onActiveIndexChange]
+  );
+
+  const spinToIndex = useCallback(
+    (targetIdx) => {
+      if (!count) return;
+      tweenRef.current?.kill();
+      const delta = shortestCircularDelta(wheelPosRef.current, targetIdx, count);
+      const start = wheelPosRef.current;
+      const proxy = { pos: start };
+
+      if (reduced || count === 1) {
+        wheelPosRef.current = mod(targetIdx, count);
+        renderMobileSlots(wheelPosRef.current);
+        return;
+      }
+
+      tweenRef.current = gsap.to(proxy, {
+        pos: start + delta,
+        duration: 0.42,
+        ease: "power3.out",
+        onUpdate: () => {
+          wheelPosRef.current = mod(proxy.pos, count);
+          renderMobileSlots(wheelPosRef.current);
+        },
+        onComplete: () => {
+          wheelPosRef.current = mod(targetIdx, count);
+          renderMobileSlots(wheelPosRef.current);
+          dragRef.current.isTouch = false;
+        },
+      });
+    },
+    [count, reduced, renderMobileSlots]
+  );
+
+  useEffect(() => {
+    tweenRef.current?.kill();
+    wheelPosRef.current = 0;
+    activeIdxRef.current = 0;
+    setActiveIdx(0);
+    onActiveIndexChange?.(0);
+    renderMobileSlots(0);
+  }, [events, renderMobileSlots, onActiveIndexChange]);
+
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return undefined;
+    const sync = () => renderMobileSlots(wheelPosRef.current);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", sync, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", sync);
+      tweenRef.current?.kill();
+    };
+  }, [renderMobileSlots]);
+
+  if (!count) return null;
+
+  const stepCard = (delta) => {
+    if (count <= 1) return;
+    spinToIndex(mod(Math.round(wheelPosRef.current) + delta, count));
+  };
+
+  const onPointerDown = (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.target.closest(".gsap-stroke-btn")) return;
+
+    const slotEl = e.target.closest("[data-mobile-slot]");
+    dragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      lastX: e.clientX,
+      totalMove: 0,
+      downIdx: slotEl ? Number(slotEl.dataset.mobileSlot) : null,
+      isTouch: e.pointerType !== "mouse",
+    };
+    tweenRef.current?.kill();
+    setIsDragging(true);
+    try {
+      viewportRef.current?.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events
+    }
+  };
+
+  const onPointerMove = (e) => {
+    const drag = dragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId || count <= 1) return;
+    const dx = e.clientX - drag.lastX;
+    drag.lastX = e.clientX;
+    drag.totalMove += Math.abs(dx);
+    wheelPosRef.current = mod(wheelPosRef.current + -dx / 155, count);
+    renderMobileSlots(wheelPosRef.current);
+  };
+
+  const finishDrag = (e, cancelled = false) => {
+    const drag = dragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+    drag.active = false;
+    setIsDragging(false);
+    try {
+      if (viewportRef.current?.hasPointerCapture(e.pointerId)) {
+        viewportRef.current.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
+    if (cancelled) {
+      spinToIndex(mod(Math.round(wheelPosRef.current), count));
+      return;
+    }
+    if (drag.totalMove < 8) {
+      const target = drag.downIdx !== null ? drag.downIdx : mod(Math.round(wheelPosRef.current), count);
+      if (target === mod(activeIdx, count)) {
+        onSelect?.(events[target]);
+      } else {
+        spinToIndex(target);
+      }
+      return;
+    }
+    spinToIndex(mod(Math.round(wheelPosRef.current), count));
+  };
+
+  const safeActiveIdx = mod(activeIdx, count);
+
+  return (
+    <div className="md:hidden">
+      <div
+        ref={viewportRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={(e) => finishDrag(e, false)}
+        onPointerCancel={(e) => finishDrag(e, true)}
+        className={`event-wheel-viewport w-full ${isDragging ? "is-dragging" : ""}`}
+        aria-roledescription="carousel"
+        aria-label="Events mobile showcase"
+      >
+        {events.map((ev, idx) => {
+          const isCurrent = idx === safeActiveIdx;
+          const cardTitle = ev.title || ev.event_name || "VIBRANZA EVENT";
+          const imgSrc = ev.posterSrc || getEventHeroImage(ev, idx);
+          return (
+            <div
+              key={`${ev.day}-${ev.event_name}-${ev.id}-m`}
+              ref={(el) => {
+                slotRefs.current[idx] = el;
+              }}
+              data-mobile-slot={idx}
+              className="event-wheel-slot"
+            >
+              <div
+                role="button"
+                tabIndex={isCurrent ? 0 : -1}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    if (isCurrent) onSelect?.(ev);
+                    else spinToIndex(idx);
+                  } else if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    stepCard(1);
+                  } else if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    stepCard(-1);
+                  }
+                }}
+                aria-label={`${cardTitle} — Tap card to know more`}
+                className={`event-polygon-card ${isCurrent ? "active" : ""}`}
+              >
+                <div className="card-image-wrapper">
+                  {imgSrc ? (
+                    <img src={imgSrc} alt={cardTitle} loading="lazy" decoding="async" draggable={false} />
+                  ) : (
+                    <div className="h-full w-full bg-[#04140e]" />
+                  )}
+                  <div
+                    className={`absolute inset-0 transition-opacity duration-300 ${
+                      isCurrent
+                        ? "bg-gradient-to-t from-[#020a07]/85 via-black/15 to-[#00ff9c]/15"
+                        : "bg-gradient-to-t from-[#020a07] via-black/45 to-[#00ff9c]/10"
+                    }`}
+                  />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#020a07]/95 via-[#020a07]/45 to-transparent p-4 pt-10 text-center">
+                    <span className="block font-['Orbitron',sans-serif] text-base font-extrabold tracking-[0.06em] text-white uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
+                      {cardTitle}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {count > 1 && (
+          <>
+            <div className="pointer-events-none absolute inset-y-0 left-2 z-[90] flex items-center">
+              <div className="pointer-events-auto">
+                <ShowcaseFlairButton
+                  direction="prev"
+                  label="Previous event"
+                  onClick={() => stepCard(-1)}
+                />
+              </div>
+            </div>
+            <div className="pointer-events-none absolute inset-y-0 right-2 z-[90] flex items-center">
+              <div className="pointer-events-auto">
+                <ShowcaseFlairButton
+                  direction="next"
+                  label="Next event"
+                  onClick={() => stepCard(1)}
+                />
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      <p className="mt-1 text-center font-sans text-xs tracking-wide text-[#aebbb5]">
+        Tap card to know more
+      </p>
+    </div>
+  );
+}
+
 function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
   const rowRef = useRef(null);
   const cardRefs = useRef([]);
   const [isOverflowing, setIsOverflowing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [mobileIdx, setMobileIdx] = useState(0);
 
   const dragRef = useRef({
     active: false,
@@ -66,26 +371,13 @@ function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
     suppressClick: false,
   });
   const spinRafRef = useRef(0);
-  const lastHapticCardIdxRef = useRef(-1);
 
-  // Subtle 3D wheel taper & mobile haptic slot tick as cards spin through frame
+  // Subtle 3D wheel taper as cards spin through frame
   const updateWheelCardTransforms = () => {
     const el = rowRef.current;
     if (!el) return;
     const vw = el.clientWidth;
     const overflowing = el.scrollWidth > vw + 8;
-    if (overflowing) {
-      const approxStep = el.clientWidth < 640 ? 298 : 318;
-      const slotIdx = Math.round(el.scrollLeft / approxStep);
-      if (
-        lastHapticCardIdxRef.current !== -1 &&
-        slotIdx !== lastHapticCardIdxRef.current &&
-        (dragRef.current.active || spinRafRef.current || dragRef.current.isTouch)
-      ) {
-        triggerWheelHaptic("tick");
-      }
-      lastHapticCardIdxRef.current = slotIdx;
-    }
     if (!overflowing) {
       cardRefs.current.forEach((card) => {
         if (card) card.style.transform = "";
@@ -184,7 +476,6 @@ function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
 
   const scrollRow = (dir) => {
     stopCoast();
-    triggerWheelHaptic("tick");
     const el = rowRef.current;
     if (!el) return;
     const step = Math.max(300, Math.min(640, el.clientWidth * 0.72));
@@ -302,7 +593,9 @@ function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
         <div className="hidden h-[1px] flex-1 bg-gradient-to-r from-[#00ff9c]/45 via-[#00ff9c]/15 to-transparent sm:block" />
 
         <div className="ml-auto flex items-center gap-2">
-          
+          <span className="font-mono text-xs tracking-[0.22em] text-[#9dffd6]/80 md:hidden">
+            {String(mobileIdx + 1).padStart(2, "0")} / {String(events.length).padStart(2, "0")}
+          </span>
           <span className="mr-2 hidden font-mono text-[10px] tracking-[0.22em] text-[#9dffd6]/70 uppercase md:inline">
             {events.length} {events.length === 1 ? "EVENT" : "EVENTS"}
           </span>
@@ -310,7 +603,7 @@ function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
             type="button"
             aria-label={`Scroll ${title} left`}
             onClick={() => scrollRow(-1)}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#00ff9c]/45 bg-[#03120c]/90 text-[#00ff9c] transition hover:border-[#fac738] hover:bg-[#fac738] hover:text-[#02120b]"
+            className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#00ff9c]/45 bg-[#03120c]/90 text-[#00ff9c] transition hover:border-[#fac738] hover:bg-[#fac738] hover:text-[#02120b] md:flex"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -318,14 +611,21 @@ function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
             type="button"
             aria-label={`Scroll ${title} right`}
             onClick={() => scrollRow(1)}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#00ff9c]/45 bg-[#03120c]/90 text-[#00ff9c] transition hover:border-[#fac738] hover:bg-[#fac738] hover:text-[#02120b]"
+            className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#00ff9c]/45 bg-[#03120c]/90 text-[#00ff9c] transition hover:border-[#fac738] hover:bg-[#fac738] hover:text-[#02120b] md:flex"
           >
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Horizontal Spinning Wheel Track (activates inertial sideways drag-spin when cards extend beyond frame) */}
+      {/* Mobile View: Single Centered Polygon Card Showcase (matches Home EventsShowcase) */}
+      <MobileEventShowcase
+        events={events}
+        onSelect={onSelect}
+        onActiveIndexChange={setMobileIdx}
+      />
+
+      {/* Desktop View: Horizontal Spinning Wheel Track (unchanged) */}
       <div
         ref={rowRef}
         onScroll={updateWheelCardTransforms}
@@ -342,7 +642,7 @@ function CategoryCarouselRow({ title, subtitle, events, onSelect }) {
             e.preventDefault();
           }
         }}
-        className={`no-scrollbar flex gap-5 overflow-x-auto pb-4 select-none ${
+        className={`no-scrollbar hidden gap-5 overflow-x-auto pb-4 select-none md:flex ${
           isOverflowing
             ? isDragging
               ? "cursor-grabbing"
@@ -372,8 +672,6 @@ export default function EventsPage() {
   const { events, loading, error } = useEventsData();
   const { photos } = useEventHeroMedia();
   const [activeEvent, setActiveEvent] = useState(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("ALL");
 
   const rawParam = track || searchParams.get("group") || searchParams.get("day") || "all";
   const initialTab = TRACK_TO_TAB[rawParam.toLowerCase()] || "all";
@@ -382,7 +680,6 @@ export default function EventsPage() {
   useEffect(() => {
     const param = track || searchParams.get("group") || searchParams.get("day") || "all";
     setSelectedTab(TRACK_TO_TAB[param.toLowerCase()] || "all");
-    setCategoryFilter("ALL");
   }, [track, searchParams]);
 
   useEffect(() => {
@@ -401,7 +698,6 @@ export default function EventsPage() {
 
   const handleTabChange = (key) => {
     setSelectedTab(key);
-    setCategoryFilter("ALL");
     if (key === "all") {
       setSearchParams({});
     } else {
@@ -409,50 +705,7 @@ export default function EventsPage() {
     }
   };
 
-  const normalizedCategory = (ev) =>
-    String(ev?.category || "COMPETITION")
-      .toUpperCase()
-      .trim();
-
-  const applySubFilters = (list) => {
-    const q = searchQuery.trim().toLowerCase();
-    return list.filter((ev) => {
-      if (categoryFilter !== "ALL" && normalizedCategory(ev) !== categoryFilter) {
-        return false;
-      }
-      if (!q) return true;
-      const haystack = [
-        ev.title,
-        ev.event_name,
-        ev.subtitle,
-        ev.description,
-        ev.category,
-        ev.venue,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(q);
-    });
-  };
-
   const grouped = useMemo(() => groupOfficialEvents(events), [events]);
-
-  const availableCategories = useMemo(() => {
-    const basePool =
-      selectedTab === "day1"
-        ? [...grouped.interSchool, ...grouped.otherCompetitions, ...grouped.creativeCompetitions]
-        : selectedTab === "day2"
-          ? [...grouped.interCollegiate, ...grouped.otherCompetitions, ...grouped.creativeCompetitions]
-          : selectedTab === "other_competitions"
-            ? grouped.otherCompetitions
-            : selectedTab === "creative_competitions"
-              ? grouped.creativeCompetitions
-              : events;
-
-    const set = new Set(basePool.map(normalizedCategory).filter(Boolean));
-    return ["ALL", ...Array.from(set)];
-  }, [events, grouped, selectedTab]);
 
   const activeSections = useMemo(() => {
     const sections = [
@@ -460,25 +713,25 @@ export default function EventsPage() {
         key: "inter_school",
         title: PROGRAM_SECTIONS.inter_school.heading,
         subtitle: PROGRAM_SECTIONS.inter_school.badge,
-        items: applySubFilters(grouped.interSchool),
+        items: grouped.interSchool,
       },
       {
         key: "inter_collegiate",
         title: PROGRAM_SECTIONS.inter_collegiate.heading,
         subtitle: PROGRAM_SECTIONS.inter_collegiate.badge,
-        items: applySubFilters(grouped.interCollegiate),
+        items: grouped.interCollegiate,
       },
       {
         key: "other_competitions",
         title: PROGRAM_SECTIONS.other_competitions.heading,
         subtitle: PROGRAM_SECTIONS.other_competitions.badge,
-        items: applySubFilters(grouped.otherCompetitions),
+        items: grouped.otherCompetitions,
       },
       {
         key: "creative_competitions",
         title: PROGRAM_SECTIONS.creative_competitions.heading,
         subtitle: PROGRAM_SECTIONS.creative_competitions.badge,
-        items: applySubFilters(grouped.creativeCompetitions),
+        items: grouped.creativeCompetitions,
       },
     ];
 
@@ -489,7 +742,7 @@ export default function EventsPage() {
           key: "day1_common",
           title: "COMMON ARENA · BOTH DAYS",
           subtitle: "OPEN TO ALL PARTICIPANTS • 15–16 JAN 2027",
-          items: applySubFilters([...grouped.otherCompetitions, ...grouped.creativeCompetitions]),
+          items: [...grouped.otherCompetitions, ...grouped.creativeCompetitions],
         },
       ].filter((s) => s.items.length > 0);
     }
@@ -500,22 +753,19 @@ export default function EventsPage() {
           key: "day2_common",
           title: "COMMON ARENA · BOTH DAYS",
           subtitle: "OPEN TO ALL PARTICIPANTS • 15–16 JAN 2027",
-          items: applySubFilters([...grouped.otherCompetitions, ...grouped.creativeCompetitions]),
+          items: [...grouped.otherCompetitions, ...grouped.creativeCompetitions],
         },
       ].filter((s) => s.items.length > 0);
     }
     if (selectedTab === "other_competitions") return [sections[2]].filter((s) => s.items.length > 0);
     if (selectedTab === "creative_competitions") return [sections[3]].filter((s) => s.items.length > 0);
     return sections.filter((s) => s.items.length > 0);
-  }, [grouped, selectedTab, searchQuery, categoryFilter]);
-
-  const showCompetitionFilters =
-    selectedTab !== "fun_zone" && selectedTab !== "live_musical";
+  }, [grouped, selectedTab]);
 
   return (
     <div className="relative min-h-screen bg-transparent text-[#eafff6]">
-      <main className="relative z-[2] pt-28 pb-16">
-        <div className="mb-8 px-4 text-center">
+      <main className="relative z-[2] pt-24 pb-14 md:pt-28 md:pb-16">
+        <div className="mb-5 px-4 text-center md:mb-8">
           <p className="font-mono text-xs font-bold tracking-[0.28em] text-[#00ff9c] uppercase">
             {FEST_CONFIG.collegeShort} • {FEST_CONFIG.tagline}
           </p>
@@ -525,7 +775,7 @@ export default function EventsPage() {
         </div>
 
         {/* Centered Cognizance Underline Category Tabs */}
-        <div className="mb-8 flex flex-wrap justify-center gap-3 border-b border-[#00ff9c]/15 px-4 pb-3 sm:gap-5">
+        <div className="mb-6 flex flex-wrap justify-center gap-3 border-b border-[#00ff9c]/15 px-4 pb-3 sm:gap-5 md:mb-10">
           {TABS.map((tab) => {
             const active = selectedTab === tab.key;
             return (
@@ -544,53 +794,6 @@ export default function EventsPage() {
             );
           })}
         </div>
-
-        {/* Search + Discipline Filter Bar */}
-        {showCompetitionFilters && !loading && (
-          <div className="mx-auto mb-10 flex max-w-[1440px] flex-col gap-4 px-4 sm:px-[5vw] md:flex-row md:items-center md:justify-between">
-            <div className="no-scrollbar flex flex-wrap items-center gap-2">
-              {availableCategories.map((cat) => {
-                const isSelected = categoryFilter === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategoryFilter(cat)}
-                    className={`rounded-[2px] border px-3 py-1 font-mono text-[10px] font-bold tracking-[0.18em] uppercase transition ${
-                      isSelected
-                        ? "border-[#fac738] bg-[#fac738]/15 text-[#fac738]"
-                        : "border-[#00ff9c]/25 bg-[#03100b]/80 text-[#9dffd6]/75 hover:border-[#00ff9c]/65 hover:text-white"
-                    }`}
-                  >
-                    {cat === "ALL" ? "All Categories" : cat}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="relative w-full md:w-72">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#00ff9c]" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search event, game or venue..."
-                aria-label="Search competitions"
-                className="w-full rounded-[3px] border border-[#00ff9c]/30 bg-[#030f0a]/85 py-2 pr-8 pl-9 font-mono text-xs text-white placeholder:text-[#9dffd6]/45 focus:border-[#fac738] focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#9dffd6]/60 hover:text-white"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
 
         {error && (
           <div className="mx-auto mb-8 max-w-4xl px-4">
@@ -624,7 +827,28 @@ export default function EventsPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <MobileEventShowcase
+              events={FUN_ZONE_ACTIVITIES.map((item, idx) => ({
+                id: item.id,
+                event_name: item.name,
+                title: item.name,
+                category: "FUN ZONE",
+                subtitle: "Open Campus Arena · Walk-In Play · Both Days (15–16 Jan 2027)",
+                description:
+                  "Open Campus Arena · Walk-In Play on Both Days (15–16 Jan 2027). No pre-registration required!",
+                prize_pool: "Campus Rewards",
+                venue: "Christ College Open Arena",
+                day: 0,
+                registration_mode: "NONE",
+                no_registration_message:
+                  "Walk-In Fun Zone activity — open for on-spot play on both fest days (15–16 Jan 2027).",
+                isOfflineFallback: true,
+                posterSrc: item.poster || (photos.length ? photos[idx % photos.length] : ""),
+              }))}
+              onSelect={setActiveEvent}
+            />
+
+            <div className="hidden gap-6 md:grid md:grid-cols-2 lg:grid-cols-4">
               {FUN_ZONE_ACTIVITIES.map((item, idx) => (
                 <HudEventCard
                   key={item.id}
@@ -653,21 +877,11 @@ export default function EventsPage() {
           <div className="mx-auto max-w-xl px-4 text-center">
             <div className="cogni-card-wrapper is-yellow-pop-frame !h-auto p-10">
               <h2 className="font-display text-xl font-bold tracking-wider text-[#fac738] uppercase">
-                No Matching Competitions
+                No Events Available
               </h2>
               <p className="mt-2 font-mono text-xs text-[#b8ccc3]">
-                Try clearing your category filter or search term to see all VIBRANZA 2027 events.
+                Switch tracks above to browse other VIBRANZA 2027 events.
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setCategoryFilter("ALL");
-                  setSearchQuery("");
-                }}
-                className="mt-5 doom-cta px-6 py-2.5 text-xs"
-              >
-                Reset Filters
-              </button>
             </div>
           </div>
         ) : (

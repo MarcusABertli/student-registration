@@ -186,7 +186,7 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
               ref={(el) => {
                 panelRefs.current[i] = el;
               }}
-              className="doom-story-panel will-change-transform"
+              className="doom-story-panel"
               style={
                 reduced
                   ? undefined
@@ -194,6 +194,7 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
                       position: "absolute",
                       inset: 0,
                       zIndex: i + 1,
+                      willChange: isNear ? "transform" : "auto",
                       transform: i === 0 ? "translate3d(0, 0%, 0)" : "translate3d(0, 100%, 0)",
                     }
               }

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { prefersReducedMotion } from "../utils/animations";
-import { triggerWheelHaptic } from "../utils/haptics";
 
 const mod = (n, m) => ((n % m) + m) % m;
 
@@ -173,9 +172,6 @@ export default function CommitteesPolygonWheel({
         setSafeSlotState(nearestSlot);
         const itemIdx = loopSlots[nearestSlot]?.itemIdx ?? 0;
         onActiveChangeRef.current?.(itemIdx);
-        if (dragRef.current.isTouch && (dragRef.current.active || spinningCoastRef.current)) {
-          triggerWheelHaptic("tick");
-        }
       }
 
       for (let i = 0; i < slotCount; i += 1) {
@@ -247,10 +243,7 @@ export default function CommitteesPolygonWheel({
         onComplete: () => {
           wheelPosRef.current = mod(targetSlot, slotCount);
           renderWheelSlots(wheelPosRef.current);
-          if (dragRef.current.isTouch) {
-            triggerWheelHaptic("settle");
-            dragRef.current.isTouch = false;
-          }
+          dragRef.current.isTouch = false;
         },
       });
     },
@@ -338,7 +331,6 @@ export default function CommitteesPolygonWheel({
 
   const stepSideways = (delta) => {
     if (!slotCount) return;
-    triggerWheelHaptic("tick");
     const base = Math.round(wheelPosRef.current);
     spinToSlot(mod(base + delta, slotCount));
   };
@@ -482,7 +474,7 @@ export default function CommitteesPolygonWheel({
               className={`committee-polygon-card ${isActive ? "active" : ""} ${
                 isHovered ? "is-hovered" : ""
               }`}
-              aria-label={`Committee ${item.no}: ${item.committee} — ${item.faculty}`}
+              aria-label={`${item.committee} — ${item.faculty}`}
             >
               <div className="committee-polygon-inner">
                 <CommitteePortraitStrip
@@ -498,12 +490,6 @@ export default function CommitteesPolygonWheel({
                       : "bg-gradient-to-t from-[#020a07]/95 via-black/45 to-[#00ff9c]/5"
                   }`}
                 />
-
-                <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-1.5">
-                  <span className="rounded-[2px] border border-[#00ff9c]/45 bg-[#020e09]/90 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.2em] text-[#00ff9c]">
-                    {String(item.no).padStart(2, "0")}
-                  </span>
-                </div>
 
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 sm:p-4">
                   <span className="block font-mono text-[9px] font-bold tracking-[0.22em] text-[#9dffd6]/85 uppercase">

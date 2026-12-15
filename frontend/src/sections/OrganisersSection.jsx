@@ -8,7 +8,13 @@ import CommitteesPolygonWheel from "../components/CommitteesPolygonWheel";
 
 gsap.registerPlugin(useGSAP);
 
-function AvatarImage({ photo, alt, initials, className = "text-xl" }) {
+function AvatarImage({
+  photo,
+  alt,
+  initials,
+  className = "text-xl",
+  imgClassName = "h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105",
+}) {
   const [failed, setFailed] = useState(false);
 
   if (!photo || failed) {
@@ -26,7 +32,7 @@ function AvatarImage({ photo, alt, initials, className = "text-xl" }) {
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+      className={imgClassName}
     />
   );
 }
@@ -148,32 +154,34 @@ export default function OrganisersSection() {
         </div>
 
         <div className="mx-auto grid max-w-2xl gap-4 px-5 sm:grid-cols-2">
-          {PATRONS_AND_OVERALL.map((person, idx) => (
+          {PATRONS_AND_OVERALL.map((person) => (
             <div
               key={person.id}
-              className="lenis-patron-card group flex flex-col justify-between p-6"
+              className="lenis-patron-card group relative flex aspect-square min-h-[280px] flex-col justify-end overflow-hidden p-5"
             >
-              <div className="flex items-start justify-between gap-3">
-                <span className="font-['Anton',sans-serif] text-5xl leading-none text-[#00ff9c]">
-                  {String(idx + 1).padStart(2, "0")}
-                </span>
-                <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-[#00ff9c]/70 bg-[#04140f]">
-                  <AvatarImage
-                    photo={person.photo}
-                    alt={person.name}
-                    initials={person.initials}
-                    className="text-lg"
-                  />
-                </div>
+              <div className="pointer-events-none absolute inset-0 bg-[#04140f]">
+                <AvatarImage
+                  photo={person.photo}
+                  alt={person.name}
+                  initials={person.initials}
+                  className="flex h-full w-full items-center justify-center text-5xl"
+                  imgClassName="h-full w-full scale-[1.06] object-cover object-[50%_15%] transition-transform duration-500 group-hover:scale-[1.12]"
+                />
+                <div
+                  className="absolute inset-0 bg-gradient-to-t from-[#020a07] via-[#020a07]/45 to-transparent"
+                  aria-hidden="true"
+                />
               </div>
-              <div className="mt-8">
+              <div className="relative z-[1] mt-auto pt-8">
                 <span className="block font-mono text-[10px] font-bold tracking-[0.22em] text-[#9dffd6] uppercase">
                   {person.role}
                 </span>
-                <h3 className="mt-1 font-['Anton',sans-serif] text-2xl leading-tight tracking-[0.03em] text-[#eafff6] uppercase">
+                <h3 className="mt-1 font-['Anton',sans-serif] text-2xl leading-tight tracking-[0.03em] text-[#eafff6] uppercase drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
                   {person.name}
                 </h3>
-                <p className="mt-1 text-xs text-[#aebbb5]">{person.subtitle}</p>
+                <p className="mt-1 text-xs text-[#d6ece2] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+                  {person.subtitle}
+                </p>
               </div>
             </div>
           ))}
@@ -214,7 +222,7 @@ export default function OrganisersSection() {
               </div>
               <div className="min-w-0">
                 <span className="font-mono text-[10px] tracking-[0.22em] text-[#00ff9c] uppercase">
-                  COMMITTEE {String(activeCommittee.no).padStart(2, "0")} // {String(activeCommitteeIdx + 1).padStart(2, "0")} OF {FEST_COMMITTEES.length}
+                  EVENT COMMITTEE // {activeCommittee.roleNote}
                 </span>
                 <h4 className="mt-0.5 font-['Anton',sans-serif] text-xl text-[#eafff6] uppercase">
                   {activeCommittee.committee}
@@ -326,7 +334,7 @@ export default function OrganisersSection() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[10px] font-bold tracking-[0.24em] text-[#00ff9c] uppercase">
-                      COMMITTEE {String(activeCommittee.no).padStart(2, "0")}
+                      EVENT COMMITTEE
                     </span>
                     <span className="text-[10px] text-[#aebbb5]">•</span>
                     <span className="font-mono text-[10px] text-[#9dffd6]/80 uppercase">
@@ -413,7 +421,6 @@ export default function OrganisersSection() {
           >
             {PATRONS_AND_OVERALL.map((person, idx) => {
               const isRevealed = idx < visibleCount;
-              const isPrimary = person.accent === "gold";
               const isHovered = hoveredPatronIdx === idx;
               return (
                 <div
@@ -436,38 +443,30 @@ export default function OrganisersSection() {
                     transition:
                       "opacity 900ms cubic-bezier(0.16, 1, 0.3, 1), transform 1100ms cubic-bezier(0.16, 1, 0.3, 1)",
                   }}
-                  className="lenis-patron-card group absolute flex flex-col justify-between p-5 sm:p-6 will-change-transform"
+                  className="lenis-patron-card group absolute flex flex-col justify-end overflow-hidden p-5 sm:p-6 will-change-transform"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex flex-col items-start gap-2.5">
-                     
-                      <div
-                        className={`relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-[#04140f] shadow-xl sm:h-20 sm:w-20 ${
-                          isPrimary ? "border-[#00ff9c]" : "border-[#9dffd6]/75"
-                        }`}
-                      >
-                        <AvatarImage
-                          photo={person.photo}
-                          alt={person.name}
-                          initials={person.initials}
-                          className="text-lg"
-                        />
-                      </div>
-                    </div>
-
-                    <span className="rounded-[2px] border border-[#00ff9c]/35 bg-[#00ff9c]/10 px-2 py-1 font-mono text-[9px] font-bold tracking-[0.18em] text-[#00ff9c] uppercase">
-                      {person.role}
-                    </span>
+                  <div className="pointer-events-none absolute inset-0 bg-[#04140f]">
+                    <AvatarImage
+                      photo={person.photo}
+                      alt={person.name}
+                      initials={person.initials}
+                      className="flex h-full w-full items-center justify-center text-5xl"
+                      imgClassName="h-full w-full scale-[1.06] object-cover object-[50%_15%] transition-transform duration-500 group-hover:scale-[1.12]"
+                    />
+                    <div
+                      className="absolute inset-0 bg-gradient-to-t from-[#020a07] via-[#020a07]/45 to-transparent"
+                      aria-hidden="true"
+                    />
                   </div>
 
-                  <div>
-                    <span className="block font-mono text-[10px] font-bold tracking-[0.2em] text-[#9dffd6]/85 uppercase">
+                  <div className="relative z-[1] mt-auto">
+                    <span className="block font-mono text-[10px] font-bold tracking-[0.2em] text-[#9dffd6] uppercase drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
                       {person.role}
                     </span>
-                    <h3 className="mt-1 font-['Anton',sans-serif] text-[clamp(1.2rem,1.75vw,1.7rem)] leading-[1.02] tracking-[0.02em] text-[#eafff6] uppercase">
+                    <h3 className="mt-1 font-['Anton',sans-serif] text-[clamp(1.2rem,1.75vw,1.7rem)] leading-[1.02] tracking-[0.02em] text-[#eafff6] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
                       {person.name}
                     </h3>
-                    <p className="mt-1 text-[11px] leading-snug text-[#aebbb5]">
+                    <p className="mt-1 text-[11px] leading-snug text-[#d6ece2] drop-shadow-[0_1px_8px_rgba(0,0,0,0.95)]">
                       {person.subtitle}
                     </p>
                   </div>

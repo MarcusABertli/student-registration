@@ -15,7 +15,6 @@ import {
 import { LIVE_MUSICAL_SHOWCASES } from "../data/eventsData";
 import { FEST_CONFIG } from "../utils/festConfig";
 import { prefersReducedMotion } from "../utils/animations";
-import { triggerWheelHaptic } from "../utils/haptics";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -236,7 +235,6 @@ function MobileNightShowcaseCarousel({ onSelectShow }) {
   const goToSlide = (nextIdx) => {
     const wrapped = (nextIdx + total) % total;
     setActiveIndex(wrapped);
-    triggerWheelHaptic("tick");
     const el = trackRef.current;
     if (!el) return;
     const cards = el.querySelectorAll("[data-night-card]");
@@ -268,7 +266,6 @@ function MobileNightShowcaseCarousel({ onSelectShow }) {
     });
     if (closest !== activeIndex) {
       setActiveIndex(closest);
-      triggerWheelHaptic("tick");
     }
   };
 

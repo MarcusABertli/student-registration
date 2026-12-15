@@ -4,6 +4,7 @@ import { prefersReducedMotion } from "../utils/animations";
 const FRONT_IMAGE = "/images/fest/register-doom.jpg";
 const BACK_IMAGE = "/images/fest/register-ironman.jpg";
 const IMAGE_ASPECT = 16 / 9;
+const TILE_BLEED = 1.25;
 
 function computeGridMetrics(vw, vh) {
   const safeW = Math.max(vw || 1280, 320);
@@ -13,9 +14,8 @@ function computeGridMetrics(vw, vh) {
   const rows = Math.min(11, Math.max(8, Math.round(safeH / targetSize)));
   const tileW = safeW / cols;
   const tileH = safeH / rows;
-  const depth = Math.round(Math.min(tileW, tileH) * 0.42);
 
-  // Compute object-fit: cover dimensions so every cube maps seamlessly across the full frame
+  // Compute object-fit: cover dimensions so every tile maps seamlessly across the full frame
   let coverW = safeW;
   let coverH = safeW / IMAGE_ASPECT;
   if (coverH < safeH) {
@@ -32,7 +32,6 @@ function computeGridMetrics(vw, vh) {
     rows,
     tileW,
     tileH,
-    depth,
     coverW,
     coverH,
     offsetX,
@@ -41,9 +40,7 @@ function computeGridMetrics(vw, vh) {
 }
 
 /**
- * Full-viewport interactive 3D small-cube mosaic background.
- * Cubes lift/hover and slip 180deg from Image 1 (Doom) to Image 2 (Iron Man)
- * cleanly around the moving pointer via direct DOM transforms in RAF.
+ * Full-viewport interactive 3D flip-tile background (zero grid lines at rest, mid-flip, or flipped).
  */
 export default function RegisterCubeMosaicBackground() {
   const reduced = prefersReducedMotion();
@@ -54,7 +51,6 @@ export default function RegisterCubeMosaicBackground() {
   );
 
   const cubeRefs = useRef([]);
-  const wallRefs = useRef([]);
 
   const metrics = useMemo(
     () => computeGridMetrics(viewport.w, viewport.h),
@@ -71,8 +67,8 @@ export default function RegisterCubeMosaicBackground() {
           id: r * metrics.cols + c,
           cx: x + metrics.tileW / 2,
           cy: y + metrics.tileH / 2,
-          bgPosX: `${(metrics.offsetX - x).toFixed(2)}px`,
-          bgPosY: `${(metrics.offsetY - y).toFixed(2)}px`,
+          bgPosX: `${(metrics.offsetX - x + TILE_BLEED).toFixed(2)}px`,
+          bgPosY: `${(metrics.offsetY - y + TILE_BLEED).toFixed(2)}px`,
         });
       }
     }
@@ -96,7 +92,6 @@ export default function RegisterCubeMosaicBackground() {
       tiltY: 0,
       liftZ: 0,
       holdUntil: 0,
-      lastProgress: -1,
     }));
 
     const pointer = { x: -9999, y: -9999, inside: false };
@@ -116,18 +111,17 @@ export default function RegisterCubeMosaicBackground() {
         const dy = cube.cy - py;
         const dist = Math.hypot(dx, dy);
         if (dist <= radius * 0.78) {
-          const proximity = 1 - dist / (radius * 0.78);
-          const stagger = (1 - proximity) * 70;
-          states[i].holdUntil = Math.max(
-            states[i].holdUntil,
-            now + 750 + proximity * 650 + stagger
-          );
+          states[i].holdUntil = Math.max(states[i].holdUntil, now + 1350);
         }
       }
       if (!rafId) {
         prevTime = now;
         rafId = requestAnimationFrame(tick);
       }
+    };
+
+    const onPointerDown = (e) => {
+      triggerWaveAt(e.clientX, e.clientY);
     };
 
     const onPointerMove = (e) => {
@@ -147,7 +141,7 @@ export default function RegisterCubeMosaicBackground() {
     function tick(now) {
       const dt = Math.min(0.05, Math.max(0.008, (now - prevTime) / 1000));
       prevTime = now;
-      const damp = 1 - Math.exp(-dt * 9.5);
+      const damp = 1 - Math.exp(-dt * 15);
       let anyMoving = false;
 
       for (let i = 0; i < cubes.length; i += 1) {
@@ -159,52 +153,47 @@ export default function RegisterCubeMosaicBackground() {
         const isHeld = now < st.holdUntil;
         const targetRotY = isHeld ? 180 : 0;
 
-        let targetLiftZ = isHeld ? 20 : 0;
+        const flipProgress = Math.min(1, Math.max(0, st.rotY / 180));
+        // Gentle flip lift settles cleanly flush at 0/180deg with zero grid gaps
+        let targetLiftZ = Math.sin(flipProgress * Math.PI) * 14;
         let targetRotX = 0;
         let targetTiltY = 0;
 
-        if (pointer.inside) {
+        if (pointer.inside && !isHeld && flipProgress < 0.08) {
           const dx = pointer.x - cube.cx;
           const dy = pointer.y - cube.cy;
           const dist = Math.hypot(dx, dy);
           if (dist < radius) {
             const p = 1 - dist / radius;
-            targetLiftZ = Math.max(targetLiftZ, 38 * p);
-            targetRotX = (-dy / radius) * 18 * p;
-            targetTiltY = (dx / radius) * 14 * p;
+            targetLiftZ = Math.max(targetLiftZ, 8 * p);
+            targetRotX = (-dy / radius) * 6 * p;
+            targetTiltY = (dx / radius) * 5 * p;
           }
         }
 
         st.rotY += (targetRotY - st.rotY) * damp;
+        if (Math.abs(targetRotY - st.rotY) < 0.9) st.rotY = targetRotY;
         st.rotX += (targetRotX - st.rotX) * damp;
         st.tiltY += (targetTiltY - st.tiltY) * damp;
         st.liftZ += (targetLiftZ - st.liftZ) * damp;
 
         const stillSettling =
           isHeld ||
-          Math.abs(targetRotY - st.rotY) > 0.25 ||
-          Math.abs(targetLiftZ - st.liftZ) > 0.2 ||
-          Math.abs(targetRotX - st.rotX) > 0.15 ||
-          Math.abs(targetTiltY - st.tiltY) > 0.15;
+          Math.abs(targetRotY - st.rotY) > 0.1 ||
+          Math.abs(targetLiftZ - st.liftZ) > 0.15 ||
+          Math.abs(targetRotX - st.rotX) > 0.1 ||
+          Math.abs(targetTiltY - st.tiltY) > 0.1;
 
         if (stillSettling) {
           anyMoving = true;
           const finalRotY = st.rotY + st.tiltY;
           el.style.transform = `translate3d(0, 0, ${st.liftZ.toFixed(1)}px) rotateX(${st.rotX.toFixed(2)}deg) rotateY(${finalRotY.toFixed(2)}deg)`;
-
-          const flipProgress = Math.min(1, Math.max(0, st.rotY / 180));
-          const wallEl = wallRefs.current[i];
-          if (wallEl && Math.abs(flipProgress - st.lastProgress) > 0.04) {
-            st.lastProgress = flipProgress;
-            wallEl.style.opacity = flipProgress > 0.08 ? "1" : "0.45";
-            wallEl.dataset.flipped = flipProgress > 0.5 ? "1" : "0";
-          }
         } else if (st.rotY !== targetRotY || st.liftZ !== 0 || st.rotX !== 0 || st.tiltY !== 0) {
           st.rotY = targetRotY;
           st.liftZ = 0;
           st.rotX = 0;
           st.tiltY = 0;
-          el.style.transform = "translate3d(0, 0, 0px) rotateX(0deg) rotateY(0deg)";
+          el.style.transform = `translate3d(0, 0, 0px) rotateX(0deg) rotateY(${targetRotY}deg)`;
         }
       }
 
@@ -216,18 +205,17 @@ export default function RegisterCubeMosaicBackground() {
     }
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerdown", onPointerMove, { passive: true });
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
     document.addEventListener("mouseleave", onPointerLeave);
 
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerdown", onPointerMove);
+      window.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("mouseleave", onPointerLeave);
     };
   }, [cubes, metrics.tileW, metrics.tileH, reduced]);
 
-  const halfDepth = Math.max(8, Math.round(metrics.depth / 2));
   const bgSize = `${metrics.coverW.toFixed(2)}px ${metrics.coverH.toFixed(2)}px`;
 
   if (reduced) {
@@ -255,7 +243,13 @@ export default function RegisterCubeMosaicBackground() {
   return (
     <div
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#020504] select-none"
-      style={{ perspective: "1300px" }}
+      style={{
+        perspective: "1300px",
+        backgroundImage: `url('${FRONT_IMAGE}')`,
+        backgroundSize: bgSize,
+        backgroundPosition: `${metrics.offsetX.toFixed(2)}px ${metrics.offsetY.toFixed(2)}px`,
+        backgroundRepeat: "no-repeat",
+      }}
       aria-hidden="true"
     >
       <div
@@ -276,19 +270,22 @@ export default function RegisterCubeMosaicBackground() {
               ref={(el) => {
                 cubeRefs.current[idx] = el;
               }}
+              data-mosaic-tile
               className="relative h-full w-full will-change-transform"
               style={{
                 transformStyle: "preserve-3d",
                 transform: "translate3d(0, 0, 0px) rotateX(0deg) rotateY(0deg)",
               }}
             >
-              {/* Front Face: Doctor Doom */}
+              {/* Front Face: Doctor Doom — completely borderless & overlapped so 0 grid lines show */}
               <div
-                className="absolute inset-0 border border-[#00ff9c]/14"
+                className="absolute"
                 style={{
+                  inset: `-${TILE_BLEED}px`,
+                  border: "none",
                   backfaceVisibility: "hidden",
                   WebkitBackfaceVisibility: "hidden",
-                  transform: `translateZ(${halfDepth}px)`,
+                  transform: "translateZ(0.5px)",
                   backgroundImage: `url('${FRONT_IMAGE}')`,
                   backgroundSize: bgSize,
                   backgroundPosition: `${cube.bgPosX} ${cube.bgPosY}`,
@@ -296,47 +293,21 @@ export default function RegisterCubeMosaicBackground() {
                 }}
               />
 
-              {/* Back Face: Iron Man */}
+              {/* Back Face: Iron Man — borderless + uniform flip timing so 0 grid lines show when flipped */}
               <div
-                className="absolute inset-0 border border-[#f59e0b]/28"
+                className="absolute"
                 style={{
+                  inset: `-${TILE_BLEED}px`,
+                  border: "none",
                   backfaceVisibility: "hidden",
                   WebkitBackfaceVisibility: "hidden",
-                  transform: `rotateY(180deg) translateZ(${halfDepth}px)`,
+                  transform: "rotateY(180deg) translateZ(0.5px)",
                   backgroundImage: `url('${BACK_IMAGE}')`,
                   backgroundSize: bgSize,
                   backgroundPosition: `${cube.bgPosX} ${cube.bgPosY}`,
                   backgroundRepeat: "no-repeat",
                 }}
               />
-
-              {/* Right & Left 3D Cube Walls for Solid Depth While Turning */}
-              <div
-                ref={(el) => {
-                  wallRefs.current[idx] = el;
-                }}
-                className="register-cube-walls"
-                style={{ opacity: 0.45, transformStyle: "preserve-3d" }}
-              >
-                <span
-                  className="register-cube-wall register-cube-wall--right"
-                  style={{
-                    width: `${halfDepth * 2}px`,
-                    height: "100%",
-                    right: `-${halfDepth}px`,
-                    transform: "rotateY(90deg)",
-                  }}
-                />
-                <span
-                  className="register-cube-wall register-cube-wall--left"
-                  style={{
-                    width: `${halfDepth * 2}px`,
-                    height: "100%",
-                    left: `-${halfDepth}px`,
-                    transform: "rotateY(-90deg)",
-                  }}
-                />
-              </div>
             </div>
           </div>
         ))}

@@ -172,14 +172,19 @@ export default function ParticipantAuthPanel({
   const handleStaffLoginSubmit = async (e) => {
     e.preventDefault();
     setError("");
-    if (!staffIdentifier.trim() || !staffPassword) {
-      setError("Enter your Teacher / Coordinator username (or email) and password.");
+    const cleanedUsername = staffIdentifier.trim();
+    if (!cleanedUsername || !staffPassword) {
+      setError("Enter your Teacher / Coordinator username and password.");
+      return;
+    }
+    if (cleanedUsername.includes("@")) {
+      setError("Teachers and coordinators must sign in using their username, not email.");
       return;
     }
     setLoading(true);
     try {
       const session = await staffLogin({
-        identifier: staffIdentifier.trim(),
+        username: cleanedUsername,
         password: staffPassword,
       });
       completeHeroAuth(session);
@@ -188,7 +193,7 @@ export default function ParticipantAuthPanel({
     } catch (err) {
       setError(
         err.response?.data?.detail ||
-          "Invalid coordinator username/email or password."
+          "Invalid coordinator username or password."
       );
     } finally {
       setLoading(false);
@@ -305,7 +310,7 @@ export default function ParticipantAuthPanel({
         <form onSubmit={handleStaffLoginSubmit} className="space-y-3.5">
           <div>
             <label className="mb-1 block font-tech text-[11px] font-bold tracking-wider text-white/75 uppercase">
-              Coordinator Username or Email *
+              Coordinator Username *
             </label>
             <input
               type="text"
@@ -313,7 +318,7 @@ export default function ParticipantAuthPanel({
               autoComplete="username"
               value={staffIdentifier}
               onChange={(e) => setStaffIdentifier(e.target.value)}
-              placeholder="Enter username or email"
+              placeholder="Enter coordinator username"
               className="w-full rounded-[3px] border border-white/15 bg-black/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#00ff9c]"
             />
           </div>

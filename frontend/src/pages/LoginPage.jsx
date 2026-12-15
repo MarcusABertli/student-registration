@@ -9,7 +9,7 @@ import { FEST_CONFIG } from "../utils/festConfig";
 export default function LoginPage() {
   const navigate = useNavigate();
   const { isTeacher, isStaff, isParticipantAuthenticated, completeHeroAuth, openHeroAuthModal } = useAuth();
-  const [identifier, setIdentifier] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -24,18 +24,23 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-    if (!identifier.trim() || !password) {
-      setError("Enter your Coordinator username (or email) and password.");
+    const cleanedUsername = username.trim();
+    if (!cleanedUsername || !password) {
+      setError("Enter your Coordinator username and password.");
+      return;
+    }
+    if (cleanedUsername.includes("@")) {
+      setError("Please sign in using your Coordinator username and password, not your email address.");
       return;
     }
     setLoading(true);
     try {
-      const session = await staffLogin({ identifier: identifier.trim(), password });
+      const session = await staffLogin({ username: cleanedUsername, password });
       completeHeroAuth(session);
       navigate("/teacher/dashboard", { replace: true });
     } catch (err) {
       setError(
-        err.response?.data?.detail || "Invalid username/email or password. Please contact Main Admin."
+        err.response?.data?.detail || "Invalid username or password. Please contact Main Admin."
       );
     } finally {
       setLoading(false);
@@ -54,7 +59,7 @@ export default function LoginPage() {
               Coordinator Sign In
             </h1>
             <p className="mt-1.5 text-xs text-[#aebbb5]">
-              Sign in with the Teacher / Coordinator account created by the administrator to manage registrations for your assigned events.
+              Sign in with the Teacher / Coordinator username and password created by the administrator to manage registrations for your assigned events.
             </p>
           </div>
 
@@ -67,15 +72,15 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="mb-1 block font-mono text-[11px] font-bold tracking-wider text-[#9dffd6] uppercase">
-                Username or Email *
+                Username *
               </label>
               <input
                 type="text"
                 required
                 autoComplete="username"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="Enter your coordinator username or email"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Enter your coordinator username"
                 className="w-full rounded-[3px] border border-[#00ff9c]/25 bg-black/75 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#00ff9c]"
               />
             </div>

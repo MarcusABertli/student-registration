@@ -4,6 +4,7 @@ export const BG_FRAME_COUNT = 152;
 export const CHAR_FRAME_COUNT = 151;
 
 // Starter buffer ahead of playhead on desktop: 36 frame pairs (~0.95s Zone C lead on top of ~3s Logo+Text background loading)
+// Starter buffer ahead of playhead on desktop: 36 frame pairs (~1s lead on top of ~3s Logo+Text background loading)
 export const STARTER_BUFFER_PAIRS = 36;
 export const INTRO_READINESS_TIMEOUT_MS = 8000;
 export const HERO_LOGO_SRC = "/images/fest/vibranza-hero-logo.webp";
@@ -22,6 +23,13 @@ function isConstrainedDevice() {
   return saveData || isMobile;
 }
 
+function isLowSpecLaptop() {
+  if (typeof navigator === "undefined" || isConstrainedDevice()) return false;
+  const cores = typeof navigator.hardwareConcurrency === "number" ? navigator.hardwareConcurrency : 8;
+  const mem = typeof navigator.deviceMemory === "number" ? navigator.deviceMemory : 8;
+  return cores <= 4 || mem <= 4;
+}
+
 export function isMobileHeroViewport() {
   if (typeof window === "undefined") return false;
   return window.matchMedia?.("(max-width: 767px)")?.matches ?? window.innerWidth <= 767;
@@ -29,16 +37,30 @@ export function isMobileHeroViewport() {
 
 function getLoaderConfig() {
   const constrained = isConstrainedDevice();
+  if (constrained) {
+    return {
+      constrained: true,
+      windowAhead: 8,
+      windowBehind: 4,
+      maxActiveFetches: 2,
+      maxActiveDecodes: 1,
+      decodeWidth: 480,
+      maxCachedBitmaps: 70,
+      maxRamBlobs: 70,
+      skipGlobalSpine: true,
+    };
+  }
+  const lowSpec = isLowSpecLaptop();
   return {
-    constrained,
-    windowAhead: constrained ? 8 : 18,
-    windowBehind: constrained ? 4 : 6,
-    maxActiveFetches: constrained ? 2 : 3,
-    maxActiveDecodes: constrained ? 1 : 2,
-    decodeWidth: constrained ? 480 : 960,
-    maxCachedBitmaps: constrained ? 70 : 140,
-    maxRamBlobs: constrained ? 70 : 140,
-    skipGlobalSpine: constrained,
+    constrained: false,
+    windowAhead: lowSpec ? 38 : 48,
+    windowBehind: 6,
+    maxActiveFetches: lowSpec ? 4 : 6,
+    maxActiveDecodes: lowSpec ? 3 : 4,
+    decodeWidth: lowSpec ? 640 : 960,
+    maxCachedBitmaps: 165,
+    maxRamBlobs: 165,
+    skipGlobalSpine: false,
   };
 }
 
@@ -123,6 +145,7 @@ const state = {
   wantedOrder: [],
   activeFetches: 0,
   activeDecodes: 0,
+  decodeEvictTick: 0,
   decodingKeys: new Set(),
   readyListeners: new Set(),
 
@@ -283,9 +306,9 @@ function getDecodeTargetWidth() {
 
 async function decodeBitmapFromBlob(blob) {
   if (typeof createImageBitmap !== "function" || !blob) return null;
-  const { constrained, decodeWidth } = getLoaderConfig();
-  if (!constrained) {
-    // Motion frames on disk are already 960px wide; avoid slow software rescaler path on desktop
+  const { decodeWidth } = getLoaderConfig();
+  if (decodeWidth >= 960) {
+    // Motion frames on disk are already 960px wide; avoid slow software rescaler path on high-spec desktop
     try {
       return await createImageBitmap(blob);
     } catch {
@@ -492,7 +515,10 @@ function startDecodeSlot(kind, idx) {
         if (isWithinDecodeWindow(kind, idx)) {
           bitmaps[idx] = bmp;
           status[idx] = "ready";
-          evictDistantResources(state.focusIdx);
+          state.decodeEvictTick += 1;
+          if (state.decodeEvictTick % 8 === 0) {
+            evictDistantResources(state.focusIdx);
+          }
           notifyFrameReady(kind, idx);
         } else {
           bmp.close?.();

@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, Menu, Search, Shield, Ticket, UserCheck, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
-import { useMusic } from "../context/MusicContext";
 import { scrollToTarget, subscribeScroll } from "../utils/animations";
+import { FEST_CONFIG } from "../utils/festConfig";
 
 const NAV_LINKS = [
   { label: "Overview", to: "/" },
@@ -19,7 +19,6 @@ export default function Navbar() {
   const [pastHeroShowcase, setPastHeroShowcase] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [lookupOpen, setLookupOpen] = useState(false);
-  const [audioOpen, setAudioOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("hero");
   const [ticketQuery, setTicketQuery] = useState("");
   const location = useLocation();
@@ -34,8 +33,6 @@ export default function Navbar() {
     user,
     logout,
   } = useAuth();
-
-  const { isPlaying, volume, setVolume, togglePlay } = useMusic();
 
   useEffect(() => {
     const updateNavState = (scrollY) => {
@@ -117,13 +114,18 @@ export default function Navbar() {
         pastHeroShowcase ? "is-solid" : ""
       }`}
     >
-      {/* Brand Mark (Doomsday diamond + uppercase label) */}
+      {/* Brand Mark (CCV logo badge + uppercase label) */}
       <Link
         to="/"
         onClick={(e) => handleNavClick(e, { to: "/" })}
         className="doom-brand"
       >
-        <span className="doom-mark" aria-hidden="true" />
+        <img
+          src={FEST_CONFIG.logoBadge}
+          alt=""
+          aria-hidden="true"
+          className="h-7 w-7 shrink-0 rounded-md border border-[#00ff9c]/45 bg-[#03130d] object-contain p-0.5 shadow-[0_0_12px_rgba(0,255,156,0.28)] sm:h-8 sm:w-8"
+        />
         <span className="doom-brand-text">
           CHRIST COLLEGE<b>VIBRANZA</b>
         </span>
@@ -149,7 +151,7 @@ export default function Navbar() {
         })}
       </nav>
 
-      {/* Right Controls: Sound EQ, Ticket Verify, Auth & Doomsday Green CTA */}
+      {/* Right Controls: Ticket Verify, Auth & Doomsday Green CTA */}
       <div className="flex items-center gap-2.5">
         <button
           type="button"
@@ -246,31 +248,6 @@ export default function Navbar() {
                   {item.label}
                 </Link>
               ))}
-            </div>
-
-            <div className="h-px w-full bg-[#00ff9c]/15" />
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-[11px] tracking-[0.2em] text-[#aebbb5] uppercase">
-                <span>Soundtrack</span>
-                <button
-                  type="button"
-                  onClick={togglePlay}
-                  className="rounded-[2px] border border-[#00ff9c]/40 px-2.5 py-1 text-[10px] text-[#00ff9c] uppercase"
-                >
-                  {isPlaying ? "Mute" : "Play"}
-                </button>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.02"
-                value={volume}
-                onChange={(e) => setVolume(Number(e.target.value))}
-                aria-label="Mobile music volume"
-                className="w-full accent-[#00ff9c]"
-              />
             </div>
 
             <div className="h-px w-full bg-[#00ff9c]/15" />

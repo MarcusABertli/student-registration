@@ -222,7 +222,7 @@ class StaffAdmin(admin.ModelAdmin):
         login_username = forms.CharField(
             required=False,
             label="Login Username",
-            help_text="Username used to sign in (defaults to Email if left blank when creating a new account).",
+            help_text="Username used by the teacher / coordinator to sign in (no '@' emails).",
         )
         login_password = forms.CharField(
             required=False,
@@ -251,20 +251,30 @@ class StaffAdmin(admin.ModelAdmin):
             email = (cleaned.get("email") or "").strip().lower()
             password = cleaned.get("login_password") or ""
 
+            if "@" in username:
+                raise forms.ValidationError(
+                    {"login_username": "Enter a coordinator username (do not use an email address)."}
+                )
+
             if not user:
-                if not username and not email:
+                if not username:
                     raise forms.ValidationError(
-                        "Enter a Login Username / Email and Dashboard Password."
+                        {"login_username": "Enter a Login Username (teachers must sign in with username, not email)."}
                     )
                 if not password:
                     raise forms.ValidationError(
                         {"login_password": "Enter a Dashboard Password for the new staff account."}
                     )
                 User = get_user_model()
-                candidate_username = username or email
-                if User.objects.filter(username=candidate_username).exists():
+                if User.objects.filter(username=username).exists():
                     raise forms.ValidationError(
-                        {"login_username": f"A user with username '{candidate_username}' already exists."}
+                        {"login_username": f"A user with username '{username}' already exists."}
+                    )
+            elif username and user.username != username:
+                User = get_user_model()
+                if User.objects.filter(username=username).exclude(pk=user.pk).exists():
+                    raise forms.ValidationError(
+                        {"login_username": f"A user with username '{username}' already exists."}
                     )
             return cleaned
 
@@ -298,12 +308,11 @@ class StaffAdmin(admin.ModelAdmin):
         if not obj.user_id:
             if not change:
                 obj.role = Staff.ROLE_COORDINATOR
-            candidate_username = username or email
             user = User.objects.create_user(
-                username=candidate_username,
+                username=username,
                 email=email,
                 password=password,
-                first_name=(obj.full_name or candidate_username)[:150],
+                first_name=(obj.full_name or username)[:150],
                 is_staff=True,
                 is_active=obj.is_active,
             )

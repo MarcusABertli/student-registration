@@ -714,6 +714,8 @@ class DashboardRolesView(APIView):
             return Response({"detail": "Invalid staff role specified."}, status=status.HTTP_400_BAD_REQUEST)
         if not username or not password:
             return Response({"detail": "Username and password are required."}, status=status.HTTP_400_BAD_REQUEST)
+        if "@" in username:
+            return Response({"detail": "Staff username cannot be an email address."}, status=status.HTTP_400_BAD_REQUEST)
         if User.objects.filter(username=username).exists():
             return Response({"detail": "Username already exists."}, status=status.HTTP_400_BAD_REQUEST)
 

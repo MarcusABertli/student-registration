@@ -47,13 +47,13 @@ const INTRO_TOTAL_DURATION_MS =
   INTRO_LOGO_DURATION_MS + INTRO_TEXT_DURATION_MS + INTRO_FRAMES_DURATION_MS;
 
 const MOBILE_LOGO_DURATION_MS = 1500;
-const MOBILE_TEXT_DURATION_MS = 1500;
-const MOBILE_FINALE_FADE_MS = 650;
+const MOBILE_TEXT_DURATION_MS = 1550;
+const MOBILE_FINALE_FADE_MS = 900;
 const MOBILE_INTRO_TOTAL_DURATION_MS =
   MOBILE_LOGO_DURATION_MS + MOBILE_TEXT_DURATION_MS + MOBILE_FINALE_FADE_MS;
 
-const ZONE_A_END_P = 0.102;
-const ZONE_B_END_P = 0.46;
+const ZONE_A_END_P = 0.105;
+const ZONE_B_END_P = 0.478;
 const BUFFER_STALL_TIMEOUT_MS = 3500;
 const MAX_TOTAL_BUFFER_STALL_MS = 5000;
 
@@ -119,10 +119,7 @@ function drawCoverDrawable(canvas, source, clearFirst = false) {
   return true;
 }
 
-export default function VibranzaHeroScroll({
-  onExploreEvents,
-  onChromeReveal,
-}) {
+export default function VibranzaHeroScroll({ onChromeReveal }) {
   const sectionRef = useRef(null);
   const bgCanvasRef = useRef(null);
   const charCanvasRef = useRef(null);
@@ -376,47 +373,46 @@ export default function VibranzaHeroScroll({
     };
 
     const renderScene = (p) => {
-      setChrome(p >= 0.45);
+      setChrome(p >= 0.54);
 
-      // 1) Dark Veil: pure pitch black behind Zone A logo & Zone B "VIBRANZA" -> dissolves into Zone C hero
+      const heroReveal = smoothstep(0.458, 0.535, p);
+
+      // 1) Dark Veil: pure pitch black behind Zone A logo & Zone B "VIBRANZA" -> dissolves smoothly into Zone C hero
       if (darkVeilRef.current) {
-        const revealFade = 1 - smoothstep(0.452, 0.492, p);
+        const revealFade = 1 - heroReveal;
         darkVeilRef.current.style.backgroundColor = "rgb(0, 0, 0)";
         darkVeilRef.current.style.opacity = revealFade.toFixed(3);
         darkVeilRef.current.style.visibility = revealFade > 0.005 ? "visible" : "hidden";
       }
 
-      // 2) Zone A: Big Bright Silver Wave-Reactive VIBRANZA Logo
+      // 2) Zone A: Big Bright Silver Wave-Reactive VIBRANZA Logo (holds steady during Loading handoff, then silky fade out)
       if (introLogoRef.current) {
-        const logoOut = 1 - smoothstep(0.068, 0.105, p);
-        const logoT = smoothstep(0.0, 0.105, p);
-        const logoScale = lerp(1.0, 1.06, logoT);
-        const logoY = lerp(0, -16, logoT);
+        const logoOut = 1 - smoothstep(0.062, 0.104, p);
+        const driftT = smoothstep(0.022, 0.104, p);
+        const logoY = lerp(0, -10, driftT);
         introLogoRef.current.style.visibility = logoOut > 0.008 ? "visible" : "hidden";
         introLogoRef.current.style.opacity = logoOut.toFixed(3);
-        introLogoRef.current.style.transform = `translate3d(0, ${logoY.toFixed(1)}px, 0) scale(${logoScale.toFixed(4)})`;
+        introLogoRef.current.style.transform = `translate3d(0, ${logoY.toFixed(1)}px, 0)`;
       }
 
-      // 3) Zone B: Pitch-Black Large Bright Pure White Wave "VIBRANZA" (0.098 -> 0.478)
+      // 3) Zone B: Pitch-Black Large Bright Pure White Wave "VIBRANZA" (clean non-overlapping silky fade in & out before Zone C)
       if (whiteWaveRef.current) {
-        const waveIn = smoothstep(0.098, 0.138, p);
-        const waveOut = 1 - smoothstep(0.438, 0.478, p);
+        const waveIn = smoothstep(0.106, 0.245, p);
+        const waveOut = 1 - smoothstep(0.355, 0.458, p);
         const waveOp = Math.min(waveIn, waveOut);
-        const waveT = smoothstep(0.098, 0.465, p);
-        const waveScale = lerp(0.95, 1.05, waveT);
-        whiteWaveRef.current.style.visibility = waveOp > 0.01 ? "visible" : "hidden";
+        const waveT = smoothstep(0.106, 0.46, p);
+        whiteWaveRef.current.style.visibility = waveOp > 0.008 ? "visible" : "hidden";
         whiteWaveRef.current.style.opacity = waveOp.toFixed(3);
-        whiteWaveRef.current.style.transform = `translate3d(0, ${lerp(18, -14, waveT).toFixed(1)}px, 0) scale(${waveScale.toFixed(4)})`;
+        whiteWaveRef.current.style.transform = `translate3d(0, ${lerp(12, -10, waveT).toFixed(1)}px, 0)`;
       }
 
-      const nextZone = p >= 0.098 ? "wordmark" : "logo";
+      const nextZone = p >= 0.105 ? "wordmark" : "logo";
       if (waveZoneRef.current !== nextZone) {
         waveZoneRef.current = nextZone;
         window.dispatchEvent(new Event("vb27:wave-pulse"));
       }
 
       // 4) Zone C: Illuminated Hero (151 dual bg/char frames -> Comic-Ink Finale Morph into frame_0152.webp)
-      const heroReveal = smoothstep(0.448, 0.488, p);
       const heroT = clamp((p - 0.46) / 0.54);
       const scrubT = clamp(heroT / 0.9);
       const frameIdx = Math.min(CHAR_FRAME_COUNT - 1, Math.round(scrubT * (CHAR_FRAME_COUNT - 1)));
@@ -449,8 +445,8 @@ export default function VibranzaHeroScroll({
 
       if (heroReveal <= 0.008) {
         lastDrawRef.current.syncIdx = -1;
-        // Pre-warm frame 0 onto GPU canvases behind opaque darkVeil before Zone C reveals
-        if (!isMobileIntro && !prewarmedFrame0 && p >= 0.34) {
+        // Pre-warm frame 0 and finale frame onto GPU canvases behind opaque darkVeil before Zone C reveals
+        if (!isMobileIntro && !prewarmedFrame0 && p >= 0.25) {
           const preSync = getSynchronizedHeroFrames(0, -1, 1, true);
           if (preSync.resolvedIdx === 0 && preSync.bgSource && preSync.charSource) {
             prewarmedFrame0 = true;
@@ -465,6 +461,7 @@ export default function VibranzaHeroScroll({
             if (drawCoverDrawable(charCanvas, preSync.charSource, true)) {
               lastDrawRef.current.charKey = `0:${charBmp ? "bmp" : "img"}:${sizeSig}`;
             }
+            drawFinaleOnly();
             lastDrawRef.current.syncIdx = 0;
             lastDrawRef.current.exactDrawn = true;
           }
@@ -566,8 +563,8 @@ export default function VibranzaHeroScroll({
     };
 
     // Mobile & direct finale resting renderer: never touches 0..150 frame sequence
-    const renderDirectFinale = (u) => {
-      setChrome(true);
+    const renderDirectFinale = (u, keepChromeHidden = false) => {
+      setChrome(!keepChromeHidden);
       activeRenderStateRef.current = {
         heroReveal: 1,
         frameIdx: BG_FRAME_COUNT - 1,
@@ -580,12 +577,11 @@ export default function VibranzaHeroScroll({
         introLogoRef.current.style.opacity = "0";
       }
       if (whiteWaveRef.current) {
-        const waveOut = 1 - smoothstep(0.0, 0.45, u);
-        whiteWaveRef.current.style.visibility = waveOut > 0.01 ? "visible" : "hidden";
-        whiteWaveRef.current.style.opacity = waveOut.toFixed(3);
+        whiteWaveRef.current.style.visibility = "hidden";
+        whiteWaveRef.current.style.opacity = "0";
       }
       if (darkVeilRef.current) {
-        const veilOut = 1 - smoothstep(0.05, 0.88, u);
+        const veilOut = 1 - smoothstep(0.02, 0.85, u);
         darkVeilRef.current.style.backgroundColor = "rgb(0, 0, 0)";
         darkVeilRef.current.style.opacity = veilOut.toFixed(3);
         darkVeilRef.current.style.visibility = veilOut > 0.005 ? "visible" : "hidden";
@@ -758,7 +754,7 @@ export default function VibranzaHeroScroll({
           mobileTransitionU = clamp(
             (elapsedMs - zoneBEndMs) / MOBILE_FINALE_FADE_MS
           );
-          renderDirectFinale(mobileTransitionU);
+          renderDirectFinale(mobileTransitionU, mobileTransitionU < 0.55);
         }
 
         if (elapsedMs >= MOBILE_INTRO_TOTAL_DURATION_MS) {
@@ -940,13 +936,9 @@ export default function VibranzaHeroScroll({
               <Link to="/register" className="doom-cta px-8 py-4 text-xs">
                 REGISTER NOW
               </Link>
-              <button
-                type="button"
-                onClick={onExploreEvents}
-                className="doom-sound-btn px-8 py-4 text-xs"
-              >
+              <Link to="/events" className="doom-sound-btn px-8 py-4 text-xs no-underline">
                 EXPLORE EVENTS
-              </button>
+              </Link>
             </div>
           </div>
 
@@ -1126,13 +1118,9 @@ export default function VibranzaHeroScroll({
                 <Link to="/register" className="doom-cta px-8 py-4 text-xs">
                   REGISTER NOW
                 </Link>
-                <button
-                  type="button"
-                  onClick={onExploreEvents}
-                  className="doom-sound-btn px-8 py-4 text-xs"
-                >
+                <Link to="/events" className="doom-sound-btn px-8 py-4 text-xs no-underline">
                   EXPLORE EVENTS
-                </button>
+                </Link>
               </div>
             </div>
 

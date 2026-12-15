@@ -6,7 +6,6 @@ import ScrollProgress from "./components/ScrollProgress";
 import ChatAssistant from "./components/ChatAssistant";
 import HomeLoadingScreen from "./components/HomeLoadingScreen";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import { MusicProvider } from "./context/MusicContext";
 import {
   initSmoothWheelScroll,
   lockScroll,
@@ -251,6 +250,21 @@ function AppShell() {
     return initSmoothWheelScroll();
   }, [isDashboard]);
 
+  // Engage low-power compositor hints early on touch devices or constrained CPUs before WebGL boots
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const isCoarseMobile =
+      Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) && window.innerWidth < 900;
+    const lowCores =
+      typeof navigator !== "undefined" &&
+      typeof navigator.hardwareConcurrency === "number" &&
+      navigator.hardwareConcurrency <= 4;
+    if (isCoarseMobile || lowCores) {
+      document.documentElement.dataset.lowPower = "1";
+    }
+    return undefined;
+  }, []);
+
   // Defer ParticleScene (Three.js) until after first paint / idle, and skip entirely on /register and dashboard.
   // On fresh `/` load with loading screen active, start loading right after first paint so shaders compile behind the loading curtain.
   useEffect(() => {
@@ -431,9 +445,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
         <AuthProvider>
-          <MusicProvider>
-            <AppShell />
-          </MusicProvider>
+          <AppShell />
         </AuthProvider>
       </BrowserRouter>
     </MotionConfig>

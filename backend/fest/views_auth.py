@@ -523,25 +523,27 @@ class StaffLoginView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        identifier = str(
-            request.data.get("identifier") or request.data.get("username") or request.data.get("email") or ""
+        username = str(
+            request.data.get("username") or request.data.get("identifier") or ""
         ).strip()
         password = str(request.data.get("password") or "")
-        if not identifier or not password:
+        if not username or not password:
             return Response(
-                {"detail": "Username/email and password are required."},
+                {"detail": "Username and password are required."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        user = authenticate(request, username=identifier, password=password)
-        if not user:
-            candidate = User.objects.filter(email__iexact=identifier).first()
-            if candidate:
-                user = authenticate(request, username=candidate.username, password=password)
+        if "@" in username:
+            return Response(
+                {"detail": "Teachers and coordinators must sign in with their username and password, not email."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = authenticate(request, username=username, password=password)
 
         if not user or not user.is_active:
             return Response(
-                {"detail": "Invalid credentials or account inactive."},
+                {"detail": "Invalid username or password, or account inactive."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 

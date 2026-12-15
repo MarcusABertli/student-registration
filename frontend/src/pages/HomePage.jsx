@@ -8,7 +8,6 @@ import EventsShowcaseSection from "../sections/EventsShowcaseSection";
 import DoomsdayTimelineSection from "../sections/DoomsdayTimelineSection";
 import OrganisersSection from "../sections/OrganisersSection";
 import { useEventsData } from "../hooks/useEventsData";
-import { scrollToTarget } from "../utils/animations";
 import { shouldRunHomeIntro } from "../utils/homeIntroState";
 
 export default function HomePage() {
@@ -36,19 +35,10 @@ export default function HomePage() {
     }
   }, []);
 
-  const handleExploreEvents = useCallback(() => {
-    const target =
-      document.getElementById("event-showcase") || document.getElementById("events");
-    if (target) scrollToTarget(target, { duration: 1.0 });
-  }, []);
-
   return (
     <div className="relative min-h-screen bg-transparent text-[#eafff6]">
       <main className="relative flex flex-col overflow-x-clip">
-        <VibranzaHeroScroll
-          onExploreEvents={handleExploreEvents}
-          onChromeReveal={handleChromeReveal}
-        />
+        <VibranzaHeroScroll onChromeReveal={handleChromeReveal} />
         <EventScrollSection events={events} onSelectEvent={setActiveEvent} />
         <EventsShowcaseSection events={events} onSelectEvent={setActiveEvent} />
         <DoomsdayTimelineSection />

@@ -105,7 +105,7 @@ function formatRelativeTime(rawIso) {
 }
 
 function CoordinatorLoginCard({ onSuccess }) {
-  const [identifier, setIdentifier] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -113,9 +113,18 @@ function CoordinatorLoginCard({ onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    const cleanedUsername = username.trim();
+    if (!cleanedUsername || !password) {
+      setError("Enter your Coordinator username and password.");
+      return;
+    }
+    if (cleanedUsername.includes("@")) {
+      setError("Please sign in using your Coordinator username and password, not your email address.");
+      return;
+    }
     setLoading(true);
     try {
-      const data = await staffLogin({ identifier: identifier.trim(), password });
+      const data = await staffLogin({ username: cleanedUsername, password });
       onSuccess(data);
     } catch (err) {
       setError(
@@ -144,8 +153,8 @@ function CoordinatorLoginCard({ onSuccess }) {
         </div>
 
         <p className="mb-5 text-sm text-[#5A655F]">
-          Sign in with your Teacher / Coordinator credentials to manage assigned
-          event registrations, filter by date, and track attendance.
+          Sign in with your Teacher / Coordinator username and password to manage
+          assigned event registrations, filter by date, and track attendance.
         </p>
 
         {error && (
@@ -157,14 +166,15 @@ function CoordinatorLoginCard({ onSuccess }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-[#36423C]">
-              Username or Email
+              Username *
             </label>
             <input
               type="text"
               required
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="coordinator@christcollege.edu"
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Enter your coordinator username"
               className="w-full rounded-xl border border-[#D7DDD6] bg-[#FAF9F5] px-3.5 py-2.5 text-sm text-[#1A2420] outline-none focus:border-[#156242] focus:bg-white"
             />
           </div>

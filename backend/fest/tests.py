@@ -1,9 +1,10 @@
+import tempfile
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -25,6 +26,19 @@ User = get_user_model()
 
 
 class SimplifiedFestModelTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._temp_media = tempfile.TemporaryDirectory(prefix="vibranza-test-media-")
+        cls._media_override = override_settings(MEDIA_ROOT=cls._temp_media.name)
+        cls._media_override.enable()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._media_override.disable()
+        cls._temp_media.cleanup()
+        super().tearDownClass()
+
     def setUp(self):
         self.client = APIClient()
         self.event1 = Event.objects.create(
@@ -439,10 +453,17 @@ class SimplifiedFestModelTests(TestCase):
             accepted_rules=True,
         )
 
-        # Login via staffLogin endpoint
-        login_res = self.client.post(
+        # Email login must be rejected for coordinators; username + password succeeds
+        email_login_res = self.client.post(
             reverse("auth-staff-login"),
             {"identifier": "coord1@example.com", "password": "secret123"},
+            format="json",
+        )
+        self.assertEqual(email_login_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        login_res = self.client.post(
+            reverse("auth-staff-login"),
+            {"username": "coord1", "password": "secret123"},
             format="json",
         )
         self.assertEqual(login_res.status_code, status.HTTP_200_OK)
@@ -603,23 +624,30 @@ class SimplifiedFestModelTests(TestCase):
         staff_admin.save_model(req, obj, form, change=False)
         form.save_m2m()
 
-        # Login with username
+        # Login with username succeeds
         res_u = self.client.post(
             reverse("auth-staff-login"),
-            {"identifier": "prof_priya", "password": "StrongPassword@2027"},
+            {"username": "prof_priya", "password": "StrongPassword@2027"},
             format="json",
         )
         self.assertEqual(res_u.status_code, status.HTTP_200_OK)
         self.assertEqual(res_u.data["role"], Staff.ROLE_COORDINATOR)
         self.assertEqual(res_u.data["scoped_event_ids"], [self.event1.id])
 
-        # Login with email
+        # Login with email in identifier/username or email field is rejected
         res_e = self.client.post(
             reverse("auth-staff-login"),
-            {"identifier": "priya@christcollege.edu", "password": "StrongPassword@2027"},
+            {"username": "priya@christcollege.edu", "password": "StrongPassword@2027"},
             format="json",
         )
-        self.assertEqual(res_e.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_e.status_code, status.HTTP_400_BAD_REQUEST)
+
+        res_e_payload = self.client.post(
+            reverse("auth-staff-login"),
+            {"email": "priya@christcollege.edu", "password": "StrongPassword@2027"},
+            format="json",
+        )
+        self.assertEqual(res_e_payload.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_volunteer_can_view_assigned_event_registrations_in_dashboard(self):
         vol_user = User.objects.create_user(

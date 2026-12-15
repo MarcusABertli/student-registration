@@ -6,7 +6,7 @@ import { FEST_CONFIG } from "../utils/festConfig";
 import { getEventVisualMeta } from "../data/eventsData";
 import { useEventHeroMedia } from "../hooks/useEventHeroMedia";
 import { prefersReducedMotion } from "../utils/animations";
-import { triggerWheelHaptic } from "../utils/haptics";
+import ShowcaseFlairButton from "../components/ShowcaseFlairButton";
 
 gsap.registerPlugin(useGSAP);
 
@@ -24,41 +24,6 @@ function shortestCircularDelta(fromPos, toIndex, length) {
   let d = mod(toIndex - mod(fromPos, length), length);
   if (d > length / 2) d -= length;
   return d;
-}
-
-function GsapFlairButton({ direction, onClick, label }) {
-  const flairRef = useRef(null);
-
-  const updateOrigin = (e) => {
-    const flair = flairRef.current;
-    if (!flair) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    flair.style.transformOrigin = `${x.toFixed(1)}% ${y.toFixed(1)}%`;
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      onMouseEnter={updateOrigin}
-      onMouseMove={updateOrigin}
-      aria-label={label}
-      className="gsap-stroke-btn"
-    >
-      <span ref={flairRef} className="gsap-btn-flair" aria-hidden="true" />
-      {direction === "prev" ? (
-        <svg viewBox="0 0 26 12" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-          <path d="M25 6H2M2 6L7 1M2 6L7 11" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 26 12" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-          <path d="M1 6H24M24 6L19 1M24 6L19 11" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )}
-    </button>
-  );
 }
 
 export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
@@ -155,9 +120,6 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
       if (nextSlotIdx !== activeSlotRef.current) {
         activeSlotRef.current = nextSlotIdx;
         setActiveSlot(nextSlotIdx);
-        if (dragRef.current.isTouch && (dragRef.current.active || spinningCoastRef.current)) {
-          triggerWheelHaptic("tick");
-        }
       }
 
       for (let i = 0; i < slotCount; i += 1) {
@@ -227,10 +189,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
         onComplete: () => {
           wheelPosRef.current = mod(targetSlot, slotCount);
           renderWheelSlots(wheelPosRef.current);
-          if (dragRef.current.isTouch) {
-            triggerWheelHaptic("settle");
-            dragRef.current.isTouch = false;
-          }
+          dragRef.current.isTouch = false;
         },
       });
     },
@@ -325,7 +284,6 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
 
   const stepSideways = (delta) => {
     if (!slotCount) return;
-    triggerWheelHaptic("tick");
     const base = Math.round(wheelPosRef.current);
     spinToSlot(mod(base + delta, slotCount));
   };
@@ -489,9 +447,6 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
         </div>
 
         <div className="flex items-center gap-4">
-          <span className="hidden font-mono text-[10px] tracking-[0.22em] text-[#9dffd6]/55 uppercase sm:inline">
-            HOLD &amp; SPIN WHEEL · CLICK CARD TO OPEN
-          </span>
           <span className="font-mono text-xs tracking-[0.25em] text-[#9dffd6]/80">
             {String(activeItemIdx + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}
           </span>
@@ -620,7 +575,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
           {/* Left / Right Wheel Controls (mobile flanking arrows + desktop showcase arrows) */}
           <div className="pointer-events-none absolute inset-y-0 left-2 z-[90] flex items-center">
             <div className="pointer-events-auto">
-              <GsapFlairButton
+              <ShowcaseFlairButton
                 direction="prev"
                 label="Spin wheel backward"
                 onClick={() => stepSideways(-1)}
@@ -630,7 +585,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
 
           <div className="pointer-events-none absolute inset-y-0 right-2 z-[90] flex items-center">
             <div className="pointer-events-auto">
-              <GsapFlairButton
+              <ShowcaseFlairButton
                 direction="next"
                 label="Spin wheel forward"
                 onClick={() => stepSideways(1)}

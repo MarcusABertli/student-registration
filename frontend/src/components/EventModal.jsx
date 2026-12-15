@@ -299,9 +299,7 @@ export default function EventModal({ event, onClose }) {
                 {/* Corner Issue Stamp Box */}
                 <div className="flex items-stretch gap-3">
                   <div className="flex flex-col items-center justify-center border-2 border-[#07120d] bg-[#07120d] px-3 py-1.5 text-center text-[#00ff9c] shadow-[3px_3px_0_#00b473]">
-                    <span className="font-mono text-[9px] font-bold tracking-[0.22em] uppercase">
-                      ISSUE
-                    </span>
+                    
                     <span className="font-['Anton',sans-serif] text-2xl leading-none">
                       #{issueNo}
                     </span>
@@ -411,7 +409,7 @@ export default function EventModal({ event, onClose }) {
                           }}
                         />
                         <span className="doom-comic-caption absolute top-2.5 left-2.5">
-                          PANEL 01 // ARTWORK
+                          ARTWORK
                         </span>
                         <div className="absolute right-2.5 bottom-2.5 left-2.5 border border-[#00ff9c]/60 bg-[#04140f]/90 px-2.5 py-1.5 text-[10px] font-bold tracking-[0.18em] text-[#00ff9c] uppercase">
                           {meta.categoryLabel} · {dayLabel}
@@ -422,7 +420,7 @@ export default function EventModal({ event, onClose }) {
                     <div className="doom-comic-reveal doom-comic-panel flex flex-col justify-between p-3.5 sm:col-span-7">
                       <div>
                         <span className="doom-comic-caption mb-2.5">
-                          PANEL 02 // THE BRIEFING
+                         THE BRIEFING
                         </span>
                         <div className="border-l-4 border-[#07120d] bg-[#fdf9ec] p-3 text-[13.5px] leading-relaxed font-medium text-[#11241c]">
                           {liveEvent.description}
@@ -463,7 +461,7 @@ export default function EventModal({ event, onClose }) {
                   <div className="doom-comic-reveal doom-comic-panel p-3.5">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <span className="doom-comic-caption">
-                        PANEL 03 // MISSION LOGISTICS
+                        MISSION LOGISTICS
                       </span>
                       {liveEvent.spot_registration && (
                         <span className="border border-[#07120d] bg-[#fff4c2] px-2 py-0.5 font-mono text-[10px] font-bold text-[#07120d]">
@@ -554,7 +552,7 @@ export default function EventModal({ event, onClose }) {
                               : "bg-white text-[#07120d] hover:bg-[#e8dec5]"
                           }`}
                         >
-                          Panel 04A · Format &amp; Rules
+                         Format &amp; Rules
                         </button>
                         <button
                           type="button"
@@ -565,7 +563,7 @@ export default function EventModal({ event, onClose }) {
                               : "bg-white text-[#07120d] hover:bg-[#e8dec5]"
                           }`}
                         >
-                          Panel 04B · Coordinators
+                        Coordinators
                         </button>
                       </div>
 

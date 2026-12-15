@@ -92,6 +92,24 @@ html[data-low-power="1"] .doom-film-grain {
   }
 }
 
+html[data-low-power="1"] .backdrop-blur-xs,
+html[data-low-power="1"] .backdrop-blur-sm,
+html[data-low-power="1"] .backdrop-blur-md,
+html[data-low-power="1"] .backdrop-blur-xl {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+@media (pointer: coarse) and (max-width: 899px) {
+  .backdrop-blur-xs,
+  .backdrop-blur-sm,
+  .backdrop-blur-md,
+  .backdrop-blur-xl {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
 .doom-vignette {
   position: fixed;
   inset: 0;
@@ -799,28 +817,6 @@ html[data-low-power="1"] .doom-film-grain {
 .vhero-cta { position: absolute; z-index: 3; inset: auto 0 clamp(6.4rem, 16vh, 9rem); display: flex; flex-direction: column; align-items: center; gap: .9rem; text-align: center; padding: 0 1rem; opacity: 0; pointer-events: none; will-change: opacity, transform; }
 .vhero-cta h2 { font-size: clamp(1.5rem, 4.5vw, 3rem); font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: #f8fafc; text-shadow: 0 6px 34px rgba(0, 0, 0, 0.9); }
 .vhero-cta p { font-family: "Chakra Petch", monospace; letter-spacing: .2em; font-size: .72rem; color: #94a3b8; }
-
-/* ===== Register Page 3D Cube Mosaic Walls ===== */
-.register-cube-walls {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  transition: opacity 0.22s ease;
-}
-
-.register-cube-wall {
-  position: absolute;
-  top: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  background: linear-gradient(180deg, rgba(0, 255, 156, 0.34), rgba(3, 18, 12, 0.92));
-  border: 1px solid rgba(0, 255, 156, 0.28);
-}
-
-.register-cube-walls[data-flipped="1"] .register-cube-wall {
-  background: linear-gradient(180deg, rgba(245, 158, 11, 0.42), rgba(38, 10, 6, 0.94));
-  border-color: rgba(245, 158, 11, 0.42);
-}
 
 /* ===== Event Committees Centered Polygon Spinning Wheel ===== */
 .committee-wheel-viewport {
