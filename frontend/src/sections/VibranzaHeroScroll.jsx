@@ -217,6 +217,7 @@ export default function VibranzaHeroScroll({
   const orbitLayerRef = useRef(null);
   const orbitCardRefs = useRef([]);
   const orbitVideoRefs = useRef([]);
+  const orbitDriftRafRef = useRef(0);
   const heroInViewRef = useRef(true);
 
   const lastPaintedProgressRef = useRef(-1);
@@ -371,6 +372,10 @@ export default function VibranzaHeroScroll({
     const layerEnvelope = Math.min(fadeIn, fadeOutAtDoomFace);
 
     if (layerEnvelope <= 0.005) {
+      if (orbitDriftRafRef.current) {
+        cancelAnimationFrame(orbitDriftRafRef.current);
+        orbitDriftRafRef.current = 0;
+      }
       layer.style.visibility = "hidden";
       layer.style.opacity = "0";
       layer.style.pointerEvents = "none";
@@ -389,18 +394,27 @@ export default function VibranzaHeroScroll({
     layer.style.pointerEvents = layerEnvelope > 0.35 ? "auto" : "none";
 
     const orbitT = clamp((heroT - 0.12) / 0.6);
+    // Reference timing: orbit turns 0.85 of a full circle across the section,
+    // plus a slow idle drift of 0.045 rad/s even when not scrolling.
+    const orbitAngle = orbitT * Math.PI * 2 * 0.85 + (performance.now() / 1000) * 0.045;
+    if (!orbitDriftRafRef.current && !document.hidden) {
+      orbitDriftRafRef.current = requestAnimationFrame(() => {
+        orbitDriftRafRef.current = 0;
+        updateOrbitCards(heroT);
+      });
+    }
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const isMobile = vw < 768;
-    const radiusX = isMobile ? Math.min(vw * 0.4, 210) : Math.min(vw * 0.38, 560);
-    const radiusY = isMobile ? Math.min(vh * 0.12, 85) : Math.min(vh * 0.14, 115);
+    const radiusX = isMobile ? Math.min(vw * 0.4, 210) : vw * 0.3;
+    const radiusY = isMobile ? Math.min(vh * 0.12, 85) : vh * 0.15;
     const count = ORBIT_DESTINATIONS.length;
     const allowPlayback = heroInViewRef.current && !document.hidden;
     // Only the front-most orbit card plays video; the rest stay on posters.
     let frontVideoIdx = -1;
     let frontDepth = 0.58;
     ORBIT_DESTINATIONS.forEach((_, idx) => {
-      const angleRad = (idx / count) * Math.PI * 2 + orbitT * Math.PI * 2.1;
+      const angleRad = (idx / count) * Math.PI * 2 + orbitAngle;
       const depth = (Math.cos(angleRad) + 1) * 0.5;
       const opacity = clamp((Math.cos(angleRad) + 0.05) / 0.32) * layerEnvelope;
       if (allowPlayback && opacity > 0.35 && depth > frontDepth) {
@@ -413,24 +427,27 @@ export default function VibranzaHeroScroll({
       const card = orbitCardRefs.current[idx];
       if (!card) return;
 
-      const angleRad = (idx / count) * Math.PI * 2 + orbitT * Math.PI * 2.1;
+      const angleRad = (idx / count) * Math.PI * 2 + orbitAngle;
       const sinA = Math.sin(angleRad);
       const cosA = Math.cos(angleRad);
       const depth = (cosA + 1) * 0.5;
-      const backVisibility = clamp((cosA + 0.05) / 0.32);
 
-      const tx = sinA * radiusX;
+      // Staggered entry like the reference: card i starts at 0.05 + 0.055*i,
+      // eases in over 0.16 of progress, sliding from +55vw.
+      const entry = smoothstep(0.05 + 0.055 * idx, 0.21 + 0.055 * idx, orbitT);
+      const tx = sinA * radiusX + vw * 0.55 * (1 - entry);
       const ty = cosA * radiusY + (isMobile ? 40 : 54);
-      const scale = (isMobile ? 0.54 : 0.5) + depth * (isMobile ? 0.4 : 0.5);
-      const rotateY = -sinA * 12.5;
-      const opacity = backVisibility * layerEnvelope;
+      const scale =
+        (isMobile ? 0.54 + depth * 0.4 : lerp(0.6, 1.06, depth)) * lerp(0.5, 1, entry);
+      const rotateY = -sinA * 12;
+      const opacity = lerp(0.32, 1, depth) * entry * layerEnvelope;
       const zIdx = Math.round(depth * 24) + 2;
       const glow = Math.pow(Math.max(0, cosA), 2);
 
       const isVisible = opacity > 0.02;
       card.style.visibility = isVisible ? "visible" : "hidden";
       card.style.opacity = opacity.toFixed(3);
-      card.style.pointerEvents = opacity > 0.28 ? "auto" : "none";
+      card.style.pointerEvents = opacity > 0.28 && depth > 0.65 ? "auto" : "none";
       card.style.zIndex = String(zIdx);
       card.style.setProperty("--glow", glow.toFixed(3));
       card.style.transform = `translate(-50%, -50%) perspective(1100px) translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0px) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(3)})`;

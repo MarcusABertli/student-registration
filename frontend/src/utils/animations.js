@@ -1,4 +1,5 @@
 import gsap from "gsap";
+import Lenis from "lenis";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -13,8 +14,11 @@ export function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+let lenisInstance = null;
+let lenisRafId = 0;
+
 export function getLenisInstance() {
-  return null;
+  return lenisInstance;
 }
 
 const bgWaveOccluders = new Set();
@@ -44,9 +48,13 @@ export function subscribeBgWaveOcclusion(listener) {
   };
 }
 
-export function pauseSmoothScroll() {}
+export function pauseSmoothScroll() {
+  lenisInstance?.stop();
+}
 
-export function resumeSmoothScroll() {}
+export function resumeSmoothScroll() {
+  lenisInstance?.start();
+}
 
 export function getScrollState() {
   if (typeof window === "undefined") {
@@ -58,7 +66,7 @@ export function getScrollState() {
     document.documentElement.scrollHeight - window.innerHeight
   );
   const progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
-  return { scrollY, maxScroll, progress, velocity: 0 };
+  return { scrollY, maxScroll, progress, velocity: lenisInstance?.velocity ?? 0 };
 }
 
 function emitScrollSubscribers() {
@@ -122,6 +130,14 @@ export function scrollToTarget(target, options = {}) {
   if (typeof window === "undefined") return;
   const { immediate = false, offset = 0 } = options;
   const behavior = immediate || prefersReducedMotion() ? "instant" : "smooth";
+  if (lenisInstance && !prefersReducedMotion()) {
+    lenisInstance.scrollTo(target, {
+      offset,
+      immediate: behavior === "instant",
+      duration: options.duration ?? 1.15,
+    });
+    return;
+  }
   if (typeof target === "number") {
     window.scrollTo({
       top: Math.max(0, target + offset),
@@ -136,10 +152,32 @@ export function scrollToTarget(target, options = {}) {
 }
 
 /**
- * Native scrolling setup: binds RAF-coalesced native scroll listeners without wheel interception.
+ * Smooth scrolling with the reference timing (avengers-doomsday-xi):
+ * Lenis duration 1.15s, cubic ease-out, lerp 0.1, wheel 1, touch 1.4.
+ * Native scroll events still fire, so subscribeScroll keeps working.
  */
 export function initSmoothWheelScroll() {
-  if (typeof window === "undefined") return () => {};
+  if (typeof window === "undefined" || prefersReducedMotion()) return () => {};
   wireNativeScrollFallback();
-  return () => {};
+  if (lenisInstance) return () => {};
+  const lenis = new Lenis({
+    duration: 1.15,
+    easing: (t) => 1 - Math.pow(1 - t, 3),
+    smoothWheel: true,
+    wheelMultiplier: 1,
+    touchMultiplier: 1.4,
+    lerp: 0.1,
+  });
+  lenisInstance = lenis;
+  lenis.on("scroll", () => ScrollTrigger.update());
+  const raf = (time) => {
+    lenis.raf(time);
+    lenisRafId = requestAnimationFrame(raf);
+  };
+  lenisRafId = requestAnimationFrame(raf);
+  return () => {
+    cancelAnimationFrame(lenisRafId);
+    lenis.destroy();
+    if (lenisInstance === lenis) lenisInstance = null;
+  };
 }
