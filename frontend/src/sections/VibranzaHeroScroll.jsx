@@ -695,6 +695,36 @@ export default function VibranzaHeroScroll({
       updateOrbitCards(heroT);
     };
 
+    // Reference hero timing: GSAP scrub:1 catch-up — displayed progress
+    // eases toward the scroll target, settling in about 1 second
+    // (exponential smoothing, tau = 0.33s), on top of Lenis smooth scroll.
+    let targetProgress = -1;
+    let displayedProgress = -1;
+    let scrubRafId = 0;
+    let lastScrubTime = 0;
+
+    const scrubStep = (now) => {
+      scrubRafId = 0;
+      if (document.hidden) return;
+      const dt = lastScrubTime ? Math.min(0.05, (now - lastScrubTime) / 1000) : 1 / 60;
+      lastScrubTime = now;
+      const diff = targetProgress - displayedProgress;
+      if (Math.abs(diff) < 0.0004) {
+        displayedProgress = targetProgress;
+      } else {
+        displayedProgress += diff * (1 - Math.exp(-dt / 0.33));
+      }
+      if (Math.abs(displayedProgress - lastPaintedProgressRef.current) >= 0.0001) {
+        lastPaintedProgressRef.current = displayedProgress;
+        renderScene(displayedProgress);
+      }
+      if (displayedProgress !== targetProgress) {
+        scrubRafId = requestAnimationFrame(scrubStep);
+      } else {
+        lastScrubTime = 0;
+      }
+    };
+
     const syncAndRender = (force = false) => {
       if (document.hidden) return;
       const rect = section.getBoundingClientRect();
@@ -705,11 +735,28 @@ export default function VibranzaHeroScroll({
       const coversViewport = rect.top <= 2 && rect.bottom >= window.innerHeight - 2;
       setBgWaveOccluded("hero", coversViewport && p >= 0.35);
 
-      if (!force && Math.abs(p - lastPaintedProgressRef.current) < 0.0001) {
+      targetProgress = p;
+      // Pre-warm frames at the scroll target, ahead of the smoothed display,
+      // so fast scrolls do not outrun the frame loader.
+      if (p >= 0.2) {
+        const targetHeroT = clamp((p - 0.46) / 0.54);
+        const targetFrame = Math.min(
+          CHAR_FRAME_COUNT - 1,
+          Math.round(clamp(targetHeroT / 0.9) * (CHAR_FRAME_COUNT - 1))
+        );
+        warmHeroBitmapWindow(targetFrame, p >= displayedProgress ? 1 : -1);
+      }
+
+      if (force || displayedProgress < 0) {
+        displayedProgress = p;
+        lastPaintedProgressRef.current = p;
+        renderScene(p);
         return;
       }
-      lastPaintedProgressRef.current = p;
-      renderScene(p);
+      if (!scrubRafId && Math.abs(targetProgress - displayedProgress) >= 0.0004) {
+        lastScrubTime = 0;
+        scrubRafId = requestAnimationFrame(scrubStep);
+      }
     };
 
     // Pre-size Zone C canvases up front so entering Zone C mid-scroll never reallocates backing stores
@@ -764,7 +811,8 @@ export default function VibranzaHeroScroll({
         if (!rafId && !document.hidden) {
           rafId = requestAnimationFrame(() => {
             rafId = 0;
-            syncAndRender(true);
+            // Redraw at the smoothed position; do not snap to the target.
+            if (displayedProgress >= 0) renderScene(displayedProgress);
           });
         }
       }
@@ -786,6 +834,7 @@ export default function VibranzaHeroScroll({
 
     return () => {
       cancelAnimationFrame(rafId);
+      cancelAnimationFrame(scrubRafId);
       sectionIo?.disconnect();
       setBgWaveOccluded("hero", false);
       pauseOrbitVideos();
