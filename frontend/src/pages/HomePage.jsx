@@ -8,10 +8,12 @@ import EventsShowcaseSection from "../sections/EventsShowcaseSection";
 import DoomsdayTimelineSection from "../sections/DoomsdayTimelineSection";
 import OrganisersSection from "../sections/OrganisersSection";
 import { useEventsData } from "../hooks/useEventsData";
+import { OFFICIAL_COMPETITIONS_FALLBACK } from "../data/eventsData";
 import { shouldRunHomeIntro } from "../utils/homeIntroState";
 
 export default function HomePage() {
-  const { events } = useEventsData();
+  const { events: liveEvents } = useEventsData();
+  const events = liveEvents.length ? liveEvents : OFFICIAL_COMPETITIONS_FALLBACK;
   const [activeEvent, setActiveEvent] = useState(null);
 
   // Keep Navbar, ChatAssistant & top scroll bar tucked away only during initial Zone A/B silhouette beats

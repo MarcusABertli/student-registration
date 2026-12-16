@@ -84,7 +84,6 @@ function syncScrollLocks() {
       lenisInstance.resize();
       lenisInstance.start();
     }
-    ScrollTrigger.refresh();
     requestAnimationFrame(() => {
       if (scrollLocks.size === 0 && smoothScrollPausedCount === 0) {
         lenisInstance?.resize();
@@ -157,11 +156,18 @@ function emitScrollSubscribers(force = false) {
   scrollSubscribers.forEach((fn) => fn(state));
 }
 
+let lastObservedDocH = 0;
+
 function wireNativeScrollFallback() {
   if (typeof window === "undefined") return;
 
   if (typeof ResizeObserver !== "undefined" && document.body && !docResizeObserver) {
+    lastObservedDocH = document.documentElement.scrollHeight;
     const onBodyResize = () => {
+      if (scrollLocks.size > 0) return;
+      const curH = document.documentElement.scrollHeight;
+      if (Math.abs(curH - lastObservedDocH) < 8) return;
+      lastObservedDocH = curH;
       if (resizeRafId) return;
       resizeRafId = requestAnimationFrame(() => {
         resizeRafId = 0;

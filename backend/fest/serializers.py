@@ -136,7 +136,6 @@ class EventSerializer(serializers.ModelSerializer):
             "date_display",
             "time",
             "venue",
-            "poster",
             "registration_fee",
             "fee_note",
             "prize_pool",
@@ -172,9 +171,6 @@ class EventSerializer(serializers.ModelSerializer):
 
     def get_payment_qr_url(self, obj):
         request = self.context.get("request")
-        if obj.payment_qr_image:
-            url = obj.payment_qr_image.url
-            return request.build_absolute_uri(url) if request else url
         cfg = SiteConfiguration.get_solo()
         if cfg.default_payment_qr_image:
             url = cfg.default_payment_qr_image.url
@@ -192,7 +188,7 @@ class EventSerializer(serializers.ModelSerializer):
 
 class DashboardEventSerializer(EventSerializer):
     class Meta(EventSerializer.Meta):
-        fields = EventSerializer.Meta.fields + ["payment_qr_image"]
+        fields = EventSerializer.Meta.fields
 
 
 class RegistrationTicketSerializer(serializers.ModelSerializer):

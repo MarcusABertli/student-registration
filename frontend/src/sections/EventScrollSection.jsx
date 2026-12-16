@@ -20,12 +20,22 @@ const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 export default function EventScrollSection({ events = [], onSelectEvent }) {
   const sectionRef = useRef(null);
   const panelRefs = useRef([]);
+  const panelVisRef = useRef([]);
   const dimRefs = useRef([]);
   const railFillRef = useRef(null);
   const reduced = prefersReducedMotion();
 
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 768 : false
+  );
   const [active, setActive] = useState(0);
   const { photos } = useEventHeroMedia();
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const scrollToEventIndex = (idx) => {
     const section = sectionRef.current;
@@ -33,6 +43,12 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
     const clamped = Math.max(0, Math.min(events.length - 1, idx));
     const total = Math.max(1, section.offsetHeight - window.innerHeight);
     const sectionTop = window.scrollY + section.getBoundingClientRect().top;
+    if (isMobile) {
+      const targetY =
+        sectionTop + Math.round((clamped / events.length) * section.offsetHeight);
+      scrollToTarget(targetY, { duration: 1.05, immediate: reduced });
+      return;
+    }
     const slice = 1 / events.length;
     const targetProgress = clamped === 0 ? slice * 0.45 : (clamped + 0.72) * slice;
     const targetY = sectionTop + targetProgress * total;
@@ -42,7 +58,79 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
   useEffect(() => {
     if (!events.length) return undefined;
 
+    panelVisRef.current = [];
     const count = events.length;
+
+    if (isMobile && !reduced) {
+      // Mobile uses pure hardware-composited CSS `position: sticky` stacking (zero JS transform lag).
+      // JS only toggles offscreen visibility bounds (a 7-panel window) + ParticleScene background occlusion.
+      let lastWindowCenter = -999;
+
+      const syncMobileOcclusionAndWindow = () => {
+        const section = sectionRef.current;
+        if (!section) return;
+        const rect = section.getBoundingClientRect();
+        const vh = window.innerHeight || 844;
+        const coversViewport = rect.top <= 2 && rect.bottom >= vh - 2;
+        setBgWaveOccluded("event-showcase", coversViewport);
+
+        const cardH = Math.max(1, section.offsetHeight / count);
+        const centerIdx = Math.max(0, Math.min(count - 1, Math.floor(-rect.top / cardH)));
+        if (centerIdx === lastWindowCenter) return;
+        lastWindowCenter = centerIdx;
+
+        for (let i = 0; i < count; i += 1) {
+          const panel = panelRefs.current[i];
+          if (!panel) continue;
+          const keepVis = i >= centerIdx - 2 && i <= centerIdx + 4;
+          if (panelVisRef.current[i] !== keepVis) {
+            panelVisRef.current[i] = keepVis;
+            panel.style.visibility = keepVis ? "visible" : "hidden";
+            panel.style.pointerEvents = keepVis ? "auto" : "none";
+          }
+        }
+      };
+
+      syncMobileOcclusionAndWindow();
+      const unsubScroll = subscribeScroll(syncMobileOcclusionAndWindow);
+      window.addEventListener("resize", syncMobileOcclusionAndWindow, { passive: true });
+
+      const onGotoEvent = (e) => {
+        const targetEv = e?.detail?.event;
+        if (!targetEv || !events.length) return;
+        const idx = events.findIndex(
+          (ev) =>
+            (targetEv.id && ev.id === targetEv.id) ||
+            (targetEv.slug && ev.slug === targetEv.slug) ||
+            (ev.event_name === targetEv.event_name && Number(ev.day) === Number(targetEv.day))
+        );
+        if (idx >= 0) scrollToEventIndex(idx);
+      };
+      window.addEventListener("vibranze:showcase-goto", onGotoEvent);
+
+      return () => {
+        setBgWaveOccluded("event-showcase", false);
+        unsubScroll();
+        window.removeEventListener("resize", syncMobileOcclusionAndWindow);
+        window.removeEventListener("vibranze:showcase-goto", onGotoEvent);
+        panelRefs.current.forEach((p) => {
+          if (p) {
+            p.style.visibility = "";
+            p.style.pointerEvents = "";
+          }
+        });
+      };
+    }
+
+    const enterFrac = 0.48;
+
+    const setPanelHidden = (i, panel) => {
+      if (panelVisRef.current[i] === false) return;
+      panelVisRef.current[i] = false;
+      panel.style.transform = i === 0 ? "translate3d(0, -14%, 0)" : "translate3d(0, 100%, 0)";
+      panel.style.visibility = "hidden";
+      panel.style.pointerEvents = "none";
+    };
 
     const applyProgress = (progress) => {
       const slice = 1 / count;
@@ -74,19 +162,18 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
         if (i === 0) {
           // Panel 0 starts already covering the stage; recedes slightly as Panel 1 covers it
           if (count > 1 && progress > slice) {
-            const nextLocal = clamp((progress - slice) / (slice * 0.48));
+            const nextLocal = clamp((progress - slice) / (slice * enterFrac));
             yPct = -nextLocal * 14;
             dimOpacity = nextLocal * 0.72;
             if (nextLocal >= 1) visible = false;
           }
         } else {
           const start = i * slice;
-          const enterEnd = start + slice * 0.48;
+          const enterEnd = start + slice * enterFrac;
           const nextStart = (i + 1) * slice;
-          const nextEnterEnd = nextStart + slice * 0.48;
+          const nextEnterEnd = nextStart + slice * enterFrac;
 
           if (progress <= start) {
-            yPct = 100;
             visible = false;
           } else if (progress < enterEnd) {
             const t = clamp((progress - start) / (enterEnd - start));
@@ -101,9 +188,16 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
           }
         }
 
+        if (!visible) {
+          setPanelHidden(i, panel);
+          if (dim && dimOpacity !== 0) dim.style.opacity = "0";
+          continue;
+        }
+
+        panelVisRef.current[i] = true;
         panel.style.transform = `translate3d(0, ${yPct.toFixed(3)}%, 0)`;
-        panel.style.visibility = visible ? "visible" : "hidden";
-        panel.style.pointerEvents = visible && yPct < 35 ? "auto" : "none";
+        panel.style.visibility = "visible";
+        panel.style.pointerEvents = yPct < 35 ? "auto" : "none";
         if (dim) {
           dim.style.opacity = dimOpacity.toFixed(3);
         }
@@ -152,7 +246,7 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("vibranze:showcase-goto", onGotoEvent);
     };
-  }, [events, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [events, reduced, isMobile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!events.length) return null;
 
@@ -161,12 +255,20 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
       id="event-showcase"
       ref={sectionRef}
       className="relative bg-black"
-      style={{ height: reduced ? "auto" : `${Math.max(440, events.length * 110)}vh` }}
+      style={{
+        height:
+          reduced || isMobile
+            ? "auto"
+            : `${Math.max(440, events.length * 110)}vh`,
+        overflowAnchor: "none",
+      }}
       aria-label="VIBRANZA cinematic event showcase"
     >
-      <div className={reduced ? "relative" : "sticky top-0 h-[100svh] w-full overflow-hidden"}>
+      <div className={reduced || isMobile ? "relative" : "sticky top-0 h-[100svh] w-full overflow-hidden"}>
         {events.map((ev, i) => {
+          const useNativeSticky = isMobile && !reduced;
           const isNear = reduced ? i === active : Math.abs(i - active) <= 1;
+          const isMountedMedia = useNativeSticky ? true : isNear;
           const visualMeta = getEventVisualMeta(ev);
           const heroPhoto = photos.length ? photos[i % photos.length] : null;
           const src = heroPhoto || ev.poster_url || visualMeta.poster;
@@ -190,21 +292,28 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
               style={
                 reduced
                   ? undefined
-                  : {
-                      position: "absolute",
-                      inset: 0,
-                      zIndex: i + 1,
-                      willChange: isNear ? "transform" : "auto",
-                      transform: i === 0 ? "translate3d(0, 0%, 0)" : "translate3d(0, 100%, 0)",
-                    }
+                  : useNativeSticky
+                    ? {
+                        position: "sticky",
+                        top: 0,
+                        height: "100svh",
+                        zIndex: i + 1,
+                      }
+                    : {
+                        position: "absolute",
+                        inset: 0,
+                        zIndex: i + 1,
+                        willChange: isNear ? "transform" : "auto",
+                        transform: i === 0 ? "translate3d(0, 0%, 0)" : "translate3d(0, 100%, 0)",
+                      }
               }
             >
-              {isNear && (
+              {isMountedMedia && (
                 <img
                   src={src}
                   alt=""
                   aria-hidden="true"
-                  loading="lazy"
+                  loading={useNativeSticky ? (i <= 2 ? "eager" : "lazy") : "lazy"}
                   decoding="async"
                   draggable={false}
                   className="doom-story-bg"

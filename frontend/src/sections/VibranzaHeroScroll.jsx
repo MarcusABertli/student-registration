@@ -24,38 +24,41 @@ import {
   ensureHeroFinaleFrame,
   getHeroBgOnlyFrame,
   getSynchronizedHeroFrames,
-  isHeroBufferRangeReady,
-  isHeroFramePairSettledOrErrored,
   isMobileHeroViewport,
   onHeroFrameReady,
   prepareHeroIntroReadiness,
+  releaseIntroMotionBitmaps,
   warmHeroBitmapWindow,
 } from "../utils/heroFramesLoader";
 
 /**
  * VIBRANZA Unified Doomsday Hero (Time-Driven Intro -> 100svh Finale Rest):
  *   Zone A (0.00 -> 0.105): Pitch-Black + Big Bright Silver Wave-Reactive VIBRANZA Logo
- *   Zone B (0.098 -> 0.478): Pitch-Black Pure White/Silver Wave "VIBRANZA" wordmark
- *   Zone C (0.448 -> 1.00): Illuminated 151-Frame Hero -> Comic-Ink Finale Morph into frame_0152.webp
+ *   Zone B (0.098 -> 0.478): Pitch-Black Pure White/Silver Wave "VIBRANZA" wordmark (Desktop)
+ *                            or bottom-to-top letter-by-letter VIBRANZA marquee (Mobile only)
+ *   Zone C (0.478 -> 1.00): Illuminated 151-Frame Hero -> Comic-Ink Finale Morph into frame_0152.webp
  * Desktop plays Zone A (~1.5s) -> Zone B (~1.5s) -> Zone C frames (~4s) -> resting finale.
- * Mobile (max-width: 767px) skips the 151-frame sequence and transitions directly from Zone B -> frame_0152.webp.
+ * Mobile (max-width: 767px) skips the 151-frame sequence and plays Logo -> Letter-by-letter Marquee -> frame_0152.webp.
  */
+const HERO_WORDMARK_LETTERS = "VIBRANZA".split("");
+
 const INTRO_LOGO_DURATION_MS = 1500;
 const INTRO_TEXT_DURATION_MS = 1500;
 const INTRO_FRAMES_DURATION_MS = 4000;
 const INTRO_TOTAL_DURATION_MS =
   INTRO_LOGO_DURATION_MS + INTRO_TEXT_DURATION_MS + INTRO_FRAMES_DURATION_MS;
 
-const MOBILE_LOGO_DURATION_MS = 1500;
-const MOBILE_TEXT_DURATION_MS = 1550;
+const MOBILE_LOGO_DURATION_MS = 1400;
+const MOBILE_MARQUEE_START_MS = 1470;
+const MOBILE_MARQUEE_DURATION_MS = 4800;
+const MOBILE_MARQUEE_END_MS = MOBILE_MARQUEE_START_MS + MOBILE_MARQUEE_DURATION_MS;
+const MOBILE_FINALE_START_MS = MOBILE_MARQUEE_END_MS - 320;
 const MOBILE_FINALE_FADE_MS = 900;
 const MOBILE_INTRO_TOTAL_DURATION_MS =
-  MOBILE_LOGO_DURATION_MS + MOBILE_TEXT_DURATION_MS + MOBILE_FINALE_FADE_MS;
+  MOBILE_FINALE_START_MS + MOBILE_FINALE_FADE_MS;
 
 const ZONE_A_END_P = 0.105;
 const ZONE_B_END_P = 0.478;
-const BUFFER_STALL_TIMEOUT_MS = 3500;
-const MAX_TOTAL_BUFFER_STALL_MS = 5000;
 
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -134,6 +137,7 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
   const betweenTitleRef = useRef(null);
   const introLogoRef = useRef(null);
   const whiteWaveRef = useRef(null);
+  const mobileMarqueeRef = useRef(null);
   const fgDepthRef = useRef(null);
   const ctaRef = useRef(null);
   const cueRef = useRef(null);
@@ -339,13 +343,16 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
     let introFinished = !runTimedIntro;
     let elapsedMs = 0;
     let currentProgress = runTimedIntro ? 0 : 1;
+    let mobileMarqueeU = 0;
     let mobileTransitionU = runTimedIntro ? 0 : 1;
+    let inMobileMarqueePhase = false;
     let inMobileFinalePhase = false;
-    let bufferingPaused = false;
-    let bufferPauseStartedAt = 0;
-    let totalBufferStallMs = 0;
+    let mobilePulsePhase = 0;
     let lastWarmedIdx = -1;
     let prewarmedFrame0 = false;
+    let prewarmedBg0 = false;
+    let prewarmedChar0 = false;
+    let prewarmedFinale = false;
     let prevFrameTime = performance.now();
 
     const setChrome = (on) => {
@@ -372,12 +379,28 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
       return true;
     };
 
+    const applyLogoPose = (p) => {
+      if (!introLogoRef.current) return;
+      const logoOut = 1 - smoothstep(0.052, 0.104, p);
+      const driftT = smoothstep(0.025, 0.104, p);
+      const logoY = isMobileIntro ? 0 : lerp(0, -10, driftT);
+      introLogoRef.current.style.visibility = logoOut > 0.008 ? "visible" : "hidden";
+      introLogoRef.current.style.opacity = logoOut.toFixed(3);
+      introLogoRef.current.style.transform = `translate3d(0, ${logoY.toFixed(1)}px, 0)`;
+    };
+
     const renderScene = (p) => {
       setChrome(p >= 0.54);
 
-      const heroReveal = smoothstep(0.458, 0.535, p);
+      const heroReveal = smoothstep(ZONE_B_END_P, 0.555, p);
+      const preStageHero = p >= 0.455;
 
-      // 1) Dark Veil: pure pitch black behind Zone A logo & Zone B "VIBRANZA" -> dissolves smoothly into Zone C hero
+      if (mobileMarqueeRef.current) {
+        mobileMarqueeRef.current.style.visibility = "hidden";
+        mobileMarqueeRef.current.style.opacity = "0";
+      }
+
+      // 1) Dark Veil (z-6): opaque black curtain over Stage 1 hero layers -> dissolves smoothly from ZONE_B_END_P
       if (darkVeilRef.current) {
         const revealFade = 1 - heroReveal;
         darkVeilRef.current.style.backgroundColor = "rgb(0, 0, 0)";
@@ -386,37 +409,39 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
       }
 
       // 2) Zone A: Big Bright Silver Wave-Reactive VIBRANZA Logo (holds steady during Loading handoff, then silky fade out)
-      if (introLogoRef.current) {
-        const logoOut = 1 - smoothstep(0.062, 0.104, p);
-        const driftT = smoothstep(0.022, 0.104, p);
-        const logoY = lerp(0, -10, driftT);
-        introLogoRef.current.style.visibility = logoOut > 0.008 ? "visible" : "hidden";
-        introLogoRef.current.style.opacity = logoOut.toFixed(3);
-        introLogoRef.current.style.transform = `translate3d(0, ${logoY.toFixed(1)}px, 0)`;
-      }
+      applyLogoPose(p);
 
-      // 3) Zone B: Pitch-Black Large Bright Pure White Wave "VIBRANZA" (clean non-overlapping silky fade in & out before Zone C)
+      // 3) Zone B: Pitch-Black Large Bright Pure White Wave "VIBRANZA" (Desktop only; mobile uses letter-by-letter marquee)
+      let desktopWordmarkVisible = false;
       if (whiteWaveRef.current) {
-        const waveIn = smoothstep(0.106, 0.245, p);
-        const waveOut = 1 - smoothstep(0.355, 0.458, p);
-        const waveOp = Math.min(waveIn, waveOut);
-        const waveT = smoothstep(0.106, 0.46, p);
-        whiteWaveRef.current.style.visibility = waveOp > 0.008 ? "visible" : "hidden";
-        whiteWaveRef.current.style.opacity = waveOp.toFixed(3);
-        whiteWaveRef.current.style.transform = `translate3d(0, ${lerp(12, -10, waveT).toFixed(1)}px, 0)`;
+        if (isMobileIntro) {
+          whiteWaveRef.current.style.visibility = "hidden";
+          whiteWaveRef.current.style.opacity = "0";
+        } else {
+          const waveIn = smoothstep(0.106, 0.255, p);
+          const waveOut = 1 - smoothstep(0.355, 0.472, p);
+          const waveOp = Math.min(waveIn, waveOut);
+          const waveT = smoothstep(0.106, 0.474, p);
+          desktopWordmarkVisible = waveOp > 0.008;
+          whiteWaveRef.current.style.visibility = desktopWordmarkVisible ? "visible" : "hidden";
+          whiteWaveRef.current.style.opacity = waveOp.toFixed(3);
+          whiteWaveRef.current.style.transform = `translate3d(0, ${lerp(12, -10, waveT).toFixed(1)}px, 0)`;
+        }
       }
 
-      const nextZone = p >= 0.105 ? "wordmark" : "logo";
+      const nextZone = p >= 0.474 ? "hero" : desktopWordmarkVisible ? "wordmark" : "logo";
       if (waveZoneRef.current !== nextZone) {
         waveZoneRef.current = nextZone;
-        window.dispatchEvent(new Event("vb27:wave-pulse"));
+        if (nextZone === "wordmark") {
+          window.dispatchEvent(new Event("vb27:wave-pulse"));
+        }
       }
 
-      // 4) Zone C: Illuminated Hero (151 dual bg/char frames -> Comic-Ink Finale Morph into frame_0152.webp)
-      const heroT = clamp((p - 0.46) / 0.54);
-      const scrubT = clamp(heroT / 0.9);
+      // 4) Zone C: Illuminated Hero (151 dual bg/char frames -> seamless Comic-Ink Finale Morph into frame_0152.webp)
+      const heroT = clamp((p - ZONE_B_END_P) / (1 - ZONE_B_END_P));
+      const scrubT = clamp(heroT / 0.96);
       const frameIdx = Math.min(CHAR_FRAME_COUNT - 1, Math.round(scrubT * (CHAR_FRAME_COUNT - 1)));
-      const morphT = smoothstep(0.885, 0.985, heroT);
+      const morphT = smoothstep(0.86, 0.995, heroT);
 
       if (frameIdx !== prevFrameIdxRef.current) {
         scrollDirRef.current = frameIdx > prevFrameIdxRef.current ? 1 : -1;
@@ -429,41 +454,51 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
         mobileDirectFinale: false,
       };
 
+      // Stage solid bg & char layers behind opaque darkVeil 2 frames early so zero alpha bleed-through or first-paint hitch occurs
+      const finalePainted = Boolean(lastDrawRef.current.finaleKey);
+      const layerHideAtEnd = morphT >= 0.995 && finalePainted ? 0 : 1;
+      const stageVisible = preStageHero && layerHideAtEnd > 0;
       if (bgDepthRef.current) {
-        bgDepthRef.current.style.visibility = heroReveal > 0.008 ? "visible" : "hidden";
-        bgDepthRef.current.style.opacity = heroReveal.toFixed(3);
+        bgDepthRef.current.style.visibility = stageVisible ? "visible" : "hidden";
+        bgDepthRef.current.style.opacity = stageVisible ? "1" : "0";
       }
       if (charDepthRef.current) {
-        const charOp = heroReveal * (1 - morphT);
-        charDepthRef.current.style.visibility = charOp > 0.008 ? "visible" : "hidden";
-        charDepthRef.current.style.opacity = charOp.toFixed(3);
+        charDepthRef.current.style.visibility = stageVisible ? "visible" : "hidden";
+        charDepthRef.current.style.opacity = stageVisible ? "1" : "0";
       }
       if (glowDepthRef.current) {
-        glowDepthRef.current.style.visibility = heroReveal > 0.008 ? "visible" : "hidden";
-        glowDepthRef.current.style.opacity = heroReveal.toFixed(3);
+        glowDepthRef.current.style.visibility = preStageHero ? "visible" : "hidden";
+        glowDepthRef.current.style.opacity = preStageHero ? "1" : "0";
       }
 
-      if (heroReveal <= 0.008) {
+      if (!preStageHero) {
         lastDrawRef.current.syncIdx = -1;
-        // Pre-warm frame 0 and finale frame onto GPU canvases behind opaque darkVeil before Zone C reveals
-        if (!isMobileIntro && !prewarmedFrame0 && p >= 0.25) {
+        // Stagger GPU canvas pre-warming AFTER Zone B fade-in settles (p >= 0.27) so Logo -> VIBRANZA stays silky
+        if (!isMobileIntro && !prewarmedFrame0 && p >= 0.27) {
           const preSync = getSynchronizedHeroFrames(0, -1, 1, true);
           if (preSync.resolvedIdx === 0 && preSync.bgSource && preSync.charSource) {
-            prewarmedFrame0 = true;
             const sizeSig = `${window.innerWidth}x${window.innerHeight}`;
-            const bgBmp =
-              typeof ImageBitmap !== "undefined" && preSync.bgSource instanceof ImageBitmap;
-            const charBmp =
-              typeof ImageBitmap !== "undefined" && preSync.charSource instanceof ImageBitmap;
-            if (drawCoverDrawable(bgCanvas, preSync.bgSource, false)) {
-              lastDrawRef.current.bgKey = `${canonicalBgIdx(0)}:${bgBmp ? "bmp" : "img"}:${sizeSig}`;
+            if (!prewarmedBg0) {
+              prewarmedBg0 = true;
+              const bgBmp =
+                typeof ImageBitmap !== "undefined" && preSync.bgSource instanceof ImageBitmap;
+              if (drawCoverDrawable(bgCanvas, preSync.bgSource, false)) {
+                lastDrawRef.current.bgKey = `${canonicalBgIdx(0)}:${bgBmp ? "bmp" : "img"}:${sizeSig}`;
+              }
+            } else if (!prewarmedChar0 && p >= 0.30) {
+              prewarmedChar0 = true;
+              const charBmp =
+                typeof ImageBitmap !== "undefined" && preSync.charSource instanceof ImageBitmap;
+              if (drawCoverDrawable(charCanvas, preSync.charSource, true)) {
+                lastDrawRef.current.charKey = `0:${charBmp ? "bmp" : "img"}:${sizeSig}`;
+              }
+            } else if (!prewarmedFinale && p >= 0.33) {
+              prewarmedFinale = true;
+              drawFinaleOnly();
+              lastDrawRef.current.syncIdx = 0;
+              lastDrawRef.current.exactDrawn = true;
+              prewarmedFrame0 = true;
             }
-            if (drawCoverDrawable(charCanvas, preSync.charSource, true)) {
-              lastDrawRef.current.charKey = `0:${charBmp ? "bmp" : "img"}:${sizeSig}`;
-            }
-            drawFinaleOnly();
-            lastDrawRef.current.syncIdx = 0;
-            lastDrawRef.current.exactDrawn = true;
           }
         }
       } else {
@@ -507,23 +542,23 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
         }
       }
 
-      // 4b) Comic-Ink Finale Morph into frame_0152.webp with kinetic zoom settle & Doomsday shockwave pulse
+      // 4b) Comic-Ink Finale Morph into frame_0152.webp with unified settle & Doomsday pulse
       if (finaleLayerRef.current && finaleCanvas) {
-        const finaleVis = morphT > 0.005 && heroReveal > 0.008;
+        const finaleVis = morphT > 0.005 && preStageHero;
         finaleLayerRef.current.style.visibility = finaleVis ? "visible" : "hidden";
-        finaleLayerRef.current.style.opacity = (morphT * heroReveal).toFixed(3);
+        finaleLayerRef.current.style.opacity = finaleVis ? morphT.toFixed(3) : "0";
 
         if (finaleVis) {
           drawFinaleOnly();
 
-          const morphZoom = lerp(1.048, 1.0, morphT);
+          const morphZoom = lerp(1.012, 1.0, morphT);
           const flash = Math.sin(morphT * Math.PI);
           finaleLayerRef.current.style.transform = `scale(${morphZoom.toFixed(4)})`;
           finaleLayerRef.current.style.filter = "none";
 
           if (finalePulseRef.current) {
-            finalePulseRef.current.style.opacity = (flash * 0.65).toFixed(3);
-            finalePulseRef.current.style.transform = `translate(-50%, -50%) scale(${lerp(0.28, 1.9, morphT).toFixed(3)})`;
+            finalePulseRef.current.style.opacity = (flash * 0.55).toFixed(3);
+            finalePulseRef.current.style.transform = `translate(-50%, -50%) scale(${lerp(0.35, 1.85, morphT).toFixed(3)})`;
           }
         } else if (finalePulseRef.current) {
           finalePulseRef.current.style.opacity = "0";
@@ -532,8 +567,8 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
 
       // Between-layer VIBRANZA illuminates cleanly behind lit Doom and recedes smoothly
       if (betweenTitleRef.current) {
-        const btIn = smoothstep(0.46, 0.495, p);
-        const btOut = 1 - smoothstep(0.555, 0.625, p);
+        const btIn = smoothstep(ZONE_B_END_P, 0.535, p);
+        const btOut = 1 - smoothstep(0.575, 0.645, p);
         const titleOp = Math.min(btIn, btOut);
         const px = Number(betweenTitleRef.current.dataset.parallaxX || 0);
         const py = Number(betweenTitleRef.current.dataset.parallaxY || 0);
@@ -550,20 +585,71 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
         scrubFillRef.current.style.transform = `scaleX(${heroT.toFixed(4)})`;
       }
       if (ctaRef.current) {
-        const o = clamp((heroT - 0.68) / 0.14);
+        const o = clamp((heroT - 0.7) / 0.16);
         ctaRef.current.style.opacity = o.toFixed(3);
         ctaRef.current.style.transform = `translate3d(0, ${((1 - o) * 28).toFixed(1)}px, 0)`;
         ctaRef.current.style.pointerEvents = o > 0.5 ? "auto" : "none";
       }
       if (cueRef.current) {
-        const cueOp = introFinished ? 1 : clamp((heroT - 0.92) / 0.08);
+        const cueOp = introFinished ? 1 : clamp((heroT - 0.9) / 0.1);
         cueRef.current.style.opacity = cueOp.toFixed(3);
         cueRef.current.style.pointerEvents = cueOp > 0.5 ? "auto" : "none";
       }
     };
 
+    // Mobile-only Zone B: giant VIBRANZA letters scroll bottom-to-top like a vertical wave-reactive marquee
+    const applyMobileVerticalMarquee = (u) => {
+      const el = mobileMarqueeRef.current;
+      if (!el) return;
+      const vis = u < 0.995;
+      el.style.visibility = vis ? "visible" : "hidden";
+      el.style.opacity = vis ? "1" : "0";
+      if (!vis) return;
+
+      const vh = window.innerHeight || 844;
+      const marqueeH = el.offsetHeight || vh * 1.15;
+      const startY = vh - 6;
+      const endY = -(marqueeH + 24);
+      const y = lerp(startY, endY, clamp(u));
+      el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+
+      if (mobilePulsePhase === 0) {
+        mobilePulsePhase = 1;
+        window.dispatchEvent(new CustomEvent("vb27:wave-pulse", { detail: { pulse: 42 } }));
+      } else if (mobilePulsePhase === 1 && u >= 0.34) {
+        mobilePulsePhase = 2;
+        window.dispatchEvent(new CustomEvent("vb27:wave-pulse", { detail: { pulse: 38 } }));
+      } else if (mobilePulsePhase === 2 && u >= 0.68) {
+        mobilePulsePhase = 3;
+        window.dispatchEvent(new CustomEvent("vb27:wave-pulse", { detail: { pulse: 36 } }));
+      }
+    };
+
+    const renderMobileMarquee = (u) => {
+      setChrome(false);
+
+      if (darkVeilRef.current) {
+        darkVeilRef.current.style.backgroundColor = "rgb(0, 0, 0)";
+        darkVeilRef.current.style.opacity = "1";
+        darkVeilRef.current.style.visibility = "visible";
+      }
+      if (introLogoRef.current) {
+        introLogoRef.current.style.visibility = "hidden";
+        introLogoRef.current.style.opacity = "0";
+      }
+      if (whiteWaveRef.current) {
+        whiteWaveRef.current.style.visibility = "hidden";
+        whiteWaveRef.current.style.opacity = "0";
+      }
+      // Pre-draw finale frame once mid-marquee so zero frame spike hits during transition
+      if (!lastDrawRef.current.finaleExact && u >= 0.4 && u <= 0.65) {
+        drawFinaleOnly();
+      }
+      applyMobileVerticalMarquee(u);
+    };
+
     // Mobile & direct finale resting renderer: never touches 0..150 frame sequence
-    const renderDirectFinale = (u, keepChromeHidden = false) => {
+    const renderDirectFinale = (u, keepChromeHidden = false, marqueeTailU = 1) => {
       setChrome(!keepChromeHidden);
       activeRenderStateRef.current = {
         heroReveal: 1,
@@ -580,8 +666,14 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
         whiteWaveRef.current.style.visibility = "hidden";
         whiteWaveRef.current.style.opacity = "0";
       }
+      if (marqueeTailU < 0.995) {
+        applyMobileVerticalMarquee(marqueeTailU);
+      } else if (mobileMarqueeRef.current) {
+        mobileMarqueeRef.current.style.visibility = "hidden";
+        mobileMarqueeRef.current.style.opacity = "0";
+      }
       if (darkVeilRef.current) {
-        const veilOut = 1 - smoothstep(0.02, 0.85, u);
+        const veilOut = 1 - smoothstep(0.0, 0.85, u);
         darkVeilRef.current.style.backgroundColor = "rgb(0, 0, 0)";
         darkVeilRef.current.style.opacity = veilOut.toFixed(3);
         darkVeilRef.current.style.visibility = veilOut > 0.005 ? "visible" : "hidden";
@@ -599,24 +691,23 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
         charDepthRef.current.style.opacity = "0";
       }
 
-      const finaleIn = smoothstep(0.05, 0.85, u);
       if (glowDepthRef.current) {
-        glowDepthRef.current.style.visibility = finaleIn > 0.008 ? "visible" : "hidden";
-        glowDepthRef.current.style.opacity = finaleIn.toFixed(3);
+        glowDepthRef.current.style.visibility = "visible";
+        glowDepthRef.current.style.opacity = "1";
       }
 
       if (finaleLayerRef.current && finaleCanvas) {
-        finaleLayerRef.current.style.visibility = finaleIn > 0.005 ? "visible" : "hidden";
-        finaleLayerRef.current.style.opacity = finaleIn.toFixed(3);
+        finaleLayerRef.current.style.visibility = "visible";
+        finaleLayerRef.current.style.opacity = "1";
         drawFinaleOnly();
-        const morphZoom = lerp(1.03, 1.0, smoothstep(0.05, 1.0, u));
+        const morphZoom = lerp(1.018, 1.0, smoothstep(0.0, 1.0, u));
         finaleLayerRef.current.style.transform = `scale(${morphZoom.toFixed(4)})`;
         finaleLayerRef.current.style.filter = "none";
 
         if (finalePulseRef.current) {
           const flash = Math.sin(u * Math.PI);
-          finalePulseRef.current.style.opacity = (flash * 0.45).toFixed(3);
-          finalePulseRef.current.style.transform = `translate(-50%, -50%) scale(${lerp(0.4, 1.7, u).toFixed(3)})`;
+          finalePulseRef.current.style.opacity = (flash * 0.4).toFixed(3);
+          finalePulseRef.current.style.transform = `translate(-50%, -50%) scale(${lerp(0.45, 1.65, u).toFixed(3)})`;
         }
       }
 
@@ -643,7 +734,9 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
       if (introFinished) {
         renderDirectFinale(1);
       } else if (isMobileIntro && inMobileFinalePhase) {
-        renderDirectFinale(mobileTransitionU);
+        renderDirectFinale(mobileTransitionU, mobileTransitionU < 0.5, mobileMarqueeU);
+      } else if (isMobileIntro && inMobileMarqueePhase) {
+        renderMobileMarquee(mobileMarqueeU);
       } else {
         renderScene(currentProgress);
       }
@@ -668,9 +761,12 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
     const finishIntro = () => {
       introFinished = true;
       currentProgress = 1;
+      mobileMarqueeU = 1;
       mobileTransitionU = 1;
+      inMobileMarqueePhase = false;
       inMobileFinalePhase = false;
       renderDirectFinale(1);
+      releaseIntroMotionBitmaps();
       markHomeIntroCompleted();
       setChrome(true);
       unlockScroll("hero-intro");
@@ -710,17 +806,16 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
     }
 
     const warmForwardForProgress = (tp) => {
-      if (isMobileIntro || tp < 0.15) return;
-      const tHeroT = clamp((tp - 0.46) / 0.54);
-      const tScrubT = clamp(tHeroT / 0.9);
+      if (isMobileIntro || tp < 0.28) return;
+      const tHeroT = clamp((tp - ZONE_B_END_P) / (1 - ZONE_B_END_P));
+      const tScrubT = clamp(tHeroT / 0.96);
       const tFrameIdx = Math.min(
         CHAR_FRAME_COUNT - 1,
         Math.round(tScrubT * (CHAR_FRAME_COUNT - 1))
       );
-      const targetIdx = tHeroT > 0.85 ? BG_FRAME_COUNT - 1 : tFrameIdx;
-      if (targetIdx === lastWarmedIdx) return;
-      lastWarmedIdx = targetIdx;
-      warmHeroBitmapWindow(targetIdx, 1, true);
+      if (tFrameIdx === lastWarmedIdx) return;
+      lastWarmedIdx = tFrameIdx;
+      warmHeroBitmapWindow(tFrameIdx, 1, true);
     };
 
     const stepIntroClock = (now) => {
@@ -737,24 +832,28 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
 
       if (isMobileIntro) {
         elapsedMs = Math.min(MOBILE_INTRO_TOTAL_DURATION_MS, elapsedMs + dtMs);
-        const zoneBEndMs = MOBILE_LOGO_DURATION_MS + MOBILE_TEXT_DURATION_MS;
-        if (elapsedMs < zoneBEndMs) {
+        if (elapsedMs < MOBILE_MARQUEE_START_MS) {
+          inMobileMarqueePhase = false;
           inMobileFinalePhase = false;
-          currentProgress =
-            elapsedMs <= MOBILE_LOGO_DURATION_MS
-              ? lerp(0, ZONE_A_END_P, elapsedMs / MOBILE_LOGO_DURATION_MS)
-              : lerp(
-                  ZONE_A_END_P,
-                  ZONE_B_END_P,
-                  (elapsedMs - MOBILE_LOGO_DURATION_MS) / MOBILE_TEXT_DURATION_MS
-                );
+          currentProgress = lerp(0, ZONE_A_END_P, clamp(elapsedMs / MOBILE_LOGO_DURATION_MS));
           renderScene(currentProgress);
-        } else {
-          inMobileFinalePhase = true;
-          mobileTransitionU = clamp(
-            (elapsedMs - zoneBEndMs) / MOBILE_FINALE_FADE_MS
+        } else if (elapsedMs < MOBILE_FINALE_START_MS) {
+          inMobileMarqueePhase = true;
+          inMobileFinalePhase = false;
+          mobileMarqueeU = clamp(
+            (elapsedMs - MOBILE_MARQUEE_START_MS) / MOBILE_MARQUEE_DURATION_MS
           );
-          renderDirectFinale(mobileTransitionU, mobileTransitionU < 0.55);
+          renderMobileMarquee(mobileMarqueeU);
+        } else {
+          inMobileMarqueePhase = false;
+          inMobileFinalePhase = true;
+          mobileMarqueeU = clamp(
+            (elapsedMs - MOBILE_MARQUEE_START_MS) / MOBILE_MARQUEE_DURATION_MS
+          );
+          mobileTransitionU = clamp(
+            (elapsedMs - MOBILE_FINALE_START_MS) / MOBILE_FINALE_FADE_MS
+          );
+          renderDirectFinale(mobileTransitionU, mobileTransitionU < 0.5, mobileMarqueeU);
         }
 
         if (elapsedMs >= MOBILE_INTRO_TOTAL_DURATION_MS) {
@@ -766,50 +865,10 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
       }
 
       // Desktop time-driven sequence (Logo ~1.5s -> Text ~1.5s -> 151 Frames ~4s -> Finale)
-      const candidateElapsed = Math.min(INTRO_TOTAL_DURATION_MS, elapsedMs + dtMs);
-      const candidateP = desktopElapsedToProgress(candidateElapsed);
-      warmForwardForProgress(candidateP);
-
-      const zoneBEndMs = INTRO_LOGO_DURATION_MS + INTRO_TEXT_DURATION_MS;
-      if (candidateElapsed >= zoneBEndMs) {
-        const cHeroT = clamp((candidateP - 0.46) / 0.54);
-        const cScrubT = clamp(cHeroT / 0.9);
-        const cFrameIdx = Math.min(
-          CHAR_FRAME_COUNT - 1,
-          Math.round(cScrubT * (CHAR_FRAME_COUNT - 1))
-        );
-        const cMorphT = smoothstep(0.885, 0.985, cHeroT);
-        const needChar = cMorphT < 0.995;
-
-        if (cMorphT < 0.995) {
-          if (!bufferingPaused) {
-            if (
-              totalBufferStallMs < MAX_TOTAL_BUFFER_STALL_MS &&
-              !isHeroFramePairSettledOrErrored(cFrameIdx, needChar)
-            ) {
-              bufferingPaused = true;
-              bufferPauseStartedAt = now;
-              warmHeroBitmapWindow(cFrameIdx, 1, true);
-              introRafId = requestAnimationFrame(stepIntroClock);
-              return;
-            }
-          } else {
-            const recovered = isHeroBufferRangeReady(cFrameIdx, 1, needChar);
-            const stallElapsed = now - bufferPauseStartedAt;
-            const hitTotalBudget = totalBufferStallMs + stallElapsed >= MAX_TOTAL_BUFFER_STALL_MS;
-            if (!recovered && stallElapsed < BUFFER_STALL_TIMEOUT_MS && !hitTotalBudget) {
-              warmHeroBitmapWindow(cFrameIdx, 1, true);
-              introRafId = requestAnimationFrame(stepIntroClock);
-              return;
-            }
-            totalBufferStallMs += stallElapsed;
-            bufferingPaused = false;
-          }
-        }
-      }
-
-      elapsedMs = candidateElapsed;
-      currentProgress = candidateP;
+      // Advances smoothly like a normal video clock without stalling at the end.
+      elapsedMs = Math.min(INTRO_TOTAL_DURATION_MS, elapsedMs + dtMs);
+      currentProgress = desktopElapsedToProgress(elapsedMs);
+      warmForwardForProgress(currentProgress);
       renderScene(currentProgress);
 
       if (elapsedMs >= INTRO_TOTAL_DURATION_MS) {
@@ -841,11 +900,14 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
 
     const unsubFrameReady = onHeroFrameReady(({ kind, idx }) => {
       const cur = activeRenderStateRef.current;
-      if (cur.heroReveal <= 0.008 && !introFinished) return;
       const isNeededFinale =
         kind === "bg" &&
         (introFinished || cur.mobileDirectFinale || cur.morphT > 0.005) &&
         idx === BG_FRAME_COUNT - 1;
+      if (!introFinished && introRafId) {
+        return;
+      }
+      if (cur.heroReveal <= 0.008 && !introFinished) return;
       if (
         isNeededFinale ||
         !lastDrawRef.current.exactDrawn ||
@@ -1003,18 +1065,10 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
           <HeroBetweenTitle />
         </div>
 
-        {/* Zone A / B Veil (z-4): Pure Pitch Black (#000) behind Logo & VIBRANZA Wordmark -> Dissolves for Hero */}
-        <div
-          ref={darkVeilRef}
-          className="pointer-events-none absolute inset-0 z-[4] will-change-[opacity]"
-          style={{ backgroundColor: "rgb(0, 0, 0)", opacity: 1 }}
-          aria-hidden="true"
-        />
-
-        {/* Layer 4 (z-5): Illuminated Transparent Character WebP Frames Drawn OVER Between-VIBRANZA */}
+        {/* Layer 4 (z-4): Illuminated Transparent Character WebP Frames Drawn OVER Between-VIBRANZA */}
         <div
           ref={charDepthRef}
-          className="pointer-events-none absolute inset-0 z-[5] will-change-[transform,opacity]"
+          className="pointer-events-none absolute inset-0 z-[4] will-change-[transform,opacity]"
           style={{ transform: "scale(1.085)", opacity: 0 }}
         >
           <canvas
@@ -1053,10 +1107,18 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
         {/* Subtle Bottom Vignette Blending Into Next Section */}
         <div className="vhero-shade z-[5]" aria-hidden="true" />
 
-        {/* Zone A (z-6 inside Stage 1 -> wave-reactive at z-7 via ParticleScene fgRef): Big Bright Silver VIBRANZA Logo on Black */}
+        {/* Zone A / B Veil (z-6): Pure Pitch Black (#000) covering hero layers -> dissolves cleanly for Hero */}
+        <div
+          ref={darkVeilRef}
+          className="pointer-events-none absolute inset-0 z-[6] will-change-[opacity]"
+          style={{ backgroundColor: "rgb(0, 0, 0)", opacity: 1 }}
+          aria-hidden="true"
+        />
+
+        {/* Zone A (z-7 inside Stage 1 -> wave-reactive via ParticleScene fgRef): Big Bright Silver VIBRANZA Logo on Black */}
         <div
           ref={introLogoRef}
-          className="pointer-events-none absolute inset-0 z-[6] flex items-center justify-center px-4 will-change-[transform,opacity]"
+          className="pointer-events-none absolute inset-0 z-[7] flex items-center justify-center px-4 will-change-[transform,opacity]"
           style={{
             paddingBottom: "8vh",
             visibility: "visible",
@@ -1077,15 +1139,31 @@ export default function VibranzaHeroScroll({ onChromeReveal }) {
           />
         </div>
 
-        {/* Zone B (z-6 inside Stage 1 -> painted at z-7 by ParticleScene fgRef): Large Pure White Wave VIBRANZA */}
+        {/* Zone B (z-7 inside Stage 1 -> painted by ParticleScene fgRef on desktop): Large Pure White Wave VIBRANZA */}
         <div
           ref={whiteWaveRef}
-          className="pointer-events-none absolute inset-0 z-[6] flex items-center justify-center px-4 text-center will-change-[transform,opacity]"
+          className="pointer-events-none absolute inset-0 z-[7] flex items-center justify-center px-4 text-center will-change-[transform,opacity]"
           style={{ paddingBottom: "8vh", visibility: "hidden", opacity: 0 }}
         >
           <h2 data-wave-text className="doom-white-wave-wordmark">
             VIBRANZA
           </h2>
+        </div>
+
+        {/* Zone B Mobile-Only: Vertical Big-Letter Wave-Reactive VIBRANZA Marquee (bottom -> top) */}
+        <div
+          ref={mobileMarqueeRef}
+          data-wave-text
+          data-wave-marquee="1"
+          className="doom-mobile-marquee-wrap pointer-events-none absolute inset-x-0 top-0 z-[7] will-change-transform md:hidden"
+          style={{ visibility: "hidden", opacity: 0, transform: "translate3d(0, 100vh, 0)" }}
+          aria-hidden="true"
+        >
+          {HERO_WORDMARK_LETTERS.map((letter, idx) => (
+            <span key={idx} className="doom-mobile-marquee-letter">
+              {letter}
+            </span>
+          ))}
         </div>
       </div>
 

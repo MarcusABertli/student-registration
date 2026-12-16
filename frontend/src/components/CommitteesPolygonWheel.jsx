@@ -207,6 +207,7 @@ export default function CommitteesPolygonWheel({
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
         el.style.zIndex = String(zIdx);
         el.style.opacity = opacity.toFixed(3);
+        el.style.visibility = opacity > 0.01 ? "visible" : "hidden";
         el.style.pointerEvents = opacity > 0.2 ? "auto" : "none";
       }
     },
@@ -305,27 +306,59 @@ export default function CommitteesPolygonWheel({
 
   const hoveringSideCard = hoveredSlot !== null && hoveredSlot !== safeSlotState;
 
-  // Advance one card at a time cleanly, spending dwellMs in the center showing committee details
+  // Advance one card at a time cleanly while visible in viewport, spending dwellMs in center
   useEffect(() => {
     if (!autoAdvance || reduced || slotCount <= 1) return undefined;
     if (hoveringSideCard || isDragging || spinningCoastRef.current) return undefined;
 
     let intervalId = 0;
+    let initialId = 0;
+    let isInView = typeof IntersectionObserver === "undefined";
+
     const stepNext = () => {
-      if (document.hidden || dragRef.current.active || spinningCoastRef.current) return;
+      if (!isInView || document.hidden || dragRef.current.active || spinningCoastRef.current) return;
       const base = Math.round(wheelPosRef.current);
       spinToSlotRef.current?.(mod(base + 1, slotCount), { duration: 0.84 });
     };
 
-    // Quick initial nudge after entering stage so movement is immediately noticeable, then dwellMs cadence
-    const initialId = window.setTimeout(() => {
-      stepNext();
-      intervalId = window.setInterval(stepNext, dwellMs);
-    }, Math.min(1200, dwellMs));
+    const startTimers = () => {
+      if (initialId || intervalId) return;
+      initialId = window.setTimeout(() => {
+        initialId = 0;
+        stepNext();
+        intervalId = window.setInterval(stepNext, dwellMs);
+      }, Math.min(1200, dwellMs));
+    };
+
+    const stopTimers = () => {
+      if (initialId) {
+        window.clearTimeout(initialId);
+        initialId = 0;
+      }
+      if (intervalId) {
+        window.clearInterval(intervalId);
+        intervalId = 0;
+      }
+    };
+
+    let io = null;
+    if (typeof IntersectionObserver !== "undefined" && viewportRef.current) {
+      io = new IntersectionObserver(
+        ([entry]) => {
+          isInView = Boolean(entry?.isIntersecting);
+          if (isInView) startTimers();
+          else stopTimers();
+        },
+        { rootMargin: "150px 0px" }
+      );
+      io.observe(viewportRef.current);
+    } else {
+      startTimers();
+    }
 
     return () => {
-      window.clearTimeout(initialId);
-      if (intervalId) window.clearInterval(intervalId);
+      io?.disconnect();
+      stopTimers();
     };
   }, [autoAdvance, reduced, slotCount, hoveringSideCard, isDragging, dwellMs]);
 

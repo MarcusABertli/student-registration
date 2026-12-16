@@ -173,11 +173,6 @@ class Event(models.Model):
     date_display = models.CharField(max_length=120, blank=True)
     time = models.CharField(max_length=150, default="TBA")
     venue = models.CharField(max_length=150, default="Christ College Campus, Vizhinjam")
-    poster = models.CharField(
-        max_length=500,
-        blank=True,
-        help_text="Relative path or URL to event poster artwork.",
-    )
 
     participation_type = models.CharField(
         max_length=16,
@@ -209,9 +204,6 @@ class Event(models.Model):
     is_visible = models.BooleanField(default=True)
     is_registration_open = models.BooleanField(default=True)
 
-    payment_qr_image = models.ImageField(
-        upload_to="payment_qr/", blank=True, null=True
-    )
     form_config = models.JSONField(default=dict, blank=True)
     whatsapp_invite_link = models.URLField(max_length=500, blank=True)
     committee_name = models.CharField(max_length=160, blank=True)
@@ -293,7 +285,6 @@ class Staff(models.Model):
         related_name="staff_profile",
     )
     full_name = models.CharField(max_length=150)
-    email = models.EmailField(blank=True)
     role = models.CharField(
         max_length=24,
         choices=ROLE_CHOICES,
@@ -320,8 +311,6 @@ class Staff(models.Model):
     def save(self, *args, **kwargs):
         if not self.full_name and self.user_id:
             self.full_name = self.user.get_full_name() or self.user.username
-        if not self.email and self.user_id:
-            self.email = self.user.email
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:

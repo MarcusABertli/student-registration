@@ -13,10 +13,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import {
-  registerForEvent,
-  resolveBackendAssetUrl,
-} from "../api/client";
+import { registerForEvent } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import {
   COLLEGE_SEMESTER_OPTIONS,
@@ -250,19 +247,22 @@ export default function RegistrationForm({ event, onSuccess }) {
     );
   }
 
-  const qrImageSrc = resolveBackendAssetUrl(
-    event.effective_payment_qr_url ||
-      visibilityConfig?.default_payment_qr_url ||
-      "/images/fest/payment-qr.png"
-  );
+  const qrImageSrc = "/images/fest/payment-qr.png";
   const upiId = event.upi_id || visibilityConfig?.default_upi_id || "christcollege48qr@fbl";
   const upiName = event.upi_name || visibilityConfig?.default_upi_name || "Christ College";
 
+  const showPaymentQr =
+    !isDayOneFree &&
+    (fc.show_payment_qr !== undefined
+      ? Boolean(fc.show_payment_qr)
+      : Boolean(fc.payment_required || Number(event?.registration_fee || 0) > 0));
+
   const showPaymentSection =
     !isDayOneFree &&
-    (Boolean(fc.show_payment_qr) ||
+    (showPaymentQr ||
       Boolean(fc.payment_required) ||
-      Boolean(fc.show_payment_fields));
+      Boolean(fc.show_payment_fields) ||
+      Number(event?.registration_fee || 0) > 0);
 
   const showClassDept = fc.show_class_course !== false;
   const hasProfileIdCard = Boolean(participant?.id_card_url);
@@ -773,7 +773,7 @@ export default function RegistrationForm({ event, onSuccess }) {
               )}
             </div>
 
-            {fc.show_payment_qr && (
+            {showPaymentQr && (
               <div className="flex flex-col items-center gap-3 rounded-lg border border-white/10 bg-black/55 p-3 sm:flex-row">
                 <div className="h-32 w-32 shrink-0 overflow-hidden rounded-lg border border-white/20 bg-white p-1.5">
                   <img

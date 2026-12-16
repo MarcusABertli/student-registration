@@ -209,7 +209,7 @@ export default function OrganisersSection() {
           />
 
           {activeCommittee && (
-            <div className="mx-5 mt-3 flex items-center gap-4 rounded border border-[#00ff9c]/45 bg-[#03130d]/95 p-4">
+            <div className="mx-5 mt-3 flex min-h-[112px] items-center gap-4 rounded border border-[#00ff9c]/45 bg-[#03130d]/95 p-4">
               <div className="flex shrink-0 -space-x-3">
                 {mobileMembers.map((m) => (
                   <div
@@ -221,13 +221,13 @@ export default function OrganisersSection() {
                 ))}
               </div>
               <div className="min-w-0">
-                <span className="font-mono text-[10px] tracking-[0.22em] text-[#00ff9c] uppercase">
+                <span className="block truncate font-mono text-[10px] tracking-[0.22em] text-[#00ff9c] uppercase">
                   EVENT COMMITTEE // {activeCommittee.roleNote}
                 </span>
-                <h4 className="mt-0.5 font-['Anton',sans-serif] text-xl text-[#eafff6] uppercase">
+                <h4 className="mt-0.5 line-clamp-1 font-['Anton',sans-serif] text-xl text-[#eafff6] uppercase">
                   {activeCommittee.committee}
                 </h4>
-                <p className="text-xs font-medium text-[#9dffd6]">{activeCommittee.faculty}</p>
+                <p className="line-clamp-2 text-xs font-medium text-[#9dffd6]">{activeCommittee.faculty}</p>
               </div>
             </div>
           )}

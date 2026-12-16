@@ -153,6 +153,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
         el.style.zIndex = String(zIdx);
         el.style.opacity = opacity.toFixed(3);
+        el.style.visibility = opacity > 0.01 ? "visible" : "hidden";
         el.style.pointerEvents = opacity > 0.2 ? "auto" : "none";
       }
     },
@@ -299,28 +300,54 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
     spinningCoastRef.current = false;
     velocityRef.current = 0;
 
+    const isTouch = e.pointerType !== "mouse";
     dragRef.current = {
       active: true,
       pointerId: e.pointerId,
       startX: e.clientX,
+      startY: e.clientY,
       lastX: e.clientX,
       lastTime: performance.now(),
       totalMove: 0,
       downSlot,
-      isTouch: e.pointerType !== "mouse",
+      isTouch,
+      axisLocked: isTouch ? null : "x",
     };
 
-    setIsDragging(true);
-    try {
-      viewportRef.current?.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic events
+    if (!isTouch) {
+      setIsDragging(true);
+      try {
+        viewportRef.current?.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic events
+      }
     }
   };
 
   const handlePointerMove = (e) => {
     const drag = dragRef.current;
     if (!drag.active || drag.pointerId !== e.pointerId) return;
+
+    if (drag.axisLocked === null) {
+      const adx = Math.abs(e.clientX - drag.startX);
+      const ady = Math.abs(e.clientY - drag.startY);
+      if (ady > 8 && ady > adx) {
+        drag.active = false;
+        setIsDragging(false);
+        return;
+      }
+      if (adx > 8 && adx >= ady) {
+        drag.axisLocked = "x";
+        setIsDragging(true);
+        try {
+          viewportRef.current?.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore synthetic events
+        }
+      } else {
+        return;
+      }
+    }
 
     const now = performance.now();
     const dx = e.clientX - drag.lastX;
@@ -409,6 +436,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
     <section
       id="events"
       ref={sectionRef}
+      style={{ overflowAnchor: "none" }}
       className="events-landing-landingpage-wrapper relative overflow-x-clip border-t border-[#00ff9c]/10 bg-transparent"
     >
       <div className="section-heading-wrapper">

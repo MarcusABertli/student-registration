@@ -380,7 +380,6 @@ class SimplifiedFestModelTests(TestCase):
         vol_staff = Staff.objects.create(
             user=vol_user,
             full_name="Volunteer One",
-            email="vol1@example.com",
             role=Staff.ROLE_VOLUNTEER,
         )
         vol_staff.assigned_events.add(self.event2)  # Only assigned to event2
@@ -433,7 +432,6 @@ class SimplifiedFestModelTests(TestCase):
         coord_staff = Staff.objects.create(
             user=coord_user,
             full_name="Coordinator One",
-            email="coord1@example.com",
             role=Staff.ROLE_COORDINATOR,
         )
         coord_staff.assigned_events.add(self.event1)
@@ -610,7 +608,6 @@ class SimplifiedFestModelTests(TestCase):
         staff_admin = StaffAdmin(Staff, admin_site)
         form = StaffAdmin.StaffAdminForm(
             data={
-                "email": "priya@christcollege.edu",
                 "is_active": True,
                 "login_username": "prof_priya",
                 "login_password": "StrongPassword@2027",
@@ -656,7 +653,6 @@ class SimplifiedFestModelTests(TestCase):
         vol_staff = Staff.objects.create(
             user=vol_user,
             full_name="Dash Volunteer",
-            email="voldash@example.com",
             role=Staff.ROLE_VOLUNTEER,
         )
         vol_staff.assigned_events.add(self.event1)
@@ -700,7 +696,6 @@ class SimplifiedFestModelTests(TestCase):
         staff_profile = Staff.objects.create(
             user=staff_user,
             full_name="Spot Coordinator",
-            email="spotcoord@example.com",
             role=Staff.ROLE_COORDINATOR,
             can_spot_register=True,
         )
@@ -739,16 +734,15 @@ class SimplifiedFestModelTests(TestCase):
         suspended_res = self.client.get(reverse("dashboard-overview"))
         self.assertEqual(suspended_res.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_event_relative_poster_and_long_time_save_in_admin_and_serializer(self):
+    def test_event_long_time_save_in_admin_and_serializer(self):
         from django.forms import modelform_factory
         from .serializers import DashboardEventSerializer
 
         ev = Event.objects.create(
-            event_name="Relative Poster Event",
-            description="Verifies relative poster paths and longer schedule strings save cleanly.",
+            event_name="Long Schedule Event",
+            description="Verifies longer schedule strings save cleanly.",
             category=Event.CATEGORY_TECHNICAL,
             day=Event.DAY_ONE,
-            poster="/images/fest/event-robotics.webp",
             time="Report: 9:00 AM • CBT: 9:30 AM (20 min) • Listening: 10:15 AM (30 min) • Final: 1:00 PM",
         )
         ev.full_clean()
@@ -766,7 +760,6 @@ class SimplifiedFestModelTests(TestCase):
                 "date_display": "",
                 "time": ev.time,
                 "venue": ev.venue,
-                "poster": "/images/fest/event-literary.svg",
                 "participation_type": ev.participation_type,
                 "min_team_size": ev.min_team_size,
                 "max_team_size": ev.max_team_size,
@@ -796,17 +789,16 @@ class SimplifiedFestModelTests(TestCase):
         )
         self.assertTrue(form.is_valid(), form.errors)
         saved = form.save()
-        self.assertEqual(saved.poster, "/images/fest/event-literary.svg")
 
         ser = DashboardEventSerializer(
             instance=saved,
-            data={"poster": "/images/fest/event-sports.webp"},
+            data={"venue": "Main Auditorium"},
             partial=True,
         )
         self.assertTrue(ser.is_valid(), ser.errors)
         ser.save()
         saved.refresh_from_db()
-        self.assertEqual(saved.poster, "/images/fest/event-sports.webp")
+        self.assertEqual(saved.venue, "Main Auditorium")
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_doomsday_email_pass_pdf_and_payment_qr_defaults(self):

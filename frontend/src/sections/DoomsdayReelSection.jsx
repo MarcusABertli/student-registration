@@ -298,7 +298,10 @@ export default function DoomsdayReelSection() {
       id="gallery-archive"
       ref={sectionRef}
       className="relative border-t border-[#00ff9c]/15 bg-transparent"
-      style={{ height: reduced ? "auto" : `${frames.length * 52}vh` }}
+      style={{
+        height: reduced ? "auto" : `${frames.length * 48}svh`,
+        overflowAnchor: "none",
+      }}
       aria-label="VIBRANZA fest gallery archive"
     >
       <div
@@ -308,8 +311,8 @@ export default function DoomsdayReelSection() {
             : "sticky top-0 flex h-[100svh] items-center overflow-hidden"
         }
       >
-        <div className="pointer-events-none absolute top-[10vh] left-[6vw] z-[4]">
-          <span className="block font-mono text-xs tracking-[0.48em] text-[#00ff9c] uppercase">
+        <div className="pointer-events-none absolute top-[11vh] right-[6vw] left-[6vw] z-[4] md:top-[10vh] md:right-auto">
+          <span className="block font-mono text-[10px] tracking-[0.38em] text-[#00ff9c] uppercase sm:text-xs sm:tracking-[0.48em]">
             VIBRANZA // VISUAL ARCHIVE
           </span>
           <h2 data-wave-text className="mt-1.5 font-display text-2xl font-bold tracking-wider text-[#eafff6] uppercase sm:text-4xl">
@@ -317,7 +320,7 @@ export default function DoomsdayReelSection() {
           </h2>
         </div>
 
-        <div className="absolute top-[10.5vh] right-[6vw] z-[5]">
+        <div className="absolute bottom-[9.5vh] left-[6vw] z-[5] md:top-[10.5vh] md:right-[6vw] md:bottom-auto md:left-auto">
           <Link to="/gallery" className="doom-cta">
             Full Gallery →
           </Link>
@@ -372,22 +375,22 @@ export default function DoomsdayReelSection() {
                 <span className="doom-reel-bracket bl" />
                 <span className="doom-reel-bracket br" />
 
-                <div className="absolute top-4 left-12 z-[3] flex items-center gap-2 font-mono text-[11px] tracking-[0.3em] text-[#9dffd6] uppercase">
+                <div className="absolute top-3 left-5 z-[3] flex items-center gap-2 font-mono text-[10px] tracking-[0.24em] text-[#9dffd6] uppercase md:top-4 md:left-12 md:text-[11px] md:tracking-[0.3em]">
                   <span className="h-2 w-2 rounded-full bg-[#00ff9c] shadow-[0_0_12px_2px_rgba(0,255,156,0.7)]" />
                   <span>FRAME {String(idx + 1).padStart(2, "0")}</span>
                 </div>
-                <span className="absolute top-4 right-12 z-[3] font-mono text-[11px] tracking-[0.22em] text-[#d2f0e4]/70 uppercase">
+                <span className="absolute top-3 right-5 z-[3] font-mono text-[10px] tracking-[0.18em] text-[#d2f0e4]/75 uppercase md:top-4 md:right-12 md:text-[11px] md:tracking-[0.22em]">
                   {frame.category}
                 </span>
 
-                <div className="absolute right-8 bottom-6 left-8 z-[3] md:right-14 md:bottom-8 md:left-14">
-                  <div className="mb-1.5 font-mono text-[10px] tracking-[0.38em] text-[#00ff9c]/85 uppercase">
+                <div className="absolute right-5 bottom-4 left-5 z-[3] md:right-14 md:bottom-8 md:left-14">
+                  <div className="mb-1 font-mono text-[9.5px] tracking-[0.28em] text-[#00ff9c]/85 uppercase md:mb-1.5 md:text-[10px] md:tracking-[0.38em]">
                     {FEST_CONFIG.collegeShort} · GALLERY
                   </div>
-                  <div className="font-display text-[clamp(1.4rem,2.8vw,2.4rem)] leading-tight font-bold tracking-wider text-[#eafff6] uppercase drop-shadow-[0_0_24px_rgba(0,255,156,0.34)]">
+                  <div className="font-display text-lg leading-tight font-bold tracking-wider text-[#eafff6] uppercase drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)] md:text-[clamp(1.4rem,2.8vw,2.4rem)]">
                     {frame.title}
                   </div>
-                  <div className="mt-1.5 font-mono text-[clamp(11px,1vw,13px)] tracking-[0.14em] text-[#d6ece2]/75">
+                  <div className="mt-1 line-clamp-2 font-mono text-[11px] tracking-[0.08em] text-[#d6ece2]/85 md:mt-1.5 md:text-[clamp(11px,1vw,13px)] md:tracking-[0.14em]">
                     {frame.caption}
                   </div>
                 </div>

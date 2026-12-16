@@ -685,7 +685,7 @@ class DashboardRolesView(APIView):
                 "id": st.user_id,
                 "staff_id": st.id,
                 "username": st.user.username,
-                "email": st.email or st.user.email,
+                "email": st.user.email,
                 "full_name": st.full_name,
                 "role": st.role,
                 "committee_name": st.committee_name,
@@ -730,7 +730,6 @@ class DashboardRolesView(APIView):
             staff = Staff.objects.create(
                 user=user,
                 full_name=full_name,
-                email=email,
                 committee_name=str(request.data.get("committee_name") or ""),
                 role=role,
                 is_active=True,
@@ -751,7 +750,7 @@ class DashboardRoleDetailView(APIView):
         target_user = get_object_or_404(User, pk=user_id)
         staff, _ = Staff.objects.get_or_create(
             user=target_user,
-            defaults={"full_name": target_user.first_name or target_user.username, "email": target_user.email},
+            defaults={"full_name": target_user.first_name or target_user.username},
         )
 
         with transaction.atomic():

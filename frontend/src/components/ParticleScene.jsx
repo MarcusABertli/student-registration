@@ -241,6 +241,8 @@ const WAVE_TEXT_FS = `
   uniform float uWarpDrift;
   uniform vec2 uTextScrollOffset;
   uniform vec4 uTextBounds;
+  uniform float uTextScaleY;
+  uniform float uTextOffsetY;
 
   varying vec2 vUv;
 
@@ -267,7 +269,7 @@ const WAVE_TEXT_FS = `
   }
 
   void main() {
-    vec2 textUv = vUv + uTextScrollOffset;
+    vec2 textUv = vec2(vUv.x, vUv.y * uTextScaleY + uTextOffsetY) + uTextScrollOffset;
     if (
       textUv.x < uTextBounds.x ||
       textUv.x > uTextBounds.z ||
@@ -582,7 +584,14 @@ function getEffectiveWaveOpacity(el) {
   return alpha;
 }
 
-function getWaveTextSignature(vw, vh, cachedNodes, modalOpen, visibleNodesSet = null) {
+function getWaveTextSignature(
+  vw,
+  vh,
+  cachedNodes,
+  modalOpen,
+  visibleNodesSet = null,
+  heroOnly = false
+) {
   const fontsReady = !document.fonts || document.fonts.status === "loaded" ? "1" : "0";
   if (
     !cachedNodes.length ||
@@ -600,27 +609,36 @@ function getWaveTextSignature(vw, vh, cachedNodes, modalOpen, visibleNodesSet = 
     const isImg = el.tagName === "IMG";
     const isHeroLogo = el.hasAttribute("data-wave-logo");
     const isWhiteWave = el.classList.contains("doom-white-wave-wordmark");
+    const isMarquee = el.hasAttribute("data-wave-marquee");
+    if (heroOnly && !(isHeroLogo || isWhiteWave || isMarquee)) continue;
     if (isImg && (!el.complete || !el.naturalWidth)) {
       sig += `|img0`;
       continue;
     }
     const cs = window.getComputedStyle(el);
     const r = el.getBoundingClientRect();
-    const isHeroFade = isHeroLogo || isWhiteWave;
-    const minTopBound = isHeroFade ? 8 : 64;
+    const isHeroFade = isHeroLogo || isWhiteWave || isMarquee;
+    const minTopBound = isMarquee ? -40 : isHeroFade ? 8 : 64;
+    const maxBottomBound = isMarquee ? vh + 40 : vh - 8;
     const isVisibleAlpha = getEffectiveWaveOpacity(el) > (isHeroFade ? 0.008 : 0.025);
     const inView =
       r.width > 0 &&
       r.height > 0 &&
       r.bottom > minTopBound &&
-      r.top < vh - 8 &&
+      r.top < maxBottomBound &&
       isVisibleAlpha &&
       cs.visibility !== "hidden";
     if (!inView) {
       sig += `|0`;
       continue;
     }
-    const edgeTag = r.bottom > vh ? `b${Math.floor(r.bottom / 24)}` : "f";
+    const edgeTag = isMarquee
+      ? "m"
+      : r.top < 20
+        ? `t${Math.floor(r.top / 16)}`
+        : r.bottom > vh - 20
+          ? `b${Math.floor(r.bottom / 16)}`
+          : "f";
     const label = isImg ? el.currentSrc || el.getAttribute("src") || "img" : el.textContent;
     sig += `|1,${edgeTag},${Math.round(r.width / 16)},${Math.round(r.height / 16)}:${label}`;
   }
@@ -635,7 +653,8 @@ function paintWaveTextOverlay(
   dpr,
   cachedNodes,
   modalOpen,
-  visibleNodesSet = null
+  visibleNodesSet = null,
+  heroOnly = false
 ) {
   const emptyResult = {
     hasText: false,
@@ -643,17 +662,11 @@ function paintWaveTextOverlay(
     anchorEl: null,
     anchorTop: 0,
     isSticky: false,
+    canvasH: vh,
+    scaleY: 1,
+    offsetY: 0,
   };
   if (!ctx) return emptyResult;
-  const targetW = Math.max(1, Math.round(vw * dpr));
-  const targetH = Math.max(1, Math.round(vh * dpr));
-  if (textCanvas.width !== targetW || textCanvas.height !== targetH) {
-    textCanvas.width = targetW;
-    textCanvas.height = targetH;
-  }
-
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, targetW, targetH);
 
   const fontsReady = !document.fonts || document.fonts.status === "loaded";
   if (
@@ -668,13 +681,47 @@ function paintWaveTextOverlay(
     return emptyResult;
   }
 
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Check if a tall vertical mobile marquee is active so we can paint all its letters in one tall canvas pass
+  let activeMarqueeRect = null;
+  for (let i = 0; i < cachedNodes.length; i += 1) {
+    const el = cachedNodes[i];
+    if (!el.isConnected || (visibleNodesSet && !visibleNodesSet.has(el))) continue;
+    if (!el.hasAttribute("data-wave-marquee")) continue;
+    const cs = window.getComputedStyle(el);
+    const mr = el.getBoundingClientRect();
+    if (
+      mr.width > 0 &&
+      mr.height > 0 &&
+      mr.bottom > -40 &&
+      mr.top < vh + 40 &&
+      getEffectiveWaveOpacity(el) > 0.008 &&
+      cs.visibility !== "hidden"
+    ) {
+      activeMarqueeRect = mr;
+      break;
+    }
+  }
+
+  const canvasH = activeMarqueeRect ? Math.max(vh, Math.ceil(activeMarqueeRect.height + 32)) : vh;
+  const canvasOriginY = activeMarqueeRect ? activeMarqueeRect.top - 16 : 0;
+
+  const targetW = Math.max(1, Math.round(vw * dpr));
+  const targetH = Math.max(1, Math.round(canvasH * dpr));
+  if (textCanvas.width !== targetW || textCanvas.height !== targetH) {
+    textCanvas.width = targetW;
+    textCanvas.height = targetH;
+  }
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, targetW, targetH);
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, -canvasOriginY * dpr);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
 
   let paintedAny = false;
   let minX = vw;
-  let minY = vh;
+  let minY = canvasH;
   let maxX = 0;
   let maxY = 0;
   let anchorEl = null;
@@ -691,17 +738,22 @@ function paintWaveTextOverlay(
     const isImg = el.tagName === "IMG";
     const isHeroLogo = el.hasAttribute("data-wave-logo");
     const isWhiteWave = el.classList.contains("doom-white-wave-wordmark");
+    const isMarquee = el.hasAttribute("data-wave-marquee");
     const isMetallicTitle = el.classList.contains("page-metallic-title");
+    if (heroOnly && !(isHeroLogo || isWhiteWave || isMarquee)) {
+      return;
+    }
     const cs = window.getComputedStyle(el);
     const rect = el.getBoundingClientRect();
     const elAlpha = getEffectiveWaveOpacity(el);
-    const isHeroFade = isHeroLogo || isWhiteWave;
-    const minTopBound = isHeroFade ? 8 : 64;
+    const isHeroFade = isHeroLogo || isWhiteWave || isMarquee;
+    const minTopBound = isMarquee ? -40 : isHeroFade ? 8 : 64;
+    const maxBottomBound = isMarquee ? vh + 40 : vh - 8;
     const inView =
       rect.width > 0 &&
       rect.height > 0 &&
       rect.bottom > minTopBound &&
-      rect.top < vh - 8 &&
+      rect.top < maxBottomBound &&
       elAlpha > (isHeroFade ? 0.008 : 0.025) &&
       cs.visibility !== "hidden" &&
       (!isImg || (el.complete && el.naturalWidth > 0));
@@ -725,9 +777,9 @@ function paintWaveTextOverlay(
       ctx.restore();
       const logoPad = 14;
       minX = Math.min(minX, drawX - logoPad);
-      minY = Math.min(minY, drawY - logoPad);
+      minY = Math.min(minY, drawY - canvasOriginY - logoPad);
       maxX = Math.max(maxX, drawX + drawW + logoPad);
-      maxY = Math.max(maxY, drawY + drawH + logoPad);
+      maxY = Math.max(maxY, drawY + drawH - canvasOriginY + logoPad);
       paintedEl = true;
       paintedAny = true;
     } else {
@@ -769,7 +821,7 @@ function paintWaveTextOverlay(
           const baselineY = lr.top + lr.height * 0.5 + (ascent - descent) * 0.5;
 
           let fill;
-          if (isWhiteWave) {
+          if (isWhiteWave || isMarquee) {
             fill = "#ffffff";
           } else if (isMetallicTitle) {
             const grad = ctx.createLinearGradient(0, lr.top, 0, lr.top + lr.height);
@@ -791,9 +843,9 @@ function paintWaveTextOverlay(
 
           const glowPad = 4;
           minX = Math.min(minX, lr.left - glowPad);
-          minY = Math.min(minY, lr.top - glowPad);
+          minY = Math.min(minY, lr.top - canvasOriginY - glowPad);
           maxX = Math.max(maxX, lr.left + lr.width + glowPad);
-          maxY = Math.max(maxY, lr.top + lr.height + glowPad);
+          maxY = Math.max(maxY, lr.top + lr.height - canvasOriginY + glowPad);
           paintedEl = true;
           paintedAny = true;
         }
@@ -813,17 +865,22 @@ function paintWaveTextOverlay(
   });
 
   if (!paintedAny) return emptyResult;
+  const scaleY = activeMarqueeRect ? vh / canvasH : 1;
+  const offsetY = activeMarqueeRect ? 1 - scaleY + canvasOriginY / canvasH : 0;
   return {
     hasText: true,
     bounds: [
       Math.max(0, minX / Math.max(1, vw) - 0.03),
-      Math.max(0, 1 - maxY / Math.max(1, vh) - 0.03),
+      Math.max(0, 1 - maxY / Math.max(1, canvasH) - 0.03),
       Math.min(1, maxX / Math.max(1, vw) + 0.03),
-      Math.min(1, 1 - minY / Math.max(1, vh) + 0.03),
+      Math.min(1, 1 - minY / Math.max(1, canvasH) + 0.03),
     ],
     anchorEl,
     anchorTop,
     isSticky: anchorSticky,
+    canvasH,
+    scaleY,
+    offsetY,
   };
 }
 
@@ -900,10 +957,16 @@ export default function ParticleScene() {
 
     const textCanvas = document.createElement("canvas");
     const textCtx = textCanvas.getContext("2d");
-    const textTexture = new THREE.CanvasTexture(textCanvas);
-    textTexture.minFilter = THREE.LinearFilter;
-    textTexture.magFilter = THREE.LinearFilter;
-    textTexture.generateMipmaps = false;
+    const createTextTexture = () => {
+      const tex = new THREE.CanvasTexture(textCanvas);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      return tex;
+    };
+    let textTexture = createTextTexture();
+    let prevTextCanvasW = 0;
+    let prevTextCanvasH = 0;
 
     const bgScene = new THREE.Scene();
     const bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -961,6 +1024,8 @@ export default function ParticleScene() {
           uWarpDrift: { value: 0 },
           uTextScrollOffset: { value: new THREE.Vector2(0, 0) },
           uTextBounds: { value: new THREE.Vector4(0, 0, 0, 0) },
+          uTextScaleY: { value: 1 },
+          uTextOffsetY: { value: 0 },
         }
       : null;
 
@@ -1021,14 +1086,21 @@ export default function ParticleScene() {
       anchorEl: null,
       anchorTop: 0,
       isSticky: false,
+      canvasH: vh,
+      scaleY: 1,
+      offsetY: 0,
     };
     let fgWasActive = false;
     let pulseFrames = 0;
+    let pendingSettledSigCheck = false;
     let scheduleTick = () => {};
 
+    const isMobileViewport = () => vw < 768;
+
     const applyBgRenderSize = () => {
-      const targetW = Math.max(1, Math.round(vw * bgScale));
-      const targetH = Math.max(1, Math.round(vh * bgScale));
+      const effectiveScale = isMobileViewport() ? 0.34 : bgScale;
+      const targetW = Math.max(1, Math.round(vw * effectiveScale));
+      const targetH = Math.max(1, Math.round(vh * effectiveScale));
       if (targetW !== curBgW || targetH !== curBgH) {
         curBgW = targetW;
         curBgH = targetH;
@@ -1038,7 +1110,10 @@ export default function ParticleScene() {
 
     const applyFgRenderSize = () => {
       if (!fgRenderer) return;
-      const fgScale = isLowPower ? 0.44 : 0.75;
+      const hasActiveMarquee = Boolean(
+        paintedInfo.anchorEl?.isConnected && paintedInfo.anchorEl.hasAttribute("data-wave-marquee")
+      );
+      const fgScale = isLowPower ? (hasActiveMarquee ? 0.68 : 0.44) : 0.75;
       const targetW = Math.max(1, Math.round(fgW * fgScale));
       const targetH = Math.max(1, Math.round(fgH * fgScale));
       if (targetW !== curFgScaledW || targetH !== curFgScaledH) {
@@ -1242,17 +1317,46 @@ export default function ParticleScene() {
       }
     };
 
+    const hasVisibleHeroWave = () => {
+      for (const el of visibleWaveSet) {
+        if (
+          el.hasAttribute("data-wave-logo") ||
+          el.classList.contains("doom-white-wave-wordmark") ||
+          el.hasAttribute("data-wave-marquee")
+        ) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const onScrollUpdate = ({ scrollY }) => {
       fallbackScrollVel = (scrollY - prevScrollY) * 0.45;
       prevScrollY = scrollY;
+      if (isMobileViewport()) {
+        if (cachedHasText || pointer.textOpacity > 0.005 || hasVisibleHeroWave()) {
+          markWaveDirty(220);
+          fgRippleActiveUntil = Math.max(fgRippleActiveUntil, performance.now() + 450);
+        }
+        if (!bgOccluded || cachedHasText || pointer.textOpacity > 0.005) {
+          scheduleTick();
+        }
+        return;
+      }
       if (!bgOccluded || cachedHasText || pointer.textOpacity > 0.005 || visibleWaveSet.size > 0) {
-        markWaveDirty(220);
+        markWaveDirty(280);
+        pendingSettledSigCheck = true;
         fgRippleActiveUntil = Math.max(fgRippleActiveUntil, performance.now() + 500);
         scheduleTick();
       }
     };
 
-    const onWavePulse = () => {
+    const onWavePulse = (e) => {
+      const pulse = e?.detail?.pulse;
+      if (pulse && !reduced) {
+        pulseFrames = Math.max(pulseFrames, Number(pulse) || 26);
+        fgRippleActiveUntil = Math.max(fgRippleActiveUntil, performance.now() + 1800);
+      }
       lastSigCheckAt = -Infinity;
       markWaveDirty(500);
       scheduleTick();
@@ -1291,7 +1395,12 @@ export default function ParticleScene() {
       prevTime = now;
 
       let fgDirtyNow = false;
-      if (fgRenderer && fgSim && fgUniforms && (now <= waveDirtyUntil || lastTextSig === "")) {
+      if (
+        fgRenderer &&
+        fgSim &&
+        fgUniforms &&
+        (now <= waveDirtyUntil || lastTextSig === "" || pendingSettledSigCheck)
+      ) {
         fgDirtyNow = true;
         const curFgW = Math.max(1, fgContainer.clientWidth || vw);
         const curFgH = Math.max(1, fgContainer.clientHeight || vh);
@@ -1301,16 +1410,20 @@ export default function ParticleScene() {
           applyFgRenderSize();
           lastSigCheckAt = -Infinity;
         }
-        // Throttle signature checks (40ms during dirty swaps like Zone A->B, 120ms steady)
-        const sigInterval = now <= waveDirtyUntil ? 40 : 120;
-        if (now - lastSigCheckAt >= sigInterval) {
+        const heroOnlyWave = isMobileViewport();
+        // Throttle signature checks (immediate when acquiring new text during dirty swaps, 40ms dirty, 120ms steady)
+        const sigInterval =
+          now <= waveDirtyUntil ? (!cachedHasText ? 0 : 40) : 120;
+        if (now - lastSigCheckAt >= sigInterval || (pendingSettledSigCheck && now > waveDirtyUntil)) {
           lastSigCheckAt = now;
+          if (now > waveDirtyUntil) pendingSettledSigCheck = false;
           const nextSig = getWaveTextSignature(
             fgW,
             fgH,
             cachedWaveNodes,
             cachedModalOpen,
-            waveIo ? visibleWaveSet : null
+            waveIo ? visibleWaveSet : null,
+            heroOnlyWave
           );
           if (nextSig !== lastTextSig) {
             lastTextSig = nextSig;
@@ -1322,12 +1435,23 @@ export default function ParticleScene() {
               textDpr,
               cachedWaveNodes,
               cachedModalOpen,
-              waveIo ? visibleWaveSet : null
+              waveIo ? visibleWaveSet : null,
+              heroOnlyWave
             );
             cachedHasText = paintedInfo.hasText;
             paintedScrollY = window.scrollY;
+            if (textCanvas.width !== prevTextCanvasW || textCanvas.height !== prevTextCanvasH) {
+              prevTextCanvasW = textCanvas.width;
+              prevTextCanvasH = textCanvas.height;
+              textTexture.dispose();
+              textTexture = createTextTexture();
+              fgUniforms.uText.value = textTexture;
+            }
             fgUniforms.uTextBounds.value.set(...paintedInfo.bounds);
+            fgUniforms.uTextScaleY.value = paintedInfo.scaleY || 1;
+            fgUniforms.uTextOffsetY.value = paintedInfo.offsetY || 0;
             fgUniforms.uTextScrollOffset.value.set(0, 0);
+            applyFgRenderSize();
             if (cachedHasText) {
               textTexture.needsUpdate = true;
               fgRippleActiveUntil = Math.max(fgRippleActiveUntil, now + 600);
@@ -1376,15 +1500,18 @@ export default function ParticleScene() {
         pointer.warp += (targetWarp - pointer.warp) * (1 - Math.exp(-10 * dt));
 
         if (!bgOccluded) {
+          const mobileView = isMobileViewport();
           const canRenderBg = !isLowPower || now - lastBgRenderAt >= 32;
           if (canRenderBg) {
             const bgStart = performance.now();
-            bgSim.resize(aspect);
-            bgSim.step(pointer.last, pointer.current, force);
+            if (!mobileView || force > 0.002 || now <= fgRippleActiveUntil) {
+              bgSim.resize(aspect);
+              bgSim.step(pointer.last, pointer.current, force);
+            }
             bgUniforms.uRipple.value = bgSim.texture;
             bgUniforms.uTime.value = pointer.flow;
             bgUniforms.uAspect.value = aspect;
-            bgUniforms.uWarp.value = Math.max(0.035, pointer.warp);
+            bgUniforms.uWarp.value = Math.max(mobileView ? 0.025 : 0.035, pointer.warp);
             bgUniforms.uWarpDrift.value = pointer.warpDrift;
             bgRenderer.render(bgScene, bgCam);
             lastBgRenderAt = now;
@@ -1392,7 +1519,7 @@ export default function ParticleScene() {
             const bgWorkMs = performance.now() - bgStart;
             avgBgWorkMs = avgBgWorkMs * 0.85 + bgWorkMs * 0.15;
 
-            if (now - lastScaleAdjustAt >= 800) {
+            if (!mobileView && now - lastScaleAdjustAt >= 800) {
               lastScaleAdjustAt = now;
               const minScale = isLowPower ? 0.25 : 0.35;
               const maxScale = isLowPower ? 0.45 : 0.5;
@@ -1419,7 +1546,8 @@ export default function ParticleScene() {
           const isHeroFadeEl = Boolean(
             anchorEl &&
               (anchorEl.hasAttribute("data-wave-logo") ||
-                anchorEl.classList.contains("doom-white-wave-wordmark"))
+                anchorEl.classList.contains("doom-white-wave-wordmark") ||
+                anchorEl.hasAttribute("data-wave-marquee"))
           );
           const targetTextOpacity = cachedHasText
             ? isHeroFadeEl
@@ -1444,7 +1572,8 @@ export default function ParticleScene() {
                 fgUniforms.uTextScrollOffset.value.set(0, dy / Math.max(1, fgH));
               } else if (paintedInfo.anchorEl?.isConnected) {
                 const dy = paintedInfo.anchorEl.getBoundingClientRect().top - paintedInfo.anchorTop;
-                fgUniforms.uTextScrollOffset.value.set(0, dy / Math.max(1, fgH));
+                const refH = Math.max(1, paintedInfo.canvasH || fgH);
+                fgUniforms.uTextScrollOffset.value.set(0, dy / refH);
               }
             }
             fgSim.resize(fgAspect);
@@ -1477,7 +1606,8 @@ export default function ParticleScene() {
         cachedHasText &&
           activeFadeAnchor &&
           (activeFadeAnchor.hasAttribute("data-wave-logo") ||
-            activeFadeAnchor.classList.contains("doom-white-wave-wordmark"))
+            activeFadeAnchor.classList.contains("doom-white-wave-wordmark") ||
+            activeFadeAnchor.hasAttribute("data-wave-marquee"))
       );
       const steadyAlpha = isHeroFadeActive
         ? getEffectiveWaveOpacity(activeFadeAnchor)
@@ -1488,6 +1618,7 @@ export default function ParticleScene() {
       const fgSettling =
         (fgDirtyNow && now < waveDirtyUntil) ||
         isHeroFadeActive ||
+        pulseFrames > 0 ||
         Math.abs(steadyAlpha - pointer.textOpacity) > 0.004 ||
         pointer.warp > 0.003 ||
         Math.abs(scrollVel) > 0.05 ||
@@ -1551,6 +1682,8 @@ export default function ParticleScene() {
         );
         if (reducedPaint.hasText) textTexture.needsUpdate = true;
         fgUniforms.uTextBounds.value.set(...reducedPaint.bounds);
+        fgUniforms.uTextScaleY.value = reducedPaint.scaleY || 1;
+        fgUniforms.uTextOffsetY.value = reducedPaint.offsetY || 0;
         fgUniforms.uTextScrollOffset.value.set(0, 0);
         fgUniforms.uTextOpacity.value = reducedPaint.hasText ? 1 : 0;
         fgContainer.style.visibility = reducedPaint.hasText ? "visible" : "hidden";

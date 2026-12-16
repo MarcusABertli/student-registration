@@ -3,9 +3,8 @@ import { isHeroSceneMounted, subscribeHeroSceneMounted } from "./homeIntroState"
 export const BG_FRAME_COUNT = 152;
 export const CHAR_FRAME_COUNT = 151;
 
-// Starter buffer ahead of playhead on desktop: 36 frame pairs (~0.95s Zone C lead on top of ~3s Logo+Text background loading)
-// Starter buffer ahead of playhead on desktop: 36 frame pairs (~1s lead on top of ~3s Logo+Text background loading)
-export const STARTER_BUFFER_PAIRS = 36;
+// Starter buffer ahead of playhead on desktop: 54 frame pairs (~1.4s Zone C lead on top of ~3s Logo+Text background loading)
+export const STARTER_BUFFER_PAIRS = 54;
 export const INTRO_READINESS_TIMEOUT_MS = 8000;
 export const HERO_LOGO_SRC = "/images/fest/vibranza-hero-logo.webp";
 
@@ -16,7 +15,7 @@ function isConstrainedDevice() {
   if (typeof window === "undefined") return false;
   const saveData = Boolean(navigator.connection?.saveData);
   const isMobile =
-    window.innerWidth <= 768 ||
+    window.innerWidth <= 767 ||
     Boolean(
       window.matchMedia?.("(pointer: coarse)")?.matches && window.innerWidth < 900
     );
@@ -53,13 +52,14 @@ function getLoaderConfig() {
   const lowSpec = isLowSpecLaptop();
   return {
     constrained: false,
-    windowAhead: lowSpec ? 38 : 48,
-    windowBehind: 6,
-    maxActiveFetches: lowSpec ? 4 : 6,
-    maxActiveDecodes: lowSpec ? 3 : 4,
-    decodeWidth: lowSpec ? 640 : 960,
-    maxCachedBitmaps: 165,
-    maxRamBlobs: 165,
+    windowAhead: lowSpec ? 90 : 104,
+    windowBehind: 4,
+    maxActiveFetches: lowSpec ? 6 : 10,
+    maxActiveDecodes: lowSpec ? 4 : 6,
+    // Always decode desktop frames natively at 960px to avoid slow software rescaling
+    decodeWidth: 960,
+    maxCachedBitmaps: lowSpec ? 200 : 260,
+    maxRamBlobs: 300,
     skipGlobalSpine: false,
   };
 }
@@ -126,6 +126,7 @@ const state = {
   cachePromise: null,
   hasCacheStorage: typeof caches !== "undefined",
   focusIdx: 0,
+  lastOrderCenter: -999,
   direction: 1,
   warmStarted: false,
   entrySeeded: false,
@@ -381,11 +382,14 @@ function loadFallbackImg(url) {
 }
 
 function evictDistantResources(centerIdx) {
-  const { maxCachedBitmaps, maxRamBlobs } = getLoaderConfig();
+  const { windowAhead, windowBehind, maxCachedBitmaps, maxRamBlobs } = getLoaderConfig();
   const canonCenter = canonicalBgIdx(centerIdx);
+  const finaleIdx = canonicalBgIdx(BG_FRAME_COUNT - 1);
   for (let i = 0; i < BG_FRAME_COUNT; i += 1) {
-    const outsideWindow = i < canonCenter - 6 || i > canonCenter + 64;
-    if (!isAnchorSlot("bg", i) && outsideWindow) {
+    if (i === finaleIdx) continue;
+    const outsideBehind = i < canonCenter - windowBehind;
+    const outsideAhead = i > canonCenter + windowAhead;
+    if (outsideBehind || (!isAnchorSlot("bg", i) && outsideAhead)) {
       if (state.bgBitmaps[i]) {
         state.bgBitmaps[i].close?.();
         state.bgBitmaps[i] = null;
@@ -393,8 +397,9 @@ function evictDistantResources(centerIdx) {
     }
   }
   for (let i = 0; i < CHAR_FRAME_COUNT; i += 1) {
-    const outsideWindow = i < centerIdx - 6 || i > centerIdx + 64;
-    if (!isAnchorSlot("char", i) && outsideWindow) {
+    const outsideBehind = i < centerIdx - windowBehind;
+    const outsideAhead = i > centerIdx + windowAhead;
+    if (outsideBehind || (!isAnchorSlot("char", i) && outsideAhead)) {
       if (state.charBitmaps[i]) {
         state.charBitmaps[i].close?.();
         state.charBitmaps[i] = null;
@@ -402,15 +407,16 @@ function evictDistantResources(centerIdx) {
     }
   }
 
-  // Enforce hard cap on cached bitmaps (70 on mobile/save-data, 140 on desktop)
+  // Enforce hard cap on cached bitmaps, always preserving forward-window & finale bitmaps
   const cached = [];
   for (let i = 0; i < BG_FRAME_COUNT; i += 1) {
     if (state.bgBitmaps[i]) {
       const dist = Math.abs(i - canonCenter);
+      const inForwardWindow = i >= canonCenter && i <= canonCenter + windowAhead;
       const priority =
         i === 0 || i === BG_FRAME_COUNT - 1 || dist <= 2
           ? 3
-          : i >= canonCenter - 6 && i <= canonCenter + 64
+          : inForwardWindow || i >= canonCenter - windowBehind
             ? 2
             : isAnchorSlot("bg", i)
               ? 1
@@ -421,10 +427,11 @@ function evictDistantResources(centerIdx) {
   for (let i = 0; i < CHAR_FRAME_COUNT; i += 1) {
     if (state.charBitmaps[i]) {
       const dist = Math.abs(i - centerIdx);
+      const inForwardWindow = i >= centerIdx && i <= centerIdx + windowAhead;
       const priority =
         i === 0 || dist <= 2
           ? 3
-          : i >= centerIdx - 6 && i <= centerIdx + 64
+          : inForwardWindow || i >= centerIdx - windowBehind
             ? 2
             : isAnchorSlot("char", i)
               ? 1
@@ -492,8 +499,10 @@ function getSlotArrays(kind) {
 }
 
 function isWithinDecodeWindow(kind, idx) {
+  if (kind === "bg" && idx === canonicalBgIdx(BG_FRAME_COUNT - 1)) return true;
+  const { windowAhead, windowBehind } = getLoaderConfig();
   const focus = kind === "bg" ? canonicalBgIdx(state.focusIdx) : state.focusIdx;
-  return isAnchorSlot(kind, idx) || (idx >= focus - 6 && idx <= focus + 64);
+  return idx >= focus - windowBehind && idx <= focus + windowAhead;
 }
 
 function startDecodeSlot(kind, idx) {
@@ -657,10 +666,23 @@ export function warmHeroBitmapWindow(centerIdx, direction = 1, sequentialForward
   if (state.warmStarted && state.focusIdx === clamped && state.direction === dir) {
     return;
   }
-  state.warmStarted = true;
+  const dirChanged = state.direction !== dir;
   state.focusIdx = clamped;
   state.direction = dir;
 
+  const needOrderRebuild =
+    !state.warmStarted ||
+    dirChanged ||
+    Math.abs(clamped - state.lastOrderCenter) >= 6 ||
+    clamped >= BG_FRAME_COUNT - 2;
+
+  if (!needOrderRebuild) {
+    pumpQueues();
+    return;
+  }
+
+  state.warmStarted = true;
+  state.lastOrderCenter = clamped;
   evictDistantResources(clamped);
 
   const { windowAhead, windowBehind, constrained, skipGlobalSpine } = getLoaderConfig();
@@ -703,7 +725,7 @@ export function warmHeroBitmapWindow(centerIdx, direction = 1, sequentialForward
   // Keep finale morph frame hot near end of timeline
   pushWantedBgOnly(list, seen, BG_FRAME_COUNT - 1);
   if (sequentialForward && dir > 0) {
-    for (let i = clamped + windowAhead + 1; i < BG_FRAME_COUNT - 1; i += 1) {
+    for (let i = Math.max(0, clamped); i < BG_FRAME_COUNT - 1; i += 1) {
       pushWantedPair(list, seen, i);
     }
   } else if (!skipGlobalSpine) {
@@ -728,6 +750,31 @@ export function ensureHeroFinaleFrame() {
   pushWantedBgOnly(list, seen, BG_FRAME_COUNT - 1);
   state.wantedOrder = list;
   pumpQueues();
+}
+
+/**
+ * Releases motion-frame bitmaps & blobs (0..150) once the intro rests on frame_0152.webp.
+ */
+export function releaseIntroMotionBitmaps() {
+  const finaleIdx = canonicalBgIdx(BG_FRAME_COUNT - 1);
+  state.wantedOrder = [];
+  for (let i = 0; i < BG_FRAME_COUNT; i += 1) {
+    if (i === finaleIdx) continue;
+    if (state.bgBitmaps[i]) {
+      state.bgBitmaps[i].close?.();
+      state.bgBitmaps[i] = null;
+    }
+    state.bgBlobs[i] = null;
+    state.bgFallbackImgs[i] = null;
+  }
+  for (let i = 0; i < CHAR_FRAME_COUNT; i += 1) {
+    if (state.charBitmaps[i]) {
+      state.charBitmaps[i].close?.();
+      state.charBitmaps[i] = null;
+    }
+    state.charBlobs[i] = null;
+    state.charFallbackImgs[i] = null;
+  }
 }
 
 function preloadLogoForIntro() {

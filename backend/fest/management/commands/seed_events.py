@@ -1218,7 +1218,6 @@ class Command(BaseCommand):
                 "date_display": item.get("date_display", ""),
                 "time": item.get("time", ""),
                 "venue": item.get("venue", ""),
-                "poster": item["poster"],
                 "registration_fee": Decimal("0.00") if item["day"] == Event.DAY_ONE else item.get("registration_fee"),
                 "fee_note": "Free Entry" if item["day"] == Event.DAY_ONE else item.get("fee_note", ""),
                 "spot_registration": item.get("spot_registration", ""),

@@ -248,7 +248,6 @@ class StaffAdmin(admin.ModelAdmin):
             cleaned = super().clean()
             user = self.instance.user if self.instance and self.instance.pk else None
             username = (cleaned.get("login_username") or "").strip()
-            email = (cleaned.get("email") or "").strip().lower()
             password = cleaned.get("login_password") or ""
 
             if "@" in username:
@@ -281,13 +280,12 @@ class StaffAdmin(admin.ModelAdmin):
     form = StaffAdminForm
     list_display = (
         "username_display",
-        "email",
         "committee_name",
         "is_active",
         "assigned_events_list",
     )
     list_filter = ("is_active",)
-    search_fields = ("email", "user__username", "committee_name")
+    search_fields = ("user__username", "full_name", "committee_name")
     filter_horizontal = ("assigned_events",)
 
     @admin.display(description="Username")
@@ -303,14 +301,13 @@ class StaffAdmin(admin.ModelAdmin):
         User = get_user_model()
         username = (form.cleaned_data.get("login_username") or "").strip()
         password = form.cleaned_data.get("login_password") or ""
-        email = (obj.email or "").strip().lower()
 
         if not obj.user_id:
             if not change:
                 obj.role = Staff.ROLE_COORDINATOR
             user = User.objects.create_user(
                 username=username,
-                email=email,
+                email="",
                 password=password,
                 first_name=(obj.full_name or username)[:150],
                 is_staff=True,
@@ -323,9 +320,6 @@ class StaffAdmin(admin.ModelAdmin):
             if username and user.username != username and not User.objects.filter(username=username).exclude(pk=user.pk).exists():
                 user.username = username
                 updated.append("username")
-            if email and user.email != email:
-                user.email = email
-                updated.append("email")
             if user.is_active != obj.is_active:
                 user.is_active = obj.is_active
                 updated.append("is_active")
