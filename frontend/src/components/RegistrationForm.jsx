@@ -253,10 +253,10 @@ export default function RegistrationForm({ event, onSuccess }) {
   const qrImageSrc = resolveBackendAssetUrl(
     event.effective_payment_qr_url ||
       visibilityConfig?.default_payment_qr_url ||
-      "/images/fest/payment-qr.jpg"
+      "/images/fest/payment-qr.png"
   );
-  const upiId = event.upi_id || visibilityConfig?.default_upi_id || "shynialbert-1@okaxis";
-  const upiName = event.upi_name || visibilityConfig?.default_upi_name || "Shyni Viju";
+  const upiId = event.upi_id || visibilityConfig?.default_upi_id || "christcollege48qr@fbl";
+  const upiName = event.upi_name || visibilityConfig?.default_upi_name || "Christ College";
 
   const showPaymentSection =
     !isDayOneFree &&

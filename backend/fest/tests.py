@@ -807,3 +807,76 @@ class SimplifiedFestModelTests(TestCase):
         ser.save()
         saved.refresh_from_db()
         self.assertEqual(saved.poster, "/images/fest/event-sports.webp")
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_doomsday_email_pass_pdf_and_payment_qr_defaults(self):
+        from django.core import mail
+
+        from .email_service import send_otp_email, send_ticket_confirmation_email
+        from .utils import attach_qr_code, generate_ticket_pdf
+        from .visibility_service import compute_visibility_snapshot
+
+        cfg = SiteConfiguration.get_solo()
+        self.assertEqual(cfg.default_upi_id, "christcollege48qr@fbl")
+        self.assertEqual(cfg.default_upi_name, "Christ College")
+        self.assertEqual(cfg.default_payment_qr_image.name, "payment_qr/christ-college-upi.png")
+
+        snapshot = compute_visibility_snapshot()
+        self.assertEqual(snapshot["default_upi_id"], "christcollege48qr@fbl")
+        self.assertEqual(snapshot["default_upi_name"], "Christ College")
+        self.assertIn("christ-college-upi.png", snapshot["default_payment_qr_url"])
+
+        reg = Registration.objects.create(
+            event=self.event2,
+            registration_type=Registration.TYPE_TEAM,
+            team_name="Doom & Co <Alpha>",
+            leader_name="Aarav Nair",
+            leader_email="aarav@example.com",
+            leader_whatsapp="9876543210",
+            institution_name="Christ College, Vizhinjam",
+            class_course_dept="BSc Computer Science",
+            semester="S4",
+            team_size=3,
+            team_members=[
+                {"name": "Meera S", "class_course_dept": "BCA", "semester": "S4"},
+                {"name": "Rohan K", "class_course_dept": "BSc CS", "semester": "S2"},
+            ],
+            payment_reference="UPI1234567890",
+            payment_status=Registration.PAYMENT_PENDING,
+            accepted_rules=True,
+        )
+        attach_qr_code(reg)
+        reg.save()
+
+        pdf_bytes = generate_ticket_pdf(reg)
+        self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
+        self.assertGreater(len(pdf_bytes), 2000)
+
+        sent_ok, mode, _msg = send_ticket_confirmation_email(reg, pdf_bytes)
+        self.assertTrue(sent_ok)
+        self.assertEqual(mode, "smtp")
+
+        otp_ok, _otp_msg = send_otp_email("aarav@example.com", "482910", "PARTICIPANT_REGISTER", 10)
+        self.assertTrue(otp_ok)
+
+        self.assertEqual(len(mail.outbox), 2)
+        pass_mail = mail.outbox[0]
+        html_alt = pass_mail.alternatives[0][0]
+        self.assertIn("#00FF9C", html_alt)
+        self.assertIn("#030F0A", html_alt)
+        self.assertIn("cid:ticket_qr", html_alt)
+        self.assertIn("Doom &amp; Co &lt;Alpha&gt;", html_alt)
+        self.assertEqual(len(pass_mail.attachments), 1)
+        self.assertTrue(pass_mail.attachments[0][0].endswith(f"{reg.ticket_id}.pdf"))
+
+        mime_msg = pass_mail.message()
+        self.assertEqual(mime_msg.get_content_type(), "multipart/mixed")
+        alt_part = mime_msg.get_payload()[0]
+        self.assertEqual(alt_part.get_content_type(), "multipart/alternative")
+        related_part = alt_part.get_payload()[1]
+        self.assertEqual(related_part.get_content_type(), "multipart/related")
+        self.assertEqual(related_part.get_payload()[1].get("Content-ID"), "<ticket_qr>")
+
+        otp_html = mail.outbox[1].alternatives[0][0]
+        self.assertIn("#00FF9C", otp_html)
+        self.assertIn("482910", otp_html)

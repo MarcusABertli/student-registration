@@ -1,12 +1,45 @@
-"""Email delivery service for OTP verification, registration confirmation, and WhatsApp invite links."""
+"""Email delivery service for OTP verification, Doomsday digital pass confirmation, and WhatsApp invite links."""
+from email.mime.image import MIMEImage
+from html import escape
 import logging
 import re
 
 from django.conf import settings
-from django.core.mail import EmailMultiAlternatives, send_mail
+from django.core.mail import EmailMultiAlternatives, SafeMIMEMultipart
 
 
 logger = logging.getLogger(__name__)
+
+
+class _DoomsdayEmailMessage(EmailMultiAlternatives):
+    """EmailMultiAlternatives supporting inline CID images inside multipart/related."""
+
+    def __init__(self, *args, inline_images=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.inline_images = inline_images or []
+
+    def _create_alternatives(self, msg):
+        if not self.inline_images or not self.alternatives:
+            return super()._create_alternatives(msg)
+        encoding = self.encoding or settings.DEFAULT_CHARSET
+        body_msg = msg
+        alt_msg = SafeMIMEMultipart(_subtype=self.alternative_subtype, encoding=encoding)
+        if self.body:
+            alt_msg.attach(body_msg)
+        for alternative in self.alternatives:
+            part = self._create_mime_attachment(alternative.content, alternative.mimetype)
+            if alternative.mimetype == "text/html":
+                related = SafeMIMEMultipart(_subtype="related", encoding=encoding)
+                related.attach(part)
+                for cid, img_bytes, filename in self.inline_images:
+                    img = MIMEImage(img_bytes, _subtype="png")
+                    img.add_header("Content-ID", f"<{cid}>")
+                    img.add_header("Content-Disposition", "inline", filename=filename)
+                    related.attach(img)
+                alt_msg.attach(related)
+            else:
+                alt_msg.attach(part)
+        return alt_msg
 
 
 def _safe_filename_prefix() -> str:
@@ -15,9 +48,14 @@ def _safe_filename_prefix() -> str:
 
 
 def send_otp_email(email: str, otp_code: str, purpose: str, expiry_minutes: int) -> tuple[bool, str]:
-    """Send verification OTP email and record NotificationLog."""
+    """Send Doomsday-themed verification OTP email."""
     subject = f"[{settings.FEST_NAME}] Email Verification Code: {otp_code}"
     action_label = "Sign In" if purpose == "PARTICIPANT_LOGIN" else "Account Verification"
+    fest_name_html = escape(settings.FEST_NAME)
+    college_html = escape(settings.COLLEGE_NAME.upper())
+    action_html = escape(action_label)
+    otp_html = escape(otp_code)
+
     text_body = (
         f"Hi Participant,\n\n"
         f"Your {settings.FEST_NAME} {action_label} OTP code is: {otp_code}\n"
@@ -28,24 +66,40 @@ def send_otp_email(email: str, otp_code: str, purpose: str, expiry_minutes: int)
     html_body = f"""
     <!DOCTYPE html>
     <html>
-    <body style="margin:0;padding:24px;background:#050308;font-family:Arial,Helvetica,sans-serif;color:#FFFFFF;">
-      <div style="max-width:520px;margin:0 auto;background:#0D0816;border:1px solid #B75FF6;border-radius:16px;padding:28px;">
-        <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;color:#FBB144;font-weight:bold;">
-          {settings.COLLEGE_NAME.upper()}
-        </p>
-        <h2 style="margin:0 0 12px;font-size:22px;color:#FFFFFF;">{settings.FEST_NAME} — {action_label}</h2>
-        <p style="margin:0 0 18px;color:#D6D0E4;font-size:14px;line-height:1.5;">
-          Enter the verification code below to verify your email address and unlock event registrations:
-        </p>
-        <div style="background:#170E27;border:1px solid #FBB144;border-radius:12px;padding:18px;text-align:center;margin-bottom:18px;">
-          <span style="font-size:32px;letter-spacing:8px;font-family:monospace;font-weight:bold;color:#FBB144;">
-            {otp_code}
-          </span>
-        </div>
-        <p style="margin:0;color:#9CA3AF;font-size:12px;">
-          Valid for {expiry_minutes} minutes. Never share this verification code with anyone.
-        </p>
-      </div>
+    <body style="margin:0;padding:24px;background-color:#000000;font-family:Arial,Helvetica,sans-serif;color:#EAFFF6;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#000000;">
+        <tr>
+          <td align="center">
+            <table role="presentation" width="540" cellspacing="0" cellpadding="0" border="0" style="max-width:540px;width:100%;background-color:#030F0A;border:1px solid #00B473;border-top:3px solid #00FF9C;border-radius:6px;overflow:hidden;">
+              <tr>
+                <td style="padding:22px 26px;background-color:#04140F;border-bottom:1px solid #083B2A;">
+                  <p style="margin:0 0 6px;font-family:'Courier New',Courier,monospace;font-size:11px;letter-spacing:2.5px;color:#00FF9C;font-weight:bold;">
+                    {college_html} // SECURITY CLEARANCE
+                  </p>
+                  <h2 style="margin:0;font-size:22px;letter-spacing:1px;color:#EAFFF6;text-transform:uppercase;">
+                    {fest_name_html} &mdash; {action_html}
+                  </h2>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:26px;">
+                  <p style="margin:0 0 18px;color:#AEBBB5;font-size:14px;line-height:1.55;">
+                    Enter the verification code below to confirm your email identity and unlock {fest_name_html} registrations:
+                  </p>
+                  <div style="background-color:#020806;border:1px solid #0B5E40;border-left:4px solid #00FF9C;border-radius:4px;padding:18px;text-align:center;margin-bottom:18px;">
+                    <span style="font-size:32px;letter-spacing:8px;font-family:'Courier New',Courier,monospace;font-weight:bold;color:#00FF9C;">
+                      {otp_html}
+                    </span>
+                  </div>
+                  <p style="margin:0;color:#9DFFD6;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.5;">
+                    VALID FOR {expiry_minutes} MINUTES // DO NOT SHARE THIS CREDENTIAL
+                  </p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
     </body>
     </html>
     """
@@ -69,29 +123,29 @@ def send_otp_email(email: str, otp_code: str, purpose: str, expiry_minutes: int)
 def send_ticket_confirmation_email(
     registration, pdf_bytes: bytes, force: bool = False
 ) -> tuple[bool, str, str]:
-    """Send HTML + text confirmation email with PDF ticket and optional WhatsApp group invite.
-
-    Prevents duplicate confirmation emails for the same registration unless force=True.
-    Returns (sent_ok, mode, human_message).
-    """
+    """Send Doomsday-themed HTML + text confirmation email with inline QR pass, PDF ticket, and WhatsApp invite."""
     event = registration.event
     recipient = registration.leader_email or registration.email
 
     event_title = event.title or event.event_name
     ticket_url = f"{settings.FRONTEND_URL}/ticket/{registration.ticket_id}"
     whatsapp_link = (event.whatsapp_invite_link or "").strip()
-    subject = f"[{settings.FEST_NAME}] Confirmed: {event_title} ({registration.ticket_id})"
+    subject = f"[{settings.FEST_NAME}] Confirmed Pass: {event_title} ({registration.ticket_id})"
     is_console = "console" in settings.EMAIL_BACKEND.lower()
     mode = "console" if is_console else "smtp"
     day_label = "Both Days (15–16 Jan 2027)" if event.day == 0 else f"Day 0{event.day}"
     ev_date = event.event_date
-    date_text = ev_date.strftime("%d %b %Y") if ev_date else day_label
+    date_text = ev_date.strftime("%d %b %Y") if ev_date else (event.date_display or day_label)
     schedule_text = f"{date_text} | {event.time}" if event.time else date_text
-    schedule_html = f"{day_label} • {date_text}" + (f" • {event.time}" if event.time else "")
+    schedule_html = f"{escape(day_label)} &bull; {escape(date_text)}" + (
+        f" &bull; {escape(event.time)}" if event.time else ""
+    )
     venue_text = event.venue or settings.COLLEGE_NAME
 
     leader_name = registration.leader_name or registration.full_name
     institution = registration.institution_name or "N/A"
+    class_dept = registration.class_course_dept or ""
+    sem_suffix = f" • Sem {registration.semester}" if registration.semester else ""
     participation_summary = (
         f"Team: {registration.team_name} ({registration.team_size} members)"
         if registration.team_name
@@ -115,73 +169,228 @@ def send_ticket_confirmation_email(
         f"Venue: {venue_text}\n"
         f"Pass & QR Link: {ticket_url}\n"
         f"{wa_text_block}\n"
-        f"Your PDF event pass is attached.\n\n"
+        f"Your Doomsday PDF event pass is attached.\n\n"
         f"Regards,\n{settings.FEST_NAME} Organizing Team"
     )
+
+    inline_images = []
+    if registration.qr_code:
+        try:
+            registration.qr_code.open("rb")
+            qr_bytes = registration.qr_code.read()
+            registration.qr_code.close()
+            if qr_bytes:
+                inline_images.append(("ticket_qr", qr_bytes, f"{registration.ticket_id}-qr.png"))
+        except Exception:
+            pass
+
+    qr_block_html = ""
+    if inline_images:
+        qr_block_html = """
+          <td width="156" align="center" valign="middle" style="padding:12px 12px 10px 12px;background-color:#04140F;border-left:1px solid #083B2A;">
+            <div style="background-color:#FFFFFF;padding:6px;border-radius:4px;border:1px solid #00FF9C;display:inline-block;">
+              <img src="cid:ticket_qr" alt="Event Entry QR Code" width="124" height="124" style="display:block;width:124px;height:124px;border:0;" />
+            </div>
+            <p style="margin:8px 0 0;font-family:'Courier New',Courier,monospace;font-size:9px;font-weight:bold;letter-spacing:1.2px;color:#00FF9C;text-transform:uppercase;">
+              SCAN AT ARENA ENTRY
+            </p>
+          </td>
+        """
+
+    members = registration.team_members if isinstance(registration.team_members, list) else []
+    roster_html = ""
+    if members:
+        roster_items = []
+        for idx, member in enumerate(members[:10], start=2):
+            m_name = member.get("name", "") if isinstance(member, dict) else str(member)
+            m_extra = ""
+            if isinstance(member, dict) and (member.get("class_course_dept") or member.get("semester")):
+                parts = [p for p in [member.get("class_course_dept"), member.get("semester")] if p]
+                m_extra = f" ({' · '.join(parts)})"
+            if m_name:
+                roster_items.append(
+                    f'<span style="display:inline-block;margin:3px 6px 3px 0;padding:4px 8px;background-color:#020806;border:1px solid #083B2A;border-radius:3px;font-size:11px;color:#EAFFF6;">'
+                    f"{idx}. {escape(str(m_name))}{escape(m_extra)}</span>"
+                )
+        if roster_items:
+            roster_html = f"""
+              <div style="background-color:#020806;border:1px solid #083B2A;border-left:3px solid #00FF9C;border-radius:4px;padding:12px 14px;margin-bottom:20px;">
+                <p style="margin:0 0 6px;font-family:'Courier New',Courier,monospace;font-size:10px;font-weight:bold;letter-spacing:1.4px;color:#00FF9C;text-transform:uppercase;">
+                  TEAM ROSTER ({len(roster_items)} ADDITIONAL)
+                </p>
+                <div>{''.join(roster_items)}</div>
+              </div>
+            """
+
+    class_row_html = ""
+    if class_dept:
+        class_row_html = (
+            f'<tr><td style="padding:7px 0;border-bottom:1px solid #083B2A;color:#AEBBB5;">Class / Dept</td>'
+            f'<td style="padding:7px 0;border-bottom:1px solid #083B2A;color:#EAFFF6;">{escape(class_dept + sem_suffix)}</td></tr>'
+        )
+
+    tx_row_html = ""
+    if registration.transaction_id:
+        tx_row_html = (
+            f'<tr><td style="padding:7px 0;border-bottom:1px solid #083B2A;color:#AEBBB5;">Transaction ID</td>'
+            f'<td style="padding:7px 0;border-bottom:1px solid #083B2A;font-family:\'Courier New\',Courier,monospace;color:#9DFFD6;">'
+            f"{escape(registration.transaction_id)} &bull; {escape(registration.payment_status)}</td></tr>"
+        )
 
     wa_button_html = ""
     if whatsapp_link:
         wa_button_html = f"""
-          <a href="{whatsapp_link}" style="display:inline-block;margin-left:10px;padding:12px 20px;background:#16A34A;color:#FFFFFF;text-decoration:none;border-radius:8px;font-weight:bold;font-size:14px;">
-            Join WhatsApp Group
-          </a>
+          <td style="padding-left:10px;" valign="top">
+            <a href="{escape(whatsapp_link, quote=True)}" style="display:inline-block;padding:12px 20px;background-color:#064E3B;border:1px solid #00FF9C;color:#EAFFF6;text-decoration:none;border-radius:3px;font-family:'Courier New',Courier,monospace;font-weight:bold;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;">
+              Join WhatsApp Group
+            </a>
+          </td>
         """
 
     html_body = f"""
     <!DOCTYPE html>
     <html>
-    <body style="margin:0;padding:24px;background-color:#000000;font-family:Arial,Helvetica,sans-serif;color:#FFFFFF;">
-      <div style="max-width:600px;margin:0 auto;background:#0C0814;border:1px solid #B75FF6;border-radius:16px;overflow:hidden;">
-        <div style="padding:24px 28px;background:linear-gradient(135deg,#160E24,#251040);border-bottom:1px solid #B75FF6;">
-          <p style="margin:0;font-size:11px;letter-spacing:2px;color:#FBB144;font-weight:bold;">
-            {settings.COLLEGE_NAME.upper()} PRESENTS
-          </p>
-          <h1 style="margin:6px 0 4px;font-size:26px;color:#FFFFFF;">{settings.FEST_NAME}</h1>
-          <p style="margin:0;font-size:12px;letter-spacing:1.5px;color:#EACDFF;font-weight:bold;">
-            {settings.FEST_TAGLINE}
-          </p>
-        </div>
+    <body style="margin:0;padding:24px;background-color:#000000;font-family:Arial,Helvetica,sans-serif;color:#EAFFF6;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#000000;">
+        <tr>
+          <td align="center">
+            <table role="presentation" width="620" cellspacing="0" cellpadding="0" border="0" style="max-width:620px;width:100%;background-color:#030F0A;border:1px solid #00B473;border-top:3px solid #00FF9C;border-radius:6px;overflow:hidden;">
+              <!-- Header -->
+              <tr>
+                <td style="padding:22px 26px;background:linear-gradient(135deg,#04140F,#083B2A);background-color:#04140F;border-bottom:1px solid #00B473;">
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                    <tr>
+                      <td valign="middle">
+                        <p style="margin:0 0 4px;font-family:'Courier New',Courier,monospace;font-size:10px;letter-spacing:2.2px;color:#00FF9C;font-weight:bold;text-transform:uppercase;">
+                          {escape(settings.COLLEGE_NAME.upper())} // OFFICIAL PASS
+                        </p>
+                        <h1 style="margin:0 0 4px;font-size:25px;letter-spacing:1.5px;color:#EAFFF6;text-transform:uppercase;">
+                          {escape(settings.FEST_NAME)}
+                        </h1>
+                        <p style="margin:0;font-family:'Courier New',Courier,monospace;font-size:11px;letter-spacing:1.5px;color:#9DFFD6;font-weight:bold;text-transform:uppercase;">
+                          {escape(settings.FEST_TAGLINE)}
+                        </p>
+                      </td>
+                      <td align="right" valign="middle">
+                        <span style="display:inline-block;padding:6px 12px;background-color:#063323;border:1px solid #00FF9C;border-radius:3px;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:bold;letter-spacing:1.5px;color:#00FF9C;text-transform:uppercase;">
+                          {escape(registration.registration_status)} PASS
+                        </span>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
 
-        <div style="padding:28px;">
-          <p style="margin:0 0 12px;font-size:16px;">Hi <strong>{leader_name}</strong>,</p>
-          <p style="margin:0 0 20px;color:#D6D0E4;line-height:1.5;">
-            Your registration for <strong style="color:#B75FF6;">{event_title}</strong> is confirmed.
-            Your official PDF pass is attached, and you can access your interactive QR pass anytime.
-          </p>
+              <!-- Body -->
+              <tr>
+                <td style="padding:26px;">
+                  <p style="margin:0 0 8px;font-family:'Courier New',Courier,monospace;font-size:11px;letter-spacing:2px;color:#00FF9C;font-weight:bold;text-transform:uppercase;">
+                    {escape(day_label.upper())} // {escape(event.category)} ARENA
+                  </p>
+                  <p style="margin:0 0 10px;font-size:16px;color:#EAFFF6;">
+                    Hi <strong style="color:#FFFFFF;">{escape(leader_name)}</strong>,
+                  </p>
+                  <p style="margin:0 0 20px;color:#AEBBB5;font-size:14px;line-height:1.55;">
+                    Your registration for <strong style="color:#00FF9C;">{escape(event_title)}</strong> is confirmed.
+                    Present this Doomsday pass or the attached PDF credential at arena entry.
+                  </p>
 
-          <div style="background:#140E22;border:1px solid #4A286D;border-radius:12px;padding:18px;margin-bottom:22px;">
-            <p style="margin:0 0 8px;font-size:11px;color:#B8B2C8;letter-spacing:1px;">REFERENCE / TICKET ID</p>
-            <p style="margin:0 0 14px;font-size:20px;font-family:monospace;color:#FBB144;font-weight:bold;">
-              {registration.ticket_id}
-            </p>
-            <table style="width:100%;border-collapse:collapse;font-size:13px;color:#E2E8F0;">
-              <tr><td style="padding:4px 0;color:#94A3B8;">Event</td><td style="padding:4px 0;font-weight:bold;">{event_title}</td></tr>
-              <tr><td style="padding:4px 0;color:#94A3B8;">Participation</td><td style="padding:4px 0;">{participation_summary}</td></tr>
-              <tr><td style="padding:4px 0;color:#94A3B8;">Schedule</td><td style="padding:4px 0;">{schedule_html}</td></tr>
-              <tr><td style="padding:4px 0;color:#94A3B8;">Venue</td><td style="padding:4px 0;">{venue_text}</td></tr>
-              <tr><td style="padding:4px 0;color:#94A3B8;">Institution</td><td style="padding:4px 0;">{institution}</td></tr>
-              <tr><td style="padding:4px 0;color:#94A3B8;">Status</td><td style="padding:4px 0;color:#34D399;font-weight:bold;">{registration.registration_status}</td></tr>
+                  <!-- Ticket ID + Inline QR Card -->
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#020806;border:1px solid #0B5E40;border-left:4px solid #00FF9C;border-radius:4px;margin-bottom:20px;">
+                    <tr>
+                      <td valign="middle" style="padding:18px 20px;">
+                        <p style="margin:0 0 6px;font-family:'Courier New',Courier,monospace;font-size:10px;color:#9DFFD6;letter-spacing:1.6px;font-weight:bold;text-transform:uppercase;">
+                          REFERENCE // TICKET ID
+                        </p>
+                        <p style="margin:0 0 12px;font-size:21px;font-family:'Courier New',Courier,monospace;color:#00FF9C;font-weight:bold;letter-spacing:1.5px;">
+                          {escape(registration.ticket_id)}
+                        </p>
+                        <p style="margin:0;font-size:12px;color:#AEBBB5;line-height:1.45;">
+                          Status: <strong style="color:#00FF9C;">{escape(registration.registration_status)}</strong>
+                          &nbsp;&bull;&nbsp;
+                          Payment: <strong style="color:#EAFFF6;">{escape(registration.payment_status)}</strong>
+                        </p>
+                      </td>
+                      {qr_block_html}
+                    </tr>
+                  </table>
+
+                  <!-- Event & Participant Dossier -->
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#04140F;border:1px solid #083B2A;border-radius:4px;padding:6px 16px;margin-bottom:20px;">
+                    <tr>
+                      <td style="padding:10px 14px;">
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size:13px;color:#EAFFF6;">
+                          <tr>
+                            <td width="135" style="padding:7px 0;border-bottom:1px solid #083B2A;color:#AEBBB5;">Event</td>
+                            <td style="padding:7px 0;border-bottom:1px solid #083B2A;font-weight:bold;color:#FFFFFF;">{escape(event_title)}</td>
+                          </tr>
+                          <tr>
+                            <td style="padding:7px 0;border-bottom:1px solid #083B2A;color:#AEBBB5;">Participation</td>
+                            <td style="padding:7px 0;border-bottom:1px solid #083B2A;color:#9DFFD6;font-weight:bold;">{escape(participation_summary)}</td>
+                          </tr>
+                          <tr>
+                            <td style="padding:7px 0;border-bottom:1px solid #083B2A;color:#AEBBB5;">Schedule</td>
+                            <td style="padding:7px 0;border-bottom:1px solid #083B2A;color:#EAFFF6;">{schedule_html}</td>
+                          </tr>
+                          <tr>
+                            <td style="padding:7px 0;border-bottom:1px solid #083B2A;color:#AEBBB5;">Venue</td>
+                            <td style="padding:7px 0;border-bottom:1px solid #083B2A;color:#EAFFF6;">{escape(venue_text)}</td>
+                          </tr>
+                          <tr>
+                            <td style="padding:7px 0;border-bottom:1px solid #083B2A;color:#AEBBB5;">Institution</td>
+                            <td style="padding:7px 0;border-bottom:1px solid #083B2A;color:#EAFFF6;">{escape(institution)}</td>
+                          </tr>
+                          {class_row_html}
+                          {tx_row_html}
+                          <tr>
+                            <td style="padding:7px 0;color:#AEBBB5;">Entry Source</td>
+                            <td style="padding:7px 0;font-family:'Courier New',Courier,monospace;color:#00FF9C;font-weight:bold;">{escape(registration.registration_source)} // OFFICIAL</td>
+                          </tr>
+                        </table>
+                      </td>
+                    </tr>
+                  </table>
+
+                  {roster_html}
+
+                  <!-- CTA Buttons -->
+                  <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:20px;">
+                    <tr>
+                      <td valign="top">
+                        <a href="{escape(ticket_url, quote=True)}" style="display:inline-block;padding:12px 22px;background-color:#00FF9C;border:1px solid #00FF9C;color:#04140F;text-decoration:none;border-radius:3px;font-family:'Courier New',Courier,monospace;font-weight:bold;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;">
+                          Open Digital Pass
+                        </a>
+                      </td>
+                      {wa_button_html}
+                    </tr>
+                  </table>
+
+                  <!-- Footer -->
+                  <div style="border-top:1px solid #083B2A;padding-top:14px;">
+                    <p style="margin:0 0 4px;font-size:12px;color:#AEBBB5;line-height:1.5;">
+                      Your official Doomsday PDF pass is attached. Present this pass &amp; a valid Institution ID Card at the {escape(settings.COLLEGE_NAME)} check-in desk.
+                    </p>
+                    <p style="margin:0;font-family:'Courier New',Courier,monospace;font-size:10px;letter-spacing:1.4px;color:#00B473;text-transform:uppercase;">
+                      {escape(settings.FEST_NAME)} // OFFICIAL EVENT CREDENTIAL
+                    </p>
+                  </div>
+                </td>
+              </tr>
             </table>
-          </div>
-
-          <div>
-            <a href="{ticket_url}" style="display:inline-block;padding:12px 22px;background:#7C3AED;color:#FFFFFF;text-decoration:none;border-radius:8px;font-weight:bold;font-size:14px;">
-              Open Digital Pass
-            </a>
-            {wa_button_html}
-          </div>
-        </div>
-      </div>
+          </td>
+        </tr>
+      </table>
     </body>
     </html>
     """
 
     try:
-        email = EmailMultiAlternatives(
+        email = _DoomsdayEmailMessage(
             subject=subject,
             body=text_body,
             from_email=settings.DEFAULT_FROM_EMAIL,
             to=[recipient],
+            inline_images=inline_images,
         )
         email.attach_alternative(html_body, "text/html")
         email.attach(

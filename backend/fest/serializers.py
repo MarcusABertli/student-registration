@@ -179,7 +179,7 @@ class EventSerializer(serializers.ModelSerializer):
         if cfg.default_payment_qr_image:
             url = cfg.default_payment_qr_image.url
             return request.build_absolute_uri(url) if request else url
-        return "/images/fest/payment-qr.jpg"
+        return "/images/fest/payment-qr.png"
 
     def get_upi_id(self, obj):
         cfg = SiteConfiguration.get_solo()
@@ -553,7 +553,7 @@ class SiteConfigurationSerializer(serializers.ModelSerializer):
 
     def get_default_payment_qr_url(self, obj):
         if not obj.default_payment_qr_image:
-            return "/images/fest/payment-qr.jpg"
+            return "/images/fest/payment-qr.png"
         request = self.context.get("request")
         return (
             request.build_absolute_uri(obj.default_payment_qr_image.url)

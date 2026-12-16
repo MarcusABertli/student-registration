@@ -675,9 +675,9 @@ class SiteConfiguration(models.Model):
         upload_to="payment_qr/", blank=True, null=True
     )
     default_upi_id = models.CharField(
-        max_length=120, default="shynialbert-1@okaxis"
+        max_length=120, default="christcollege48qr@fbl"
     )
-    default_upi_name = models.CharField(max_length=120, default="Shyni Viju")
+    default_upi_name = models.CharField(max_length=120, default="Christ College")
 
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -706,13 +706,13 @@ class SiteConfiguration(models.Model):
                 "day1_date": dt.date(2027, 1, 15),
                 "day2_date": dt.date(2027, 1, 16),
                 "schedule_mode": cls.MODE_HIDDEN,
-                "default_payment_qr_image": "payment_qr/shyni-viju-upi.jpg",
-                "default_upi_id": getattr(settings, "DEFAULT_UPI_ID", "shynialbert-1@okaxis"),
-                "default_upi_name": getattr(settings, "DEFAULT_UPI_NAME", "Shyni Viju"),
+                "default_payment_qr_image": "payment_qr/christ-college-upi.png",
+                "default_upi_id": getattr(settings, "DEFAULT_UPI_ID", "christcollege48qr@fbl"),
+                "default_upi_name": getattr(settings, "DEFAULT_UPI_NAME", "Christ College"),
             },
         )
         if created and not obj.default_payment_qr_image:
-            obj.default_payment_qr_image = "payment_qr/shyni-viju-upi.jpg"
+            obj.default_payment_qr_image = "payment_qr/christ-college-upi.png"
             obj.save(update_fields=["default_payment_qr_image"])
         return obj
 

@@ -71,7 +71,7 @@ def compute_visibility_snapshot(request=None) -> dict:
     else:
         phase = "POST_FEST"
 
-    default_qr_url = "/images/fest/payment-qr.jpg"
+    default_qr_url = "/images/fest/payment-qr.png"
     if cfg.default_payment_qr_image:
         rel_url = cfg.default_payment_qr_image.url
         default_qr_url = (

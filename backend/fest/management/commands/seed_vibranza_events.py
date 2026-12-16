@@ -328,7 +328,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         cfg = EventVisibilityConfig.get_solo()
         if not cfg.default_payment_qr_image:
-            cfg.default_payment_qr_image = "payment_qr/shyni-viju-upi.jpg"
+            cfg.default_payment_qr_image = "payment_qr/christ-college-upi.png"
             cfg.save(update_fields=["default_payment_qr_image"])
 
         committees_by_code = {}

@@ -101,7 +101,7 @@ export default function DoomsdayTimelineSection() {
               <h3 className="mt-2 font-display text-xl font-bold tracking-wider text-[#eafff6] uppercase sm:text-2xl">
                 {day.heading}
               </h3>
-              <p className="mt-3 text-sm leading-relaxed text-[#aebbb5]">{day.description}</p>
+              <p className="mt-3 text-sm leading-relaxed text-[#aebbb5]">{day.heading2}<br/>{day.description}</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link
                   to={`/events?group=${day.day === 1 ? "inter_school" : "inter_collegiate"}`}
