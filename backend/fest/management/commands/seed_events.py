@@ -1238,6 +1238,10 @@ class Command(BaseCommand):
                 "registration_requirements": item.get("registration_requirements", ""),
                 "is_registration_open": item["is_registration_open"],
             }
+            if "summary" in item:
+                defaults["summary"] = item["summary"]
+            if "is_spot_registration_only" in item:
+                defaults["is_spot_registration_only"] = item["is_spot_registration_only"]
             _, created = Event.objects.update_or_create(
                 day=item["day"],
                 event_name=item["event_name"],

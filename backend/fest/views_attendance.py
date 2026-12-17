@@ -193,7 +193,6 @@ class SpotRegistrationView(APIView):
             institution_name=pv["institution_name"],
             class_course_dept=pv["class_course_dept"],
             semester=pv["semester"],
-            auth_provider=Participant.AUTH_DJANGO,
             email_verified=True,
         )
 

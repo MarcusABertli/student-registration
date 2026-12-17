@@ -169,7 +169,7 @@ def send_ticket_confirmation_email(
         f"Venue: {venue_text}\n"
         f"Pass & QR Link: {ticket_url}\n"
         f"{wa_text_block}\n"
-        f"Your Doomsday PDF event pass is attached.\n\n"
+        f"Your official PDF event pass is attached.\n\n"
         f"Regards,\n{settings.FEST_NAME} Organizing Team"
     )
 
@@ -250,11 +250,33 @@ def send_ticket_confirmation_email(
     html_body = f"""
     <!DOCTYPE html>
     <html>
-    <body style="margin:0;padding:24px;background-color:#000000;font-family:Arial,Helvetica,sans-serif;color:#EAFFF6;">
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#000000;">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width,initial-scale=1" />
+      <meta name="color-scheme" content="light dark" />
+      <meta name="supported-color-schemes" content="light dark" />
+      <style>
+        :root {{ color-scheme: light dark; supported-color-schemes: light dark; }}
+        @media (prefers-color-scheme: dark) {{
+          body, .doom-bg {{ background-color: #000000 !important; color: #EAFFF6 !important; }}
+          .doom-card {{ background-color: #030F0A !important; border-color: #00B473 !important; }}
+          .doom-panel {{ background-color: #04140F !important; }}
+          .doom-accent {{ color: #00FF9C !important; }}
+          .doom-text {{ color: #EAFFF6 !important; }}
+          .doom-muted {{ color: #AEBBB5 !important; }}
+        }}
+        [data-ogsc] body, [data-ogsc] .doom-bg {{ background-color: #000000 !important; color: #EAFFF6 !important; }}
+        [data-ogsc] .doom-card {{ background-color: #030F0A !important; }}
+        [data-ogsc] .doom-panel {{ background-color: #04140F !important; }}
+        [data-ogsc] .doom-accent {{ color: #00FF9C !important; }}
+        [data-ogsc] .doom-text {{ color: #EAFFF6 !important; }}
+      </style>
+    </head>
+    <body class="doom-bg" style="margin:0;padding:24px;background-color:#000000;font-family:Arial,Helvetica,sans-serif;color:#EAFFF6;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="doom-bg" style="background-color:#000000;">
         <tr>
           <td align="center">
-            <table role="presentation" width="620" cellspacing="0" cellpadding="0" border="0" style="max-width:620px;width:100%;background-color:#030F0A;border:1px solid #00B473;border-top:3px solid #00FF9C;border-radius:6px;overflow:hidden;">
+            <table role="presentation" width="620" cellspacing="0" cellpadding="0" border="0" class="doom-card" style="max-width:620px;width:100%;background-color:#030F0A;border:1px solid #00B473;border-top:3px solid #00FF9C;border-radius:6px;overflow:hidden;">
               <!-- Header -->
               <tr>
                 <td style="padding:22px 26px;background:linear-gradient(135deg,#04140F,#083B2A);background-color:#04140F;border-bottom:1px solid #00B473;">
@@ -292,7 +314,7 @@ def send_ticket_confirmation_email(
                   </p>
                   <p style="margin:0 0 20px;color:#AEBBB5;font-size:14px;line-height:1.55;">
                     Your registration for <strong style="color:#00FF9C;">{escape(event_title)}</strong> is confirmed.
-                    Present this Doomsday pass or the attached PDF credential at arena entry.
+                    Present this digital pass or the attached PDF credential at arena entry.
                   </p>
 
                   <!-- Ticket ID + Inline QR Card -->
@@ -368,7 +390,7 @@ def send_ticket_confirmation_email(
                   <!-- Footer -->
                   <div style="border-top:1px solid #083B2A;padding-top:14px;">
                     <p style="margin:0 0 4px;font-size:12px;color:#AEBBB5;line-height:1.5;">
-                      Your official Doomsday PDF pass is attached. Present this pass &amp; a valid Institution ID Card at the {escape(settings.COLLEGE_NAME)} check-in desk.
+                      Your official PDF pass is attached. Present this pass &amp; a valid Institution ID Card at the {escape(settings.COLLEGE_NAME)} check-in desk.
                     </p>
                     <p style="margin:0;font-family:'Courier New',Courier,monospace;font-size:10px;letter-spacing:1.4px;color:#00B473;text-transform:uppercase;">
                       {escape(settings.FEST_NAME)} // OFFICIAL EVENT CREDENTIAL

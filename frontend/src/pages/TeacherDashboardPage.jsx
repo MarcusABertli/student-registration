@@ -1563,7 +1563,11 @@ export default function TeacherDashboardPage() {
                       </h3>
                       <p className="mt-1 text-xs text-[#6B7670]">
                         Mode: {ev.participation_type} ·{" "}
-                        {ev.is_registration_open ? "Registrations Open" : "Closed"}
+                        {ev.is_spot_registration_only
+                          ? "Spot Registration Only"
+                          : ev.is_registration_open
+                            ? "Registrations Open"
+                            : "Closed"}
                       </p>
                     </div>
 
@@ -1950,6 +1954,7 @@ export default function TeacherDashboardPage() {
                   {eventsList.map((ev) => (
                     <option key={ev.id} value={ev.id}>
                       {ev.title || ev.event_name}
+                      {ev.is_spot_registration_only ? " (Spot Reg Only)" : ""}
                     </option>
                   ))}
                 </select>
@@ -2052,7 +2057,7 @@ export default function TeacherDashboardPage() {
 
               {spotForm.category === "COLLEGE" && (
                 <div>
-                  <label className="mb-1 block font-semibold">Semester *</label>
+                  <label className="mb-1 block font-semibold">Year *</label>
                   <input
                     type="text"
                     required
@@ -2060,7 +2065,7 @@ export default function TeacherDashboardPage() {
                     onChange={(e) =>
                       setSpotForm((f) => ({ ...f, semester: e.target.value }))
                     }
-                    placeholder="e.g. S4"
+                    placeholder="e.g. 2nd Year"
                     className="w-full rounded-xl border border-[#DCE0D8] bg-[#FAF9F5] px-3 py-2"
                   />
                 </div>

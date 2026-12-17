@@ -7,18 +7,12 @@ export const SCHOOL_CLASS_OPTIONS = [
 ];
 
 export const COLLEGE_SEMESTER_OPTIONS = [
-  "Semester 1 (S1)",
-  "Semester 2 (S2)",
-  "Semester 3 (S3)",
-  "Semester 4 (S4)",
-  "Semester 5 (S5)",
-  "Semester 6 (S6)",
-  "Semester 7 (S7)",
-  "Semester 8 (S8)",
-  "PG Semester 1",
-  "PG Semester 2",
-  "PG Semester 3",
-  "PG Semester 4",
+  "1st Year",
+  "2nd Year",
+  "3rd Year",
+  "4th Year",
+  "PG 1st Year",
+  "PG 2nd Year",
 ];
 
 /**

@@ -170,6 +170,12 @@ export const EVENT_VISUAL_META = {
     accent: "pink",
     poster: "/images/fest/event-media.svg",
   },
+  "day-02-mega-musical": {
+    icon: "music",
+    categoryLabel: "Pro Show • Day 02",
+    accent: "gold",
+    poster: "/images/fest/mega-musical-day2.webp",
+  },
   "1:CRISPELLO": {
     icon: "spellcheck",
     categoryLabel: "English & Spelling",
@@ -347,10 +353,14 @@ export const LIVE_MUSICAL_SHOWCASES = [
     headline: "THEKKINKADU BAND • ATTAM KALASAMITHY • JASSI GIFT",
     artists: ["Thekkinkadu Band", "Attam Kalasamithy", "Jassi Gift"],
     supportingText:
-      "Live Mega Musical Event by Thekkinkadu Band and Attam Kalasamithy and Jassi Gift.",
+      "Live Mega Musical Event by Thekkinkadu Band, Attam Kalasamithy, and Jassi Gift. Exclusively for College students — Entry Fee: ₹200.",
+    eligibilityLabel: "College Students Only",
+    entryFeeLabel: "₹200",
+    registerEventSlug: "day-02-mega-musical",
     poster: "/images/fest/mega-musical-day2.webp",
     posterAlt: "Aattam Thekkinkaadu Band and Jassie Gift Live Show",
     accent: "gold",
+    bookMyShowUrl: import.meta.env.VITE_DAY2_PROSHOW_BOOK_URL || "",
   },
 ];
 
@@ -607,6 +617,10 @@ export function groupOfficialEvents(events = []) {
     creativeCompetitions: sorted.filter((ev) => {
       const g = norm(ev.program_group);
       return g === "creative_competitions" || g === "creative";
+    }),
+    proShows: sorted.filter((ev) => {
+      const g = norm(ev.program_group);
+      return g === "pro_shows" || g === "pro_show";
     }),
   };
 }

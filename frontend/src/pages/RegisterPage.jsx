@@ -55,6 +55,8 @@ export default function RegisterPage() {
         const firstEligible =
           events.find(
             (ev) =>
+              !ev.is_spot_registration_only &&
+              ev.is_registration_open !== false &&
               String(ev.registration_mode || "").toUpperCase() !== "NONE" &&
               isParticipantEligibleForEvent(participant, ev)
           ) ||
@@ -67,6 +69,13 @@ export default function RegisterPage() {
 
   const grouped = useMemo(() => groupOfficialEvents(events), [events]);
   const selectedEvent = events.find((ev) => String(ev.id) === String(selectedEventId)) || null;
+  const eventQueryParam = searchParams.get("event");
+  const authEvent =
+    eventQueryParam && selectedEvent
+      ? selectedEvent
+      : eventQueryParam === "day-02-mega-musical"
+      ? { slug: "day-02-mega-musical", day: 2, audience: "COLLEGE" }
+      : null;
   const isDayOne = selectedEvent && Number(selectedEvent.day) === 1;
 
   return (
@@ -139,7 +148,7 @@ export default function RegisterPage() {
                 <div className="relative z-10 space-y-5">
                   {!isParticipantAuthenticated ? (
                     <div className="space-y-4">
-                      <ParticipantAuthPanel showHeader allowTeacherLogin={false} />
+                      <ParticipantAuthPanel showHeader allowTeacherLogin={false} event={authEvent} />
                       <div className="border-t border-white/10 pt-3 text-center">
                         <Link
                           to="/login"
@@ -188,7 +197,8 @@ export default function RegisterPage() {
                                 );
                                 return (
                                   <option key={ev.id} value={ev.id} disabled={ineligible}>
-                                    {ev.title || ev.event_name} ({formatEventTeamBadge(ev)} • Free)
+                                    {ev.title || ev.event_name} ({formatEventTeamBadge(ev)} • Free
+                                    {ev.is_spot_registration_only ? " • Spot Reg Only" : ""})
                                     {ineligible ? " — School Students Only" : ""}
                                   </option>
                                 );
@@ -203,7 +213,8 @@ export default function RegisterPage() {
                                 );
                                 return (
                                   <option key={ev.id} value={ev.id} disabled={ineligible}>
-                                    {ev.title || ev.event_name} ({formatEventTeamBadge(ev)})
+                                    {ev.title || ev.event_name} ({formatEventTeamBadge(ev)}
+                                    {ev.is_spot_registration_only ? " • Spot Reg Only" : ""})
                                     {ineligible ? " — College Students Only" : ""}
                                   </option>
                                 );
@@ -224,7 +235,8 @@ export default function RegisterPage() {
                                     : "";
                                 return (
                                   <option key={ev.id} value={ev.id} disabled={ineligible}>
-                                    {ev.title || ev.event_name} ({formatEventTeamBadge(ev)})
+                                    {ev.title || ev.event_name} ({formatEventTeamBadge(ev)}
+                                    {ev.is_spot_registration_only ? " • Spot Reg Only" : ""})
                                     {ineligible ? reqLabel : ""}
                                   </option>
                                 );
@@ -245,8 +257,24 @@ export default function RegisterPage() {
                                     : "";
                                 return (
                                   <option key={ev.id} value={ev.id} disabled={ineligible}>
-                                    {ev.title || ev.event_name} ({formatEventTeamBadge(ev)})
+                                    {ev.title || ev.event_name} ({formatEventTeamBadge(ev)}
+                                    {ev.is_spot_registration_only ? " • Spot Reg Only" : ""})
                                     {ineligible ? reqLabel : ""}
+                                  </option>
+                                );
+                              })}
+                            </optgroup>
+                          )}
+                          {grouped.proShows.length > 0 && (
+                            <optgroup label="Day 02 – Pro Show (College Students Only · ₹200)">
+                              {grouped.proShows.map((ev) => {
+                                const ineligible = Boolean(
+                                  participant && !isParticipantEligibleForEvent(participant, ev)
+                                );
+                                return (
+                                  <option key={ev.id} value={ev.id} disabled={ineligible}>
+                                    {ev.title || ev.event_name} ({formatEventFee(ev)})
+                                    {ineligible ? " — College Students Only" : ""}
                                   </option>
                                 );
                               })}
@@ -306,7 +334,22 @@ export default function RegisterPage() {
                         </div>
                       )}
 
-                      {selectedEvent &&
+                      {selectedEvent && selectedEvent.is_spot_registration_only ? (
+                        <div className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-4 text-xs text-amber-200">
+                          <div className="flex items-start gap-2">
+                            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                            <div>
+                              <p className="font-display text-xs font-bold text-amber-100 uppercase">
+                                Spot Registration Only — No Online Registration Needed
+                              </p>
+                              <p className="mt-1">
+                                {selectedEvent.no_registration_message ||
+                                  "Online registration is not required for this event. Participants can register directly on the spot at the event venue desk."}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ) : selectedEvent &&
                       String(selectedEvent.registration_mode || "").toUpperCase() === "NONE" ? (
                         <div className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-4 text-xs text-amber-200">
                           <div className="flex items-start gap-2">

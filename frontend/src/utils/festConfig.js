@@ -39,8 +39,7 @@ export const FEST_CONFIG = {
       badge: "16 JAN 2027 • UNDERGRADUATE & POSTGRADUATE",
       heading2:"General Instructions",
       description:
-        "Nine inter-collegiate competitions on 16 January 2027 including Best Manager (Synergy 360°), Tech War (TechVortex – Pitch Mind AI), Spot Choreography, Fashion Fiesta, Dance Dhammakka (Beat Blast), Mind Matters (Mindscape), Music Band, Cinemix, and IPL Auction—culminating in the Live Mega Musical Event.",
-    },
+  "Students registering for 2 competitions will receive a free food coupon.                             Students registering for 3 competitions will receive a free food coupon and free concert entry.Concert-only registration: ₹200 per person."},
   ],
 
   contact: {

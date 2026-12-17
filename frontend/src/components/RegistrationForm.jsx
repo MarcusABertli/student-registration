@@ -178,6 +178,25 @@ export default function RegistrationForm({ event, onSuccess }) {
 
   if (!event) return null;
 
+  if (event.is_spot_registration_only) {
+    return (
+      <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-5 text-sm text-amber-100">
+        <div className="flex items-start gap-3">
+          <UserCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+          <div>
+            <p className="font-display text-sm font-bold text-amber-100 uppercase">
+              On-Spot Registration Only — No Online Registration Needed
+            </p>
+            <p className="mt-1.5 text-xs leading-relaxed text-amber-100/85">
+              {event.no_registration_message ||
+                "Online registration is not required for this event. Participants can register directly on the spot at the event venue desk."}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (regMode === "NONE" || event.is_registration_open === false) {
     return (
       <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-5 text-sm text-amber-200">
@@ -365,7 +384,7 @@ export default function RegistrationForm({ event, onSuccess }) {
             return;
           }
           if (isCollegeContext && fc.show_semester && !mem.semester?.trim()) {
-            setError(`Please select Semester for Player #${i + 2}.`);
+            setError(`Please select Year for Player #${i + 2}.`);
             return;
           }
         }
@@ -529,7 +548,7 @@ export default function RegistrationForm({ event, onSuccess }) {
           {showClassDept && (
             <div>
               <span className="block font-tech text-[10px] text-white/55 uppercase">
-                {isSchoolContext ? "Class" : "Course & Semester"}
+                {isSchoolContext ? "Class" : "Course & Year"}
               </span>
               <span className="font-medium text-white">
                 {isSchoolContext
@@ -724,7 +743,7 @@ export default function RegistrationForm({ event, onSuccess }) {
                             onChange={(e) => handleMemberChange(idx, "semester", e.target.value)}
                             className="rounded border border-white/15 bg-black px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#00ff9c]"
                           >
-                            <option value="">Select Sem *</option>
+                            <option value="">Select Year *</option>
                             {COLLEGE_SEMESTER_OPTIONS.map((sem) => (
                               <option key={sem} value={sem}>
                                 {sem}

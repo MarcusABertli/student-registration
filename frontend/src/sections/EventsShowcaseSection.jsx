@@ -505,7 +505,7 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
               onClick={() => onSelectEvent?.(active)}
               className="doom-cta"
             >
-              Register / Details
+              {active.is_spot_registration_only ? "Explore Event" : "Register / Details"}
             </button>
             <button
               type="button"
@@ -576,7 +576,9 @@ export default function EventsShowcaseSection({ events = [], onSelectEvent }) {
                   }`}
                   aria-label={`${title} — ${
                     isActive
-                      ? "Click to open registration"
+                      ? item.is_spot_registration_only
+                        ? "Click to view event details"
+                        : "Click to open registration"
                       : "Click to spin into focus, or drag sideways to spin wheel"
                   }`}
                 >

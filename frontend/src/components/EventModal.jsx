@@ -202,8 +202,11 @@ export default function EventModal({ event, onClose }) {
 
   const liveEvent = detailedEvent || event;
   const eventTitle = liveEvent.title || liveEvent.event_name;
-  const isNoDirectReg = String(liveEvent.registration_mode || "").toUpperCase() === "NONE";
-  const canRegister = !isNoDirectReg && liveEvent.is_registration_open !== false;
+  const isSpotOnly = Boolean(liveEvent.is_spot_registration_only);
+  const isNoDirectReg =
+    !isSpotOnly && String(liveEvent.registration_mode || "").toUpperCase() === "NONE";
+  const canRegister =
+    !isSpotOnly && !isNoDirectReg && liveEvent.is_registration_open !== false;
   const isAlreadyRegistered =
     Boolean(liveEvent.id) && registeredEventIds.includes(Number(liveEvent.id));
 
@@ -323,6 +326,11 @@ export default function EventModal({ event, onClose }) {
                           {teamBadge}
                         </span>
                       )}
+                      {isSpotOnly && (
+                        <span className="border border-[#07120d] bg-[#fac738] px-2 py-0.5 font-mono text-[10px] font-extrabold tracking-[0.16em] text-[#07120d] uppercase">
+                          Spot Reg Only
+                        </span>
+                      )}
                     </div>
 
                     <h2 className="mt-1.5 font-['Anton',sans-serif] text-2xl leading-[0.96] tracking-[0.03em] text-[#07120d] uppercase sm:text-4xl">
@@ -366,7 +374,7 @@ export default function EventModal({ event, onClose }) {
               <div className="doom-comic-reveal doom-comic-panel-dark p-4 sm:p-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#00ff9c]/25 pb-3">
                   <span className="doom-comic-caption border-[#00ff9c]">
-                    FINAL PANEL // OFFICIAL PASS MINTED
+                 OFFICIAL PASS MINTED
                   </span>
                   <button
                     type="button"
@@ -725,7 +733,9 @@ export default function EventModal({ event, onClose }) {
                       PANEL 05 // REGISTRATION
                     </span>
                     <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-[#9dffd6] uppercase">
-                      {isNoDirectReg
+                      {isSpotOnly
+                        ? "SPOT ONLY"
+                        : isNoDirectReg
                         ? "SELECTED ONLY"
                         : isAlreadyRegistered
                         ? "ENLISTED ✓"
@@ -735,7 +745,31 @@ export default function EventModal({ event, onClose }) {
                     </span>
                   </div>
 
-                  {isNoDirectReg ? (
+                  {isSpotOnly ? (
+                    <div className="space-y-3 rounded-lg border border-amber-400/45 bg-amber-500/10 p-4 text-xs text-amber-100">
+                      <div className="flex items-center gap-2 font-mono font-bold tracking-wider text-amber-300 uppercase">
+                        <UserCheck className="h-4 w-4 shrink-0" />
+                        <span>On-Spot Registration Only</span>
+                      </div>
+                      <p className="leading-relaxed text-amber-100/85">
+                        {liveEvent.no_registration_message ||
+                          "Online registration is not required for this event. Participants can register directly on the spot at the event venue desk."}
+                      </p>
+                      {liveEvent.spot_registration &&
+                        !/^(tba|to be announced)$/i.test(liveEvent.spot_registration.trim()) && (
+                          <p className="rounded border border-amber-400/30 bg-black/35 px-2.5 py-1.5 font-mono text-[11px] text-amber-200">
+                            Spot Desk: {liveEvent.spot_registration}
+                          </p>
+                        )}
+                      <button
+                        type="button"
+                        onClick={handleDownloadRuleSheet}
+                        className="doom-sound-btn w-full justify-center py-2.5 text-[11px]"
+                      >
+                        Download Official Rules Sheet
+                      </button>
+                    </div>
+                  ) : isNoDirectReg ? (
                     <div className="space-y-3 rounded-lg border border-amber-400/45 bg-amber-500/10 p-4 text-xs text-amber-100">
                       <div className="flex items-center gap-2 font-mono font-bold tracking-wider text-amber-300 uppercase">
                         <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -764,6 +798,24 @@ export default function EventModal({ event, onClose }) {
                         <strong>{eventTitle}</strong>. Use Ticket Verify in the header anytime to
                         download your PDF pass.
                       </p>
+                    </div>
+                  ) : !canRegister ? (
+                    <div className="space-y-3 rounded-lg border border-amber-400/45 bg-amber-500/10 p-4 text-xs text-amber-100">
+                      <div className="flex items-center gap-2 font-mono font-bold tracking-wider text-amber-300 uppercase">
+                        <ShieldAlert className="h-4 w-4 shrink-0" />
+                        <span>Online Registration Closed</span>
+                      </div>
+                      <p className="leading-relaxed text-amber-100/85">
+                        {liveEvent.no_registration_message ||
+                          "Online registration for this event is currently closed."}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleDownloadRuleSheet}
+                        className="doom-sound-btn w-full justify-center py-2.5 text-[11px]"
+                      >
+                        Download Official Rules Sheet
+                      </button>
                     </div>
                   ) : (
                     <div className="space-y-4">

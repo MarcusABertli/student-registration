@@ -839,6 +839,7 @@ export default function EventsPage() {
                 prize_pool: "Campus Rewards",
                 venue: "Christ College Open Arena",
                 day: 0,
+                is_spot_registration_only: true,
                 registration_mode: "NONE",
                 no_registration_message:
                   "Walk-In Fun Zone activity — open for on-spot play on both fest days (15–16 Jan 2027).",

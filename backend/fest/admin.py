@@ -5,6 +5,7 @@ from django.db.models import Count, Q
 from django.utils.html import format_html
 
 from .models import (
+    ContactMessage,
     Event,
     GalleryImage,
     IndividualWinner,
@@ -96,10 +97,9 @@ class ParticipantAdmin(admin.ModelAdmin):
         "whatsapp_number",
         "category",
         "institution_name",
-        "auth_provider",
         "registration_count",
     )
-    list_filter = ("category", "auth_provider", "email_verified")
+    list_filter = ("category", "email_verified")
     search_fields = ("full_name", "email", "whatsapp_number", "institution_name", "school_name", "college_name")
     readonly_fields = ("created_at", "updated_at")
     inlines = [ParticipantRegistrationInline]
@@ -124,12 +124,13 @@ class EventAdmin(admin.ModelAdmin):
         "registration_fee",
         "is_visible",
         "is_registration_open",
+        "is_spot_registration_only",
         "total_registrations",
         "individual_registrations",
         "team_registrations",
         "present_count",
     )
-    list_filter = ("day", "category", "participation_type", "is_visible", "is_registration_open")
+    list_filter = ("day", "category", "participation_type", "is_visible", "is_registration_open", "is_spot_registration_only")
     search_fields = ("event_name", "title", "venue", "committee_name")
     exclude = ("slug",)
     ordering = ("display_order", "day", "id")
@@ -280,12 +281,11 @@ class StaffAdmin(admin.ModelAdmin):
     form = StaffAdminForm
     list_display = (
         "username_display",
-        "committee_name",
         "is_active",
         "assigned_events_list",
     )
     list_filter = ("is_active",)
-    search_fields = ("user__username", "full_name", "committee_name")
+    search_fields = ("user__username", "full_name")
     filter_horizontal = ("assigned_events",)
 
     @admin.display(description="Username")
@@ -517,3 +517,12 @@ class IndividualWinnerAdmin(admin.ModelAdmin):
     @admin.action(description="Unpublish selected winners")
     def unpublish_winners(self, request, queryset):
         queryset.update(is_published=False)
+
+
+@admin.register(ContactMessage)
+class ContactMessageAdmin(admin.ModelAdmin):
+    list_display = ("name", "email", "is_resolved", "created_at")
+    list_editable = ("is_resolved",)
+    list_filter = ("is_resolved", "created_at")
+    search_fields = ("name", "email", "message")
+    readonly_fields = ("created_at",)

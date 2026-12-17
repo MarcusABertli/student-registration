@@ -102,7 +102,7 @@ export default function ParticipantAuthPanel({
       return;
     }
     if (effectiveCategory === "COLLEGE" && !semester.trim()) {
-      setError("Please select your Semester.");
+      setError("Please select your Year.");
       return;
     }
     if (!idCardFile) {
@@ -519,7 +519,7 @@ export default function ParticipantAuthPanel({
 
                   <div>
                     <label className="mb-1 block font-tech text-[11px] font-bold tracking-wider text-[#00ff9c] uppercase">
-                      Semester *
+                      Year *
                     </label>
                     <select
                       required
@@ -527,7 +527,7 @@ export default function ParticipantAuthPanel({
                       onChange={(e) => setSemester(e.target.value)}
                       className="w-full rounded-[3px] border border-[#00ff9c]/35 bg-black/80 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#00ff9c]"
                     >
-                      <option value="">Select Semester</option>
+                      <option value="">Select Year</option>
                       {COLLEGE_SEMESTER_OPTIONS.map((sem) => (
                         <option key={sem} value={sem}>
                           {sem}

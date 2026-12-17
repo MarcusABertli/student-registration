@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CheckCircle2, Clock, ExternalLink, Mail, MapPin, Navigation, Phone, Send } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, ExternalLink, Loader2, Mail, MapPin, Navigation, Phone, Send } from "lucide-react";
+import { sendContactMessage } from "../api/client";
 import Footer from "../components/Footer";
 import MagneticButton from "../components/MagneticButton";
 import { FEST_CONFIG } from "../utils/festConfig";
@@ -59,14 +60,38 @@ function EventStyleCardFrame({ topTag, rightTag, children, className = "" }) {
 export default function ContactPage() {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
 
   const mapQuery = encodeURIComponent("Christ College Vizhinjam Thiruvananthapuram Kerala");
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) return;
-    setSubmitted(true);
-    setForm({ name: "", email: "", message: "" });
+    const payload = {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      message: form.message.trim(),
+    };
+    if (!payload.name || !payload.email || !payload.message) return;
+
+    setSending(true);
+    setError("");
+    try {
+      await sendContactMessage(payload);
+      setSubmitted(true);
+      setForm({ name: "", email: "", message: "" });
+    } catch (err) {
+      const apiErr = err.response?.data;
+      const msg =
+        apiErr?.detail ||
+        (apiErr && typeof apiErr === "object"
+          ? Object.values(apiErr).flat().join(" ")
+          : null) ||
+        "Failed to send message. Please try again.";
+      setError(msg);
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -185,6 +210,12 @@ export default function ContactPage() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+                {error && (
+                  <div className="flex items-start gap-2 rounded-[3px] border border-rose-500/45 bg-rose-500/15 px-3.5 py-2.5 text-xs text-rose-200">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                    <span>{error}</span>
+                  </div>
+                )}
                 <div>
                   <label className="mb-1.5 block font-mono text-xs font-bold tracking-wider text-[#9dffd6] uppercase">
                     Your Name *
@@ -224,9 +255,9 @@ export default function ContactPage() {
                     className="w-full rounded-[3px] border border-[#00ff9c]/25 bg-black/75 px-4 py-3 text-sm text-white placeholder:text-white/35 focus:border-[#fac738] focus:outline-none"
                   />
                 </div>
-                <MagneticButton type="submit" variant="primary" className="w-full py-3.5">
-                  <Send className="h-4 w-4" />
-                  Send Message
+                <MagneticButton type="submit" variant="primary" disabled={sending} className="w-full py-3.5">
+                  {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  {sending ? "Sending..." : "Send Message"}
                 </MagneticButton>
               </form>
             )}

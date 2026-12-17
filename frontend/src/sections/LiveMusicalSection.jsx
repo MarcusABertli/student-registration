@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { AnimatePresence, motion } from "framer-motion";
@@ -7,9 +8,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Disc3,
+  ExternalLink,
   Music2,
   Radio,
   Sparkles,
+  Ticket,
   X,
 } from "lucide-react";
 import { LIVE_MUSICAL_SHOWCASES } from "../data/eventsData";
@@ -17,6 +20,47 @@ import { FEST_CONFIG } from "../utils/festConfig";
 import { prefersReducedMotion } from "../utils/animations";
 
 gsap.registerPlugin(ScrollTrigger);
+
+function BookMyShowButton({ show, className = "" }) {
+  if (Number(show?.day) !== 2) return null;
+
+  const externalUrl = (show.bookMyShowUrl || "").trim();
+  const content = (
+    <>
+      <Ticket className="h-3.5 w-3.5 shrink-0" />
+      <span>BOOK MY SHOW</span>
+      {externalUrl && <ExternalLink className="h-3 w-3 shrink-0" />}
+    </>
+  );
+
+  if (externalUrl) {
+    return (
+      <a
+        href={externalUrl}
+        target="_blank"
+        rel="noreferrer"
+        onClick={(e) => e.stopPropagation()}
+        className={`doom-cta inline-flex items-center justify-center gap-1.5 ${className}`}
+      >
+        {content}
+      </a>
+    );
+  }
+
+  const targetRoute = `/register?event=${encodeURIComponent(
+    show.registerEventSlug || "day-02-mega-musical"
+  )}`;
+
+  return (
+    <Link
+      to={targetRoute}
+      onClick={(e) => e.stopPropagation()}
+      className={`doom-cta inline-flex items-center justify-center gap-1.5 ${className}`}
+    >
+      {content}
+    </Link>
+  );
+}
 
 function ConcertShowcaseCard({ show, reversed = false, onSelect }) {
   const cardRef = useRef(null);
@@ -201,25 +245,39 @@ function ConcertShowcaseCard({ show, reversed = false, onSelect }) {
             <p className="text-sm leading-relaxed text-[#b8ccc3] lg:text-base">
               {show.supportingText}
             </p>
+
+            {show.day === 2 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="rounded-[2px] border border-[#fac738]/55 bg-[#fac738]/12 px-2.5 py-1 font-mono text-[10px] font-bold tracking-wider text-[#fac738] uppercase">
+                  {show.eligibilityLabel || "College Students Only"}
+                </span>
+                <span className="rounded-[2px] border border-[#00ff9c]/55 bg-[#00ff9c]/12 px-2.5 py-1 font-mono text-[10px] font-bold tracking-wider text-[#9dffd6] uppercase">
+                  Entry Fee: {show.entryFeeLabel || "₹200"}
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Subtle Equalizer Lighting Bar */}
-          <div className="flex items-end gap-1.5 pt-2" aria-hidden="true">
-            {[42, 74, 56, 92, 68, 86, 48, 78, 62, 88, 52, 70].map((heightPct, i) => (
-              <span
-                key={i}
-                style={{ height: `${Math.round(heightPct * 0.28)}px` }}
-                className={`w-1.5 rounded-[1px] transition-all duration-500 group-hover:brightness-125 ${
-                  isGold
-                    ? i % 2 === 0
-                      ? "bg-[#fac738]/85"
-                      : "bg-[#00ff9c]/75"
-                    : i % 2 === 0
-                    ? "bg-[#00ff9c]/85"
-                    : "bg-[#fac738]/75"
-                }`}
-              />
-            ))}
+          {/* Subtle Equalizer Lighting Bar & Day 2 Book My Show CTA */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <div className="flex items-end gap-1.5" aria-hidden="true">
+              {[42, 74, 56, 92, 68, 86, 48, 78, 62, 88, 52, 70].map((heightPct, i) => (
+                <span
+                  key={i}
+                  style={{ height: `${Math.round(heightPct * 0.28)}px` }}
+                  className={`w-1.5 rounded-[1px] transition-all duration-500 group-hover:brightness-125 ${
+                    isGold
+                      ? i % 2 === 0
+                        ? "bg-[#fac738]/85"
+                        : "bg-[#00ff9c]/75"
+                      : i % 2 === 0
+                      ? "bg-[#00ff9c]/85"
+                      : "bg-[#fac738]/75"
+                  }`}
+                />
+              ))}
+            </div>
+            <BookMyShowButton show={show} />
           </div>
         </div>
       </div>
@@ -350,12 +408,21 @@ function MobileNightShowcaseCarousel({ onSelectShow }) {
                 </h3>
                 {show.day === 2 && (
                   <p className="mt-1 line-clamp-1 font-['Chakra_Petch',sans-serif] text-[10px] text-[#b8ccc3] uppercase">
-                    Thekkinkadu Band • Attam • Jassi Gift
+                    College Students Only • Fee: {show.entryFeeLabel || "₹200"}
                   </p>
                 )}
-                <span className="mt-2 inline-block font-['Orbitron',sans-serif] text-[9px] font-bold tracking-[0.2em] text-[#fac738] uppercase">
-                  [ VIEW DETAILS ]
-                </span>
+                {show.day === 2 ? (
+                  <div className="mt-2.5 flex flex-col items-center gap-2">
+                    <BookMyShowButton show={show} className="px-4 py-2 text-[10px]" />
+                    <span className="inline-block font-['Orbitron',sans-serif] text-[9px] font-bold tracking-[0.2em] text-[#fac738] uppercase">
+                      [ VIEW DETAILS ]
+                    </span>
+                  </div>
+                ) : (
+                  <span className="mt-2 inline-block font-['Orbitron',sans-serif] text-[9px] font-bold tracking-[0.2em] text-[#fac738] uppercase">
+                    [ VIEW DETAILS ]
+                  </span>
+                )}
               </div>
             </div>
           );
@@ -502,6 +569,20 @@ export default function LiveMusicalSection() {
                 <p className="text-sm leading-relaxed text-[#b8ccc3]">
                   {activeShow.supportingText}
                 </p>
+
+                {activeShow.day === 2 && (
+                  <div className="space-y-3 pt-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-[2px] border border-[#fac738]/55 bg-[#fac738]/12 px-2.5 py-1 font-mono text-[10px] font-bold tracking-wider text-[#fac738] uppercase">
+                        {activeShow.eligibilityLabel || "College Students Only"}
+                      </span>
+                      <span className="rounded-[2px] border border-[#00ff9c]/55 bg-[#00ff9c]/12 px-2.5 py-1 font-mono text-[10px] font-bold tracking-wider text-[#9dffd6] uppercase">
+                        Entry Fee: {activeShow.entryFeeLabel || "₹200"}
+                      </span>
+                    </div>
+                    <BookMyShowButton show={activeShow} className="w-full py-3" />
+                  </div>
+                )}
               </div>
             </motion.div>
           </motion.div>

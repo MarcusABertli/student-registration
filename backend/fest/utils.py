@@ -548,16 +548,28 @@ def generate_ticket_pdf(registration) -> bytes:
     )
     pdf.setFillColor(doom_green)
     pdf.setFont("Courier-Bold", 8.0)
+    wa_link = (event.whatsapp_invite_link or "").strip()
+    footer_bottom_text = (
+        f"WHATSAPP GROUP: {wa_link}"
+        if wa_link
+        else f"{settings.FEST_NAME}  //  DOOMSDAY PASS  •  {registration.ticket_id}"
+    )
     pdf.drawString(
         card_x + 28,
         footer_y + 10,
         _fit_text(
-            f"{settings.FEST_NAME}  //  DOOMSDAY PASS  •  {registration.ticket_id}",
+            footer_bottom_text,
             "Courier-Bold",
             8.0,
             card_w - 56,
         ),
     )
+    if wa_link:
+        pdf.linkURL(
+            wa_link,
+            (card_x + 28, footer_y + 6, card_x + card_w - 28, footer_y + 20),
+            relative=0,
+        )
 
     pdf.showPage()
     pdf.save()

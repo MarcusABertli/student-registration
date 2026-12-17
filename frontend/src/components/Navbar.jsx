@@ -186,7 +186,7 @@ export default function Navbar() {
           </div>
         ) : (
           <Link to="/register" className="doom-cta hidden sm:inline-block">
-            Get Passes
+            BOOK MY SHOW
           </Link>
         )}
 
@@ -287,7 +287,7 @@ export default function Navbar() {
               </div>
             ) : (
               <Link to="/register" onClick={() => setMobileOpen(false)} className="doom-cta block text-center">
-                Get Passes
+                BOOK MY SHOW
               </Link>
             )}
           </motion.div>

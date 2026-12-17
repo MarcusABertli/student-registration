@@ -753,6 +753,7 @@ class SimplifiedFestModelTests(TestCase):
                 "event_name": ev.event_name,
                 "title": ev.title,
                 "subtitle": "",
+                "summary": "Short scroll summary",
                 "description": ev.description,
                 "category": ev.category,
                 "program_group": ev.program_group,
@@ -778,6 +779,7 @@ class SimplifiedFestModelTests(TestCase):
                 "no_registration_message": "",
                 "is_visible": True,
                 "is_registration_open": True,
+                "is_spot_registration_only": False,
                 "form_config": "{}",
                 "whatsapp_invite_link": "",
                 "committee_name": "",
@@ -872,3 +874,100 @@ class SimplifiedFestModelTests(TestCase):
         otp_html = mail.outbox[1].alternatives[0][0]
         self.assertIn("#00FF9C", otp_html)
         self.assertIn("482910", otp_html)
+
+    def test_spot_registration_only_blocks_online_and_allows_spot_desk_with_summary(self):
+        spot_event = Event.objects.create(
+            event_name="Spot Photography",
+            summary="Capture the fest live across both days.",
+            description="Full detailed rules and description for Spot Photography competition.",
+            category=Event.CATEGORY_ARTS,
+            program_group=Event.GROUP_CREATIVE,
+            day=Event.DAY_BOTH,
+            participation_type=Event.PARTICIPATION_INDIVIDUAL,
+            min_team_size=1,
+            max_team_size=1,
+            is_visible=True,
+            is_registration_open=False,
+            is_spot_registration_only=True,
+        )
+
+        # Public catalog & detail endpoints expose summary and is_spot_registration_only
+        detail_res = self.client.get(reverse("event-detail", kwargs={"lookup": spot_event.slug}))
+        self.assertEqual(detail_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail_res.data["summary"], "Capture the fest live across both days.")
+        self.assertTrue(detail_res.data["is_spot_registration_only"])
+        self.assertEqual(detail_res.data["registration_mode"], "SOLO")
+
+        # Online registration is blocked for spot-registration-only events
+        user = User.objects.create_user(username="online_user@example.com", email="online_user@example.com")
+        Participant.objects.create(
+            user=user,
+            full_name="Maya",
+            email="online_user@example.com",
+            whatsapp_number="9999999999",
+            category=Participant.CATEGORY_COLLEGE,
+            college_name="Christ College",
+            department="BSc CS",
+            semester="S2",
+        )
+        self.client.force_authenticate(user=user)
+        online_res = self.client.post(
+            reverse("registration-create"),
+            {
+                "event": spot_event.id,
+                "registration_type": Registration.TYPE_INDIVIDUAL,
+                "leader_name": "Maya",
+                "leader_email": "online_user@example.com",
+                "leader_whatsapp": "9999999999",
+                "accepted_rules": True,
+            },
+            format="json",
+        )
+        self.assertEqual(online_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("event", online_res.data)
+
+        # Staff spot desk registration still succeeds for spot-registration-only events
+        staff_user = User.objects.create_user(username="spot_desk", email="spotdesk@example.com", password="pw")
+        staff_profile = Staff.objects.create(
+            user=staff_user,
+            full_name="Spot Desk Staff",
+            role=Staff.ROLE_COORDINATOR,
+            can_spot_register=True,
+        )
+        staff_profile.assigned_events.add(spot_event)
+        self.client.force_authenticate(user=staff_user)
+
+        spot_res = self.client.post(
+            reverse("registration-spot"),
+            {
+                "event": spot_event.id,
+                "full_name": "Spot Walk-In",
+                "email": "spotwalkin@example.com",
+                "whatsapp_number": "9876543210",
+                "category": "COLLEGE",
+                "institution_name": "Christ College",
+                "class_course_dept": "BCom",
+                "semester": "S4",
+                "registration_type": Registration.TYPE_INDIVIDUAL,
+                "accepted_rules": True,
+            },
+            format="json",
+        )
+        self.assertEqual(spot_res.status_code, status.HTTP_201_CREATED, spot_res.data)
+        self.assertEqual(spot_res.data["registration_source"], Registration.SOURCE_SPOT)
+
+    def test_contact_message_create(self):
+        from .models import ContactMessage
+
+        res = self.client.post(
+            reverse("contact-create"),
+            {
+                "name": "Ananya",
+                "email": "ananya@example.com",
+                "message": "Where is the reporting desk for Day 2?",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(ContactMessage.objects.count(), 1)
+        self.assertEqual(ContactMessage.objects.first().email, "ananya@example.com")

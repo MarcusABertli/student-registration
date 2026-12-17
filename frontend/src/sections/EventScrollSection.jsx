@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useEventHeroMedia } from "../hooks/useEventHeroMedia";
 import { getEventVisualMeta, formatEventFee, formatEventTeamBadge } from "../data/eventsData";
 import { prefersReducedMotion, scrollToTarget, setBgWaveOccluded, subscribeScroll } from "../utils/animations";
@@ -17,7 +17,16 @@ const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
  * Incoming events slide smoothly upward from below to stack over the previous event,
  * matching the vertical curtain stacking transition of Avengers: Doomsday.
  */
-export default function EventScrollSection({ events = [], onSelectEvent }) {
+export default function EventScrollSection({ events: rawEvents = [], onSelectEvent }) {
+  const events = useMemo(
+    () =>
+      rawEvents.filter(
+        (ev) =>
+          String(ev?.program_group || "").toLowerCase() !== "pro_shows" &&
+          ev?.slug !== "day-02-mega-musical"
+      ),
+    [rawEvents]
+  );
   const sectionRef = useRef(null);
   const panelRefs = useRef([]);
   const panelVisRef = useRef([]);
@@ -272,13 +281,23 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
           const visualMeta = getEventVisualMeta(ev);
           const heroPhoto = photos.length ? photos[i % photos.length] : null;
           const src = heroPhoto || ev.poster_url || visualMeta.poster;
-          const isNoDirectReg = String(ev.registration_mode || "").toUpperCase() === "NONE";
-          const regOpen = !isNoDirectReg && ev.is_registration_open !== false;
-          const regStatusLabel = isNoDirectReg
-            ? "OPEN ENTRY"
-            : regOpen
-              ? "REGISTRATION OPEN"
-              : "REGISTRATION CLOSED";
+          const isSpotOnly = Boolean(ev.is_spot_registration_only);
+          const isNoDirectReg =
+            !isSpotOnly && String(ev.registration_mode || "").toUpperCase() === "NONE";
+          const regOpen =
+            !isSpotOnly && !isNoDirectReg && ev.is_registration_open !== false;
+          const regStatusLabel = isSpotOnly
+            ? "SPOT REGISTRATION ONLY"
+            : isNoDirectReg
+              ? "OPEN ENTRY"
+              : regOpen
+                ? "REGISTRATION OPEN"
+                : "REGISTRATION CLOSED";
+          const summaryText = (ev.summary || "").trim();
+          const fallbackDesc = ev.description || ev.subtitle || "";
+          const scrollSummary = summaryText
+            ? summaryText
+            : `${fallbackDesc.slice(0, 220)}${(ev.description || "").length > 220 ? "…" : ""}`;
 
           if (reduced && i !== active) return null;
 
@@ -340,8 +359,7 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
                 <span className="doom-story-rule" aria-hidden="true" />
 
                 <p className="doom-story-desc">
-                  {(ev.description || ev.subtitle || "").slice(0, 220)}
-                  {(ev.description || "").length > 220 ? "…" : ""}
+                  {scrollSummary}
                 </p>
 
                 <div className="mt-4 flex flex-wrap items-center justify-end gap-3 text-[11px] tracking-[0.18em] text-[#aebbb5] uppercase">
@@ -349,7 +367,9 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
                     className={`rounded-[2px] border px-2.5 py-1 font-bold ${
                       regOpen
                         ? "border-[#00ff9c]/60 bg-[#00ff9c]/10 text-[#00ff9c]"
-                        : "border-white/25 bg-black/50 text-[#aebbb5]"
+                        : isSpotOnly
+                          ? "border-amber-400/60 bg-amber-500/10 text-amber-300"
+                          : "border-white/25 bg-black/50 text-[#aebbb5]"
                     }`}
                   >
                     {regStatusLabel}
@@ -365,7 +385,7 @@ export default function EventScrollSection({ events = [], onSelectEvent }) {
                     onClick={() => onSelectEvent?.(ev)}
                     className="doom-cta"
                   >
-                    Explore &amp; Register
+                    {isSpotOnly ? "Explore Event" : "Explore & Register"}
                   </button>
                 </div>
               </div>

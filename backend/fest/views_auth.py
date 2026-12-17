@@ -58,7 +58,6 @@ def resolve_or_create_participant(
     institution_name: str = "",
     class_course_dept: str = "",
     semester: str = "",
-    auth_provider: str = Participant.AUTH_DJANGO,
     firebase_uid: str | None = None,
     email_verified: bool = True,
     id_card_file=None,
@@ -97,7 +96,6 @@ def resolve_or_create_participant(
                 class_course_dept=class_course_dept,
                 semester="" if category == Participant.CATEGORY_SCHOOL else semester,
                 email_verified=email_verified,
-                auth_provider=auth_provider,
             )
         else:
             changed = False
@@ -131,9 +129,6 @@ def resolve_or_create_participant(
                 changed = True
             if email_verified and not participant.email_verified:
                 participant.email_verified = True
-                changed = True
-            if auth_provider == Participant.AUTH_FIREBASE:
-                participant.auth_provider = Participant.AUTH_FIREBASE
                 changed = True
             if changed:
                 participant.save()
@@ -345,7 +340,6 @@ class OTPVerifyView(APIView):
                 )
             user, participant = resolve_or_create_participant(
                 email=raw_email,
-                auth_provider=Participant.AUTH_DJANGO,
                 email_verified=True,
             )
         else:
@@ -370,7 +364,6 @@ class OTPVerifyView(APIView):
                 institution_name=v["institution_name"],
                 class_course_dept=v["class_course_dept"],
                 semester=v["semester"],
-                auth_provider=Participant.AUTH_DJANGO,
                 email_verified=True,
             )
 
@@ -491,7 +484,6 @@ class FirebaseAuthVerifyView(APIView):
                 institution_name=v["institution_name"],
                 class_course_dept=v["class_course_dept"],
                 semester=v["semester"],
-                auth_provider=Participant.AUTH_FIREBASE,
                 firebase_uid=claims["uid"],
                 email_verified=True,
                 id_card_file=id_card_file,
@@ -510,7 +502,6 @@ class FirebaseAuthVerifyView(APIView):
                 email=email,
                 full_name=(existing.full_name if existing and existing.full_name else raw_full_name or claims["name"] or email.split("@")[0]),
                 whatsapp_number=(existing.whatsapp_number if existing and existing.whatsapp_number else raw_whatsapp),
-                auth_provider=Participant.AUTH_FIREBASE,
                 firebase_uid=claims["uid"],
                 email_verified=True,
             )

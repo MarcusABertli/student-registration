@@ -241,6 +241,7 @@ class DashboardOverviewView(APIView):
                 "program_group",
                 "participation_type",
                 "is_registration_open",
+                "is_spot_registration_only",
                 "whatsapp_invite_link",
                 "registration_count",
                 "seat_count",
@@ -688,7 +689,6 @@ class DashboardRolesView(APIView):
                 "email": st.user.email,
                 "full_name": st.full_name,
                 "role": st.role,
-                "committee_name": st.committee_name,
                 "is_active": st.is_active and st.user.is_active,
                 "assigned_event_ids": list(st.assigned_events.values_list("id", flat=True)),
             }
@@ -730,7 +730,6 @@ class DashboardRolesView(APIView):
             staff = Staff.objects.create(
                 user=user,
                 full_name=full_name,
-                committee_name=str(request.data.get("committee_name") or ""),
                 role=role,
                 is_active=True,
             )
@@ -758,8 +757,6 @@ class DashboardRoleDetailView(APIView):
                 new_role = str(request.data["role"]).upper()
                 if new_role in {Staff.ROLE_TEACHER, Staff.ROLE_COORDINATOR, Staff.ROLE_VOLUNTEER}:
                     staff.role = new_role
-            if "committee_name" in request.data:
-                staff.committee_name = str(request.data["committee_name"])
             if "full_name" in request.data:
                 staff.full_name = str(request.data["full_name"])[:150]
                 target_user.first_name = staff.full_name

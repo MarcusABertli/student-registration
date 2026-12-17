@@ -24,6 +24,7 @@ from .models import (
 )
 from .permissions import get_staff_profile
 from .serializers import (
+    ContactMessageSerializer,
     EventSerializer,
     GalleryImageSerializer,
     IndividualWinnerSerializer,
@@ -403,7 +404,9 @@ class PublicScheduleListView(APIView):
                     "category": e.category,
                     "time_label": e.time,
                     "venue": e.venue,
+                    "summary": e.summary,
                     "description": e.description,
+                    "is_spot_registration_only": e.is_spot_registration_only,
                     "display_order": e.display_order,
                 }
                 for e in qs
@@ -525,3 +528,19 @@ class TicketPdfDownloadView(APIView):
         response = HttpResponse(pdf_bytes, content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="VIBRANZA27-{reg.ticket_id}.pdf"'
         return response
+
+
+class ContactMessageCreateView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = ContactMessageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        obj = serializer.save()
+        return Response(
+            {
+                "id": obj.id,
+                "detail": "Your message has been received. Our team will get back to you soon.",
+            },
+            status=status.HTTP_201_CREATED,
+        )

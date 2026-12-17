@@ -17,13 +17,6 @@ class Participant(models.Model):
         (CATEGORY_COLLEGE, "College"),
     ]
 
-    AUTH_FIREBASE = "FIREBASE"
-    AUTH_DJANGO = "DJANGO"
-    AUTH_CHOICES = [
-        (AUTH_FIREBASE, "Firebase Auth"),
-        (AUTH_DJANGO, "Django Auth / Email OTP"),
-    ]
-
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -33,11 +26,6 @@ class Participant(models.Model):
     )
     firebase_uid = models.CharField(
         max_length=160, unique=True, null=True, blank=True
-    )
-    auth_provider = models.CharField(
-        max_length=20,
-        choices=AUTH_CHOICES,
-        default=AUTH_DJANGO,
     )
     full_name = models.CharField(max_length=150)
     email = models.EmailField(unique=True, db_index=True)
@@ -118,11 +106,13 @@ class Event(models.Model):
     GROUP_INTER_COLLEGIATE = "inter_collegiate"
     GROUP_OTHER = "other_competitions"
     GROUP_CREATIVE = "creative_competitions"
+    GROUP_PRO_SHOW = "pro_shows"
     PROGRAM_GROUP_CHOICES = [
         (GROUP_INTER_SCHOOL, "Inter-School Competitions (Day 01)"),
         (GROUP_INTER_COLLEGIATE, "Inter-Collegiate Level Competitions (Day 02)"),
         (GROUP_OTHER, "Other Competitions (Both Days)"),
         (GROUP_CREATIVE, "Creative Competitions (Both Days)"),
+        (GROUP_PRO_SHOW, "Pro Shows (Live Musical Events)"),
     ]
 
     CATEGORY_TECHNICAL = "TECHNICAL"
@@ -161,6 +151,10 @@ class Event(models.Model):
     slug = models.SlugField(max_length=160, unique=True, blank=True)
     title = models.CharField(max_length=200, blank=True)
     subtitle = models.CharField(max_length=255, blank=True)
+    summary = models.TextField(
+        blank=True,
+        help_text="Short summary displayed in the event scroll section instead of the full description.",
+    )
     description = models.TextField()
     category = models.CharField(
         max_length=20, choices=CATEGORY_CHOICES, default=CATEGORY_TECHNICAL
@@ -203,6 +197,11 @@ class Event(models.Model):
 
     is_visible = models.BooleanField(default=True)
     is_registration_open = models.BooleanField(default=True)
+    is_spot_registration_only = models.BooleanField(
+        default=False,
+        verbose_name="Spot registration only",
+        help_text="Enable for spot-registration-only events where online registration is not required.",
+    )
 
     form_config = models.JSONField(default=dict, blank=True)
     whatsapp_invite_link = models.URLField(max_length=500, blank=True)
@@ -296,7 +295,6 @@ class Staff(models.Model):
         blank=True,
         related_name="assigned_staff",
     )
-    committee_name = models.CharField(max_length=160, blank=True)
     is_active = models.BooleanField(default=True)
     can_spot_register = models.BooleanField(default=True)
     can_mark_winners = models.BooleanField(default=False)
@@ -903,3 +901,17 @@ class EmailOTP(models.Model):
 
     def __str__(self) -> str:
         return f"OTP({self.email}, {self.purpose})"
+
+
+class ContactMessage(models.Model):
+    name = models.CharField(max_length=150)
+    email = models.EmailField()
+    message = models.TextField()
+    is_resolved = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.name} <{self.email}>"

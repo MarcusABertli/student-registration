@@ -4,6 +4,7 @@ from django.db.models import Q
 from rest_framework import serializers
 
 from .models import (
+    ContactMessage,
     Event,
     GalleryImage,
     IndividualWinner,
@@ -55,10 +56,9 @@ class ParticipantSerializer(serializers.ModelSerializer):
             "class_course_dept",
             "id_card_url",
             "email_verified",
-            "auth_provider",
             "created_at",
         ]
-        read_only_fields = ["id", "email", "email_verified", "auth_provider", "created_at"]
+        read_only_fields = ["id", "email", "email_verified", "created_at"]
 
     def get_id_card_url(self, obj):
         if not obj.id_card:
@@ -127,6 +127,7 @@ class EventSerializer(serializers.ModelSerializer):
             "event_name",
             "title",
             "subtitle",
+            "summary",
             "description",
             "category",
             "program_group",
@@ -167,6 +168,7 @@ class EventSerializer(serializers.ModelSerializer):
             "student_coordinators",
             "faculty_coordinators",
             "is_registration_open",
+            "is_spot_registration_only",
         ]
 
     def get_payment_qr_url(self, obj):
@@ -297,9 +299,17 @@ class RegistrationCreateSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         event = attrs.get("event")
+        is_spot = bool(self.context.get("is_spot"))
         if not event or not event.is_visible:
             raise serializers.ValidationError({"event": "Selected event is not active."})
-        if not event.is_registration_open:
+        if event.is_spot_registration_only and not is_spot:
+            raise serializers.ValidationError(
+                {
+                    "event": event.no_registration_message
+                    or "Online registration is not required for this event. Please register on the spot at the venue."
+                }
+            )
+        if not event.is_registration_open and not (is_spot and event.is_spot_registration_only):
             raise serializers.ValidationError({"event": "Registration is closed for this event."})
 
         # Normalize registration_type (accepts INDIVIDUAL/TEAM or legacy SOLO/TEAM)
@@ -357,7 +367,6 @@ class RegistrationCreateSerializer(serializers.ModelSerializer):
         )
         audience_mode = event.audience_mode
         submitted_cat = str(attrs.get("category") or "").strip().upper()
-        is_spot = bool(self.context.get("is_spot"))
 
         if participant and not is_spot:
             if audience_mode == Participant.CATEGORY_SCHOOL and participant.category != Participant.CATEGORY_SCHOOL:
@@ -415,7 +424,7 @@ class RegistrationCreateSerializer(serializers.ModelSerializer):
         attrs["semester"] = semester
         attrs["category"] = category
 
-        if not self.context.get("is_spot"):
+        if not is_spot:
             if not leader_name:
                 raise serializers.ValidationError({"leader_name": "Full name is required."})
             wa_digits = "".join(ch for ch in leader_whatsapp if ch.isdigit())
@@ -698,3 +707,10 @@ class IndividualWinnerSerializer(serializers.ModelSerializer):
             instance.photo.delete(save=False)
             instance.photo = None
         return super().update(instance, validated_data)
+
+
+class ContactMessageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactMessage
+        fields = ["id", "name", "email", "message", "created_at"]
+        read_only_fields = ["id", "created_at"]

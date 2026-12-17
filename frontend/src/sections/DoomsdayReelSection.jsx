@@ -5,6 +5,7 @@ import { FEST_CONFIG } from "../utils/festConfig";
 import { prefersReducedMotion, subscribeScroll } from "../utils/animations";
 import { useEventHeroMedia } from "../hooks/useEventHeroMedia";
 
+// Fallback photo frames when API gallery has fewer than 5 items
 const GALLERY_PHOTO_FRAMES = [
   {
     key: "gal-campus-main",
@@ -43,65 +44,14 @@ const GALLERY_PHOTO_FRAMES = [
   },
 ];
 
-// Frame 6 onward: self-hosted looping Doomsday motion clips
-const DOOMSDAY_GIF_FRAMES = [
-  {
-    key: "gal-gif-6",
-    category: "DOOMSDAY MOTION // 06",
-    title: "DOOMSDAY AWAKENS",
-    caption: "Cinematic multiverse atmosphere — Day 01 & Day 02 arenas.",
-    video: "/videos/char-doom.mp4",
-    poster: "/videos/char-doom-poster.jpg",
-    image: "/images/fest/event-sports.webp",
-  },
-  {
-    key: "gal-gif-7",
-    category: "DOOMSDAY MOTION // 07",
-    title: "SPOTLIGHT ARENA",
-    caption: "High-intensity stage battles across Christ College campus.",
-    video: "/videos/char-blackpanther.mp4",
-    poster: "/videos/char-blackpanther-poster.jpg",
-    image: "/images/campus/christ-college-portico.jpg",
-  },
-  {
-    key: "gal-gif-8",
-    category: "DOOMSDAY MOTION // 08",
-    title: "TECH & STRATEGY",
-    caption: "Precision coding, management & quizzing championships.",
-    video: "/videos/char-cyclops.mp4",
-    poster: "/videos/char-cyclops-poster.jpg",
-    image: "/images/fest/event-arts.webp",
-  },
-  {
-    key: "gal-gif-9",
-    category: "DOOMSDAY MOTION // 09",
-    title: "CREATIVE VISIONS",
-    caption: "Photography, film edits, fashion & visual storytelling.",
-    video: "/videos/char-mystique.mp4",
-    poster: "/videos/char-mystique-poster.jpg",
-    image: "/images/campus/christ-college-sign.jpg",
-  },
-  {
-    key: "gal-gif-10",
-    category: "DOOMSDAY MOTION // 10",
-    title: "NIGHT FINALE",
-    caption: "DJ Sibin & Live Mega Musical experience.",
-    video: "/videos/char-gambit.mp4",
-    poster: "/videos/char-gambit-poster.jpg",
-    image: "/images/fest/dj-sibin.webp",
-  },
-];
-
 /**
  * Horizontal Doomsday Reel Archive serving as our VIBRANZA Fest Gallery
- * (final section above Footer). Frames 1–5 display gallery photos;
- * Frame 6 onward displays looping Doomsday motion clips.
+ * (final section above Footer). Displays uploaded & fallback gallery photos.
  */
 export default function DoomsdayReelSection() {
   const sectionRef = useRef(null);
   const trackRef = useRef(null);
   const fillRef = useRef(null);
-  const videoRefs = useRef([]);
   const reduced = prefersReducedMotion();
   const [apiImages, setApiImages] = useState([]);
   const { photos } = useEventHeroMedia();
@@ -133,31 +83,15 @@ export default function DoomsdayReelSection() {
         image: resolveBackendAssetUrl(item.image_url || item.image),
       }));
 
-    // Frames 01–05: Gallery photos (swap legacy fest event placeholders with Hero artwork)
+    // Swap legacy fest event placeholders with Hero artwork when filling fallback slots
     const fallbackFive = GALLBACK_FILL(validApi.length).map((item, i) => {
       if (item.image && String(item.image).includes("/images/fest/event-") && photos.length) {
         return { ...item, image: photos[i % photos.length] };
       }
       return item;
     });
-    const firstFivePhotos = [...validApi.slice(0, 5), ...fallbackFive].slice(0, 5);
 
-    // Frame 06 onward: replace images with looping Doomsday motion clips
-    const fromSixOnward = DOOMSDAY_GIF_FRAMES.map((gifItem, i) => {
-      const apiMeta = validApi[5 + i];
-      const safeImage =
-        gifItem.image && String(gifItem.image).includes("/images/fest/event-") && photos.length
-          ? photos[(5 + i) % photos.length]
-          : gifItem.image;
-      return {
-        ...gifItem,
-        image: safeImage,
-        title: apiMeta?.title || gifItem.title,
-        caption: apiMeta?.caption || gifItem.caption,
-      };
-    });
-
-    return [...firstFivePhotos, ...fromSixOnward];
+    return validApi.length >= 5 ? validApi : [...validApi, ...fallbackFive].slice(0, 5);
   }, [apiImages, photos]);
 
   useEffect(() => {
@@ -216,83 +150,6 @@ export default function DoomsdayReelSection() {
     };
   }, [frames.length, reduced]);
 
-  // Pause Gallery archive videos whenever section or individual slide is offscreen
-  useEffect(() => {
-    const videos = videoRefs.current.filter(Boolean);
-    if (reduced || !videos.length || typeof IntersectionObserver === "undefined") {
-      videos.forEach((v) => v?.pause());
-      return undefined;
-    }
-
-    let sectionInView = false;
-    const visibleSet = new Set();
-
-    const syncVideos = () => {
-      const lowPowerOrMobile =
-        document.documentElement.dataset.lowPower === "1" ||
-        window.innerWidth <= 768 ||
-        Boolean(window.matchMedia?.("(pointer: coarse)")?.matches && window.innerWidth < 900);
-
-      let frontVideo = null;
-      if (lowPowerOrMobile && sectionInView && !document.hidden && visibleSet.size > 0) {
-        const viewCenterX = window.innerWidth * 0.5;
-        let bestDist = Infinity;
-        videos.forEach((v) => {
-          if (!visibleSet.has(v)) return;
-          const r = v.getBoundingClientRect();
-          const dist = Math.abs(r.left + r.width * 0.5 - viewCenterX);
-          if (dist < bestDist) {
-            bestDist = dist;
-            frontVideo = v;
-          }
-        });
-      }
-
-      videos.forEach((v) => {
-        const shouldPlay =
-          sectionInView &&
-          visibleSet.has(v) &&
-          !document.hidden &&
-          (!lowPowerOrMobile || v === frontVideo);
-        if (shouldPlay) {
-          if (v.preload === "none") v.preload = "metadata";
-          if (v.paused) v.play().catch(() => {});
-        } else if (!v.paused) {
-          v.pause();
-        }
-      });
-    };
-
-    const sectionIo = new IntersectionObserver(
-      ([entry]) => {
-        sectionInView = Boolean(entry?.isIntersecting);
-        syncVideos();
-      },
-      { rootMargin: "150px 0px" }
-    );
-    if (sectionRef.current) sectionIo.observe(sectionRef.current);
-
-    const cardIo = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) visibleSet.add(entry.target);
-          else visibleSet.delete(entry.target);
-        });
-        syncVideos();
-      },
-      { rootMargin: "120px 180px" }
-    );
-    videos.forEach((v) => cardIo.observe(v));
-
-    document.addEventListener("visibilitychange", syncVideos);
-    return () => {
-      document.removeEventListener("visibilitychange", syncVideos);
-      sectionIo.disconnect();
-      cardIo.disconnect();
-      videos.forEach((v) => v.pause());
-    };
-  }, [frames.length, reduced]);
-
   return (
     <section
       id="gallery-archive"
@@ -345,21 +202,6 @@ export default function DoomsdayReelSection() {
                     alt={frame.title}
                     loading="lazy"
                     decoding="async"
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                )}
-                {frame.video && (
-                  <video
-                    ref={(el) => {
-                      videoRefs.current[idx] = el;
-                    }}
-                    src={frame.video}
-                    poster={frame.poster}
-                    muted
-                    loop
-                    playsInline
-                    disablePictureInPicture
-                    preload="none"
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
                 )}

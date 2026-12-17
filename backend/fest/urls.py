@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    ContactMessageCreateView,
     EventByDayView,
     EventDetailView,
     EventListView,
@@ -74,6 +75,7 @@ urlpatterns = [
     path("winners/", PublicWinnersView.as_view(), name="winners-list"),
     path("sponsors/", PublicSponsorListView.as_view(), name="sponsors-list"),
     path("schedules/", PublicScheduleListView.as_view(), name="schedules-list"),
+    path("contact/", ContactMessageCreateView.as_view(), name="contact-create"),
     # Registrations & Passes
     path("registrations/", RegistrationCreateView.as_view(), name="registration-create"),
     path("registrations/mine/", MyRegistrationsView.as_view(), name="registration-mine"),
